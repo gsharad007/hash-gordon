@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: pip
+    directory: /quality
+    schedule: { interval: weekly }
+    ignore:
+      - dependency-name: mcp
+        update-types: ["version-update:semver-major"]
+    groups: { tools: { patterns: ["*"] } }
+  - package-ecosystem: gomod
+    directory: /quality/go
+    schedule: { interval: weekly }
+    groups: { go: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /quality/node
+    schedule: { interval: weekly }
+    groups: { node: { patterns: ["*"] } }

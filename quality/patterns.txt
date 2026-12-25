@@ -1,0 +1,11 @@
+ban	*.h *.hpp :!**/ThirdParty/**	^\s*(class\s+)?[UA][A-Z]\w*\s*\*\s*\w+\s*(=\s*nullptr\s*)?;\s*$	raw UObject pointer members above: use TObjectPtr<> so the garbage collector sees them
+ban	*.h *.hpp *.cpp *.inl :!**/ThirdParty/**	\bnew\s+[UA][A-Z]\w*\b	UObjects made with new above: use NewObject or SpawnActor
+ban	*.h *.hpp *.cpp *.inl :!**/ThirdParty/**	\b(printf|std::cout|std::cerr)\b	console output above: log with UE_LOG through a log category
+ban	*.h *.hpp *.cpp *.inl :!**/ThirdParty/**	#pragma\s+warning\s*\(\s*disable|PRAGMA_DISABLE_\w*WARNINGS|__pragma\s*\(\s*warning	warning waivers above: fix the code; record a needed exception in ASSURANCE.md
+ban	*.h *.hpp *.cpp *.inl :!**/*Clock.* :!**/ThirdParty/**	\b(FPlatformTime::Seconds|FDateTime::(Now|UtcNow)|std::chrono::(system|steady|high_resolution)_clock::now|FMath::Rand|std::rand|srand)\s*\(	clock or global random reads above: take time and seeds as parameters; read the clock only in a *Clock file
+ban	*.rs :!**/clock.rs	\b(Instant|SystemTime)::now\s*\(	clock reads above: pass the time in; read the clock only in a clock.rs
+ban	*.rs	\bthread_rng\s*\(|\brand::random\b	unseeded randomness above: pass a seeded generator in
+ban	*.rs	\bRc<\s*RefCell<	Rc<RefCell<..>> builds a shared mutable graph above: own the data in one place and pass ids
+ban	*.rs *.h *.hpp *.cpp *.inl *.cs *.py *.sh *.ps1	\b(TODO|FIXME|XXX)\b	TODO markers above: do it now, or file an issue and leave the code as is
+need	*.Target.cs	bWarningsAsErrors\s*=\s*true	build with bWarningsAsErrors = true
+need	*.Build.cs	PCHUsage\s*=\s*PCHUsageMode\.UseExplicitOrSharedPCHs	set PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs so each file includes what it uses

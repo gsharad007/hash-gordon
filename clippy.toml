@@ -1,0 +1,10 @@
+# WHY: hard caps of docs/coding-standards.md; nesting counts the impl block, so 4 is three levels in a method
+too-many-lines-threshold = 20
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 4
+allow-dbg-in-tests = true
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-unwrap-in-tests = true

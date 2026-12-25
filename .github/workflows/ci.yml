@@ -1,0 +1,158 @@
+name: ci
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'push' && github.ref_name != github.event.repository.default_branch && format('origin/{0}', github.event.repository.default_branch) || github.event.forced && '0000000000000000000000000000000000000000' || github.event.before || 'HEAD' }}
+jobs:
+  pr:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: scripts/check/commits.sh "$BASE"
+      - run: scripts/check/pr.sh
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+  fast:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: scripts/setup.sh
+      - run: scripts/check/fmt.sh
+      - run: scripts/check/ascii.sh
+      - run: scripts/check/markers.sh
+      - run: scripts/check/comments.sh
+      - run: scripts/check/prose.sh
+      - run: scripts/check/logging.sh
+      - run: scripts/check/modes.sh
+      - run: scripts/check/shell.sh
+      - run: scripts/check/python.sh
+      - run: scripts/check/actions.sh
+      - run: scripts/check/sizes.sh
+      - run: scripts/check/skips.sh
+      - run: scripts/check/spaces.sh
+      - run: scripts/check/wiring.sh
+      - run: scripts/check/secrets.sh
+      - run: scripts/check/private.sh
+        env:
+          REPO_VISIBILITY: ${{ github.event.repository.visibility }}
+      - run: scripts/check/code-only.sh
+        env:
+          REPO_VISIBILITY: ${{ github.event.repository.visibility }}
+      - run: scripts/check/spelling.sh
+      - run: scripts/check/toml.sh
+      - run: scripts/check/markdown.sh
+      - run: scripts/check/yaml.sh
+      - run: scripts/check/editorconfig.sh
+      - run: scripts/check/complexity.sh
+      - run: scripts/check/dupes.sh
+      - run: scripts/check/patterns.sh
+      - run: scripts/check/semgrep.sh
+      - run: scripts/check/deviations.sh
+      - run: scripts/check/pins.sh
+      - run: scripts/check/changelog.sh
+  full:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: scripts/setup.sh
+      - run: scripts/setup-rust.sh
+      - if: hashFiles('Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: "cargo-fuzz@0.13.2,cargo-public-api@0.53.0,cargo-deny@0.22.3,cargo-audit@0.23.0,cargo-machete@0.9.1,cargo-mutants@27.1.0,rust-code-analysis-cli@0.0.25,cargo-llvm-cov@0.9.4,cargo-semver-checks@0.52.0,cargo-vet@0.10.3"
+      - run: scripts/check/commits.sh "$BASE"
+      - run: scripts/check/selftest.sh
+      - run: scripts/check/features.sh
+      - run: scripts/check/toolchain.sh
+      - run: scripts/check/msrv.sh
+      - run: scripts/check/levels.sh
+      - run: scripts/check/unsafe.sh
+      - run: scripts/check/clippy.sh
+      - run: scripts/check/purity.sh
+      - run: scripts/check/test.sh
+      - run: scripts/check/doc.sh
+      - run: scripts/check/fuzz.sh 10
+      - run: scripts/check/coverage.sh
+      - run: scripts/check/ratchet.sh
+      - run: scripts/check/machete.sh
+      - run: scripts/check/deny.sh
+      - run: scripts/check/audit.sh
+      - run: scripts/check/vet.sh
+      - run: scripts/check/semver.sh
+      - run: scripts/check/snapshots.sh
+      - run: scripts/check/miri.sh
+      - run: scripts/check/loom.sh
+      - run: scripts/check/mutants.sh --diff "$BASE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && hashFiles('target/mutants/mutants.out/missed.txt') != ''
+        with: { name: mutants-diff, path: target/mutants/mutants.out, retention-days: 7 }
+  windows:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - if: hashFiles('Cargo.toml') != ''
+        run: scripts/setup-rust.sh
+      - if: hashFiles('Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: scripts/check/test.sh
+  deep:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: scripts/setup.sh
+      - if: hashFiles('Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: hashFiles('Cargo.toml') != ''
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with: { tool: "cargo-fuzz@0.13.2,cargo-mutants@27.1.0,kani-verifier@0.68.0" }
+      - run: scripts/check/fuzz.sh 300
+      - run: scripts/check/mutants.sh
+      - run: scripts/check/kani.sh
+      - run: scripts/check/reproducible.sh
+      - run: scripts/check/hardening.sh
+      - if: github.ref_name == github.event.repository.default_branch
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with: { results_file: results.json, results_format: json, publish_results: false }
+      - run: scripts/check/scorecard.sh results.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: deep-failures
+          retention-days: 7
+          path: |
+            fuzz/artifacts
+            target/mutants-*/mutants.out
+            results.json

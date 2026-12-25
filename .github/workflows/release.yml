@@ -1,0 +1,79 @@
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: always
+  LABEL: ${{ github.ref_type == 'tag' && github.ref_name || 'manual' }}
+jobs:
+  kind:
+    runs-on: ubuntu-24.04
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: kind
+        run: scripts/release-kind.sh
+  package:
+    needs: kind
+    if: needs.kind.outputs.kind == 'binaries'
+    strategy:
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-24.04, exe: "" }
+          - { os: windows, runner: windows-latest, exe: ".exe" }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      OS: ${{ matrix.os }}
+      EXE: ${{ matrix.exe }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with: { tool: "cargo-auditable@0.7.8,cargo-cyclonedx@0.5.10" }
+      - run: scripts/build-release.sh "$LABEL" "$OS" "$EXE"
+      - if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.os }}
+          retention-days: 1
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+  publish:
+    if: always() && github.ref_type == 'tag' && needs.kind.result == 'success' && (needs.package.result == 'success' || needs.kind.outputs.kind == 'source')
+    needs: [kind, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - if: needs.kind.outputs.kind == 'binaries'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: package-*, merge-multiple: true, path: dist }
+      - run: scripts/publish-release.sh "$GITHUB_REF_NAME" "$GITHUB_SHA" dist

@@ -1,0 +1,52 @@
+name: updates
+on:
+  schedule:
+    - cron: "23 3 * * 2"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: updates
+  cancel-in-progress: false
+jobs:
+  take:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      base: ${{ steps.take.outputs.base }}
+      tree: ${{ steps.take.outputs.tree }}
+      taken: ${{ steps.take.outputs.taken }}
+      patch: ${{ steps.take.outputs.patch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: scripts/setup.sh
+      - if: hashFiles('Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: "cargo-fuzz@0.13.2,cargo-public-api@0.53.0,cargo-deny@0.22.3,cargo-audit@0.23.0,cargo-machete@0.9.1,cargo-mutants@27.1.0,rust-code-analysis-cli@0.0.25,cargo-llvm-cov@0.9.4,cargo-semver-checks@0.52.0,cargo-vet@0.10.3"
+      - id: take
+        run: scripts/take-update.sh --unattended
+        env:
+          GH_TOKEN: ${{ github.token }}
+  land:
+    needs: take
+    if: needs.take.outputs.taken != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: scripts/land-updates.sh "$BASE" "$TREE" "$TAKEN"
+        env:
+          BASE: ${{ needs.take.outputs.base }}
+          TREE: ${{ needs.take.outputs.tree }}
+          TAKEN: ${{ needs.take.outputs.taken }}
+          PATCH: ${{ needs.take.outputs.patch }}
+          GH_TOKEN: ${{ github.token }}
