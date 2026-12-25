@@ -1,1 +1,2 @@
 # crates of the imperative shell: they may do I/O and read the clock, the environment and OS randomness; every other crate is core and may not
+hash-gordon

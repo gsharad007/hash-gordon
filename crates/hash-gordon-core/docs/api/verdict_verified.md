@@ -1,0 +1,1 @@
+Every published value matches.

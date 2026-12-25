@@ -1,0 +1,130 @@
+pub mod hash_gordon_core
+pub enum hash_gordon_core::Digest
+pub hash_gordon_core::Digest::Sha256([u8; 32])
+pub hash_gordon_core::Digest::Sha512([u8; 64])
+impl hash_gordon_core::Digest
+pub fn hash_gordon_core::Digest::parse(&str) -> core::option::Option<Self>
+impl core::clone::Clone for hash_gordon_core::Digest
+pub fn hash_gordon_core::Digest::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Digest
+impl core::cmp::PartialEq for hash_gordon_core::Digest
+pub fn hash_gordon_core::Digest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Digest
+pub fn hash_gordon_core::Digest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Digest
+impl core::marker::StructuralPartialEq for hash_gordon_core::Digest
+pub enum hash_gordon_core::Fault
+pub hash_gordon_core::Fault::Changed
+pub hash_gordon_core::Fault::Mismatch
+impl core::clone::Clone for hash_gordon_core::Fault
+pub fn hash_gordon_core::Fault::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Fault
+impl core::cmp::PartialEq for hash_gordon_core::Fault
+pub fn hash_gordon_core::Fault::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Fault
+pub fn hash_gordon_core::Fault::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Fault
+impl core::marker::StructuralPartialEq for hash_gordon_core::Fault
+pub enum hash_gordon_core::Verdict
+pub hash_gordon_core::Verdict::Failed(hash_gordon_core::Fault)
+pub hash_gordon_core::Verdict::Unverified(hash_gordon_core::Why)
+pub hash_gordon_core::Verdict::Verified
+impl hash_gordon_core::Verdict
+pub const fn hash_gordon_core::Verdict::is_failure(self) -> bool
+impl core::clone::Clone for hash_gordon_core::Verdict
+pub fn hash_gordon_core::Verdict::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Verdict
+impl core::cmp::PartialEq for hash_gordon_core::Verdict
+pub fn hash_gordon_core::Verdict::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Verdict
+pub fn hash_gordon_core::Verdict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Verdict
+impl core::marker::StructuralPartialEq for hash_gordon_core::Verdict
+pub enum hash_gordon_core::Why
+pub hash_gordon_core::Why::ChangeAccepted
+pub hash_gordon_core::Why::FirstSeen
+pub hash_gordon_core::Why::NotListed
+pub hash_gordon_core::Why::Unchanged
+impl core::clone::Clone for hash_gordon_core::Why
+pub fn hash_gordon_core::Why::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Why
+impl core::cmp::PartialEq for hash_gordon_core::Why
+pub fn hash_gordon_core::Why::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Why
+pub fn hash_gordon_core::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Why
+impl core::marker::StructuralPartialEq for hash_gordon_core::Why
+pub struct hash_gordon_core::BadLine(pub usize)
+impl core::clone::Clone for hash_gordon_core::BadLine
+pub fn hash_gordon_core::BadLine::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::BadLine
+impl core::cmp::PartialEq for hash_gordon_core::BadLine
+pub fn hash_gordon_core::BadLine::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::BadLine
+pub fn hash_gordon_core::BadLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::BadLine
+impl core::marker::StructuralPartialEq for hash_gordon_core::BadLine
+pub struct hash_gordon_core::Claim
+pub hash_gordon_core::Claim::accept_change: bool
+pub hash_gordon_core::Claim::name: hash_gordon_core::Name
+pub hash_gordon_core::Claim::published: core::option::Option<alloc::vec::Vec<hash_gordon_core::Digest>>
+impl core::clone::Clone for hash_gordon_core::Claim
+pub fn hash_gordon_core::Claim::clone(&self) -> Self
+impl core::fmt::Debug for hash_gordon_core::Claim
+pub fn hash_gordon_core::Claim::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct hash_gordon_core::Fingerprint
+impl hash_gordon_core::Fingerprint
+pub fn hash_gordon_core::Fingerprint::matches(&self, &hash_gordon_core::Digest) -> bool
+pub fn hash_gordon_core::Fingerprint::sha256_hex(&self) -> alloc::string::String
+impl core::clone::Clone for hash_gordon_core::Fingerprint
+pub fn hash_gordon_core::Fingerprint::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Fingerprint
+impl core::cmp::PartialEq for hash_gordon_core::Fingerprint
+pub fn hash_gordon_core::Fingerprint::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Fingerprint
+pub fn hash_gordon_core::Fingerprint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Fingerprint
+impl core::marker::StructuralPartialEq for hash_gordon_core::Fingerprint
+pub struct hash_gordon_core::Hasher
+impl hash_gordon_core::Hasher
+pub fn hash_gordon_core::Hasher::finish(self) -> hash_gordon_core::Fingerprint
+pub fn hash_gordon_core::Hasher::update(&mut self, &[u8])
+impl core::clone::Clone for hash_gordon_core::Hasher
+pub fn hash_gordon_core::Hasher::clone(&self) -> Self
+impl core::default::Default for hash_gordon_core::Hasher
+pub fn hash_gordon_core::Hasher::default() -> Self
+impl core::fmt::Debug for hash_gordon_core::Hasher
+pub fn hash_gordon_core::Hasher::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct hash_gordon_core::History(_)
+impl hash_gordon_core::History
+pub fn hash_gordon_core::History::judge(&self, &hash_gordon_core::Claim, &hash_gordon_core::Fingerprint) -> hash_gordon_core::Verdict
+pub fn hash_gordon_core::History::parse(&str) -> core::result::Result<Self, hash_gordon_core::BadLine>
+pub fn hash_gordon_core::History::remember(&mut self, hash_gordon_core::Name, &hash_gordon_core::Fingerprint)
+pub fn hash_gordon_core::History::to_text(&self) -> alloc::string::String
+impl core::clone::Clone for hash_gordon_core::History
+pub fn hash_gordon_core::History::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::History
+impl core::cmp::PartialEq for hash_gordon_core::History
+pub fn hash_gordon_core::History::eq(&self, &Self) -> bool
+impl core::default::Default for hash_gordon_core::History
+pub fn hash_gordon_core::History::default() -> Self
+impl core::fmt::Debug for hash_gordon_core::History
+pub fn hash_gordon_core::History::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon_core::History
+pub struct hash_gordon_core::Name(_)
+impl hash_gordon_core::Name
+pub fn hash_gordon_core::Name::new(&str) -> core::option::Option<Self>
+pub fn hash_gordon_core::Name::text(&self) -> &str
+impl core::clone::Clone for hash_gordon_core::Name
+pub fn hash_gordon_core::Name::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Name
+impl core::cmp::Ord for hash_gordon_core::Name
+pub fn hash_gordon_core::Name::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for hash_gordon_core::Name
+pub fn hash_gordon_core::Name::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for hash_gordon_core::Name
+pub fn hash_gordon_core::Name::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for hash_gordon_core::Name
+pub fn hash_gordon_core::Name::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon_core::Name
+pub fn hash_gordon_core::listed(&str, &str) -> core::result::Result<alloc::vec::Vec<hash_gordon_core::Digest>, hash_gordon_core::BadLine>

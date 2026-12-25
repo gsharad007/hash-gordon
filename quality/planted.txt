@@ -61,7 +61,7 @@ dupes	sh:	for f in first second; do printf 'fn %s(values: &[u32]) -> u32 {\n    
 snapshots	sh:	scripts/new-crate.sh planted > /dev/null	+pub const fn planted::add(u32, u32)
 hardening	sh:	scripts/new-crate.sh planted > /dev/null && printf '#![forbid(unsafe_code)]\nfn main() {}\n' > crates/planted/src/main.rs && printf '[build]\nrustflags = ["-C", "link-arg=-Wl,-z,norelro"]\n' > .cargo/config.toml	no RELRO segment
 pins	sh:	echo 'six==1.17.0' >> quality/requirements.in	out of step with quality/requirements.in
-coverage	sh:	scripts/new-crate.sh planted > /dev/null && printf '\n#[doc = include_str!("../docs/add.md")]\n#[must_use]\npub const fn pick(x: bool) -> u8 {\n    if x { 1 } else { 2 }\n}\n' >> crates/planted/src/lib.rs	branches coverage 0% is under its floor
+coverage	sh:	printf 'lines 101\n' > quality/coverage.txt	is under its floor of 101%
 changelog	sh:	printf '\n### Misc\n' >> CHANGELOG.md	### Misc is not one of
 changelog	sh:	git -c user.name=owner -c user.email=owner@example.com tag -a v9.9.9 -m v9.9.9	tag v9.9.9 has no section
 commits	commit:	Fix the parser	what the change is doing

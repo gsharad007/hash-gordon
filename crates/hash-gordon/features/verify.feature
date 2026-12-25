@@ -1,0 +1,42 @@
+Feature: Verifying a download from the command line
+
+  Scenario: A matching checksum list verifies the file
+    Given a file app.bin holding "gordon"
+    And a SHA256SUMS listing app.bin as holding "gordon"
+    When app.bin is verified against SHA256SUMS
+    Then it exits 0 and says VERIFIED
+
+  Scenario: A tampered file fails and is not remembered
+    Given a file app.bin holding "ming"
+    And a SHA256SUMS listing app.bin as holding "gordon"
+    When app.bin is verified against SHA256SUMS
+    Then it exits 1 and says FAILED
+    And there is no history
+
+  Scenario: A file with no checksum is unverified
+    Given a file app.bin holding "gordon"
+    When app.bin is verified
+    Then it exits 2 and says UNVERIFIED
+
+  Scenario: A silently replaced file fails until the change is accepted
+    Given a file app.bin holding "gordon"
+    And app.bin is verified
+    And a file app.bin holding "ming"
+    When app.bin is verified
+    Then it exits 1 and says FAILED
+    When app.bin is verified accepting the change
+    Then it exits 2 and says UNVERIFIED
+    When app.bin is verified
+    Then it exits 2 and says UNVERIFIED
+
+  Scenario: A damaged history is an error, never a fresh start
+    Given a file app.bin holding "gordon"
+    And a damaged history
+    When app.bin is verified
+    Then it exits 3 and says ERROR
+    And the damaged history is left as it was
+
+  Scenario: An unknown option is an error
+    Given a file app.bin holding "gordon"
+    When app.bin is verified with --frobnicate
+    Then it exits 3 and says ERROR

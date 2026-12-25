@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 import unittest
@@ -7,16 +8,19 @@ SCRIPT = Path(__file__).resolve().parent / "reword-history.sh"
 IDENTITY = ("-c", "user.name=owner", "-c", "user.email=owner@example.com")
 OLD = ("Add the parser", "Fix the lexer", "Updating the docs")
 MAP = "Add the parser\tAdding the parser\nFix the lexer\tFixing the lexer\n"
+ENV = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))}
 
 
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", *IDENTITY, *args], cwd=repo, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", *IDENTITY, *args], cwd=repo, env=ENV, check=True, capture_output=True, text=True
+    ).stdout
 
 
 def reword(repo: Path, rows: str) -> subprocess.CompletedProcess[str]:
     (repo.parent / "map.tsv").write_text(rows)
     command = [str(SCRIPT), "main", str(repo.parent / "map.tsv")]
-    return subprocess.run(command, cwd=repo, check=False, capture_output=True, text=True)
+    return subprocess.run(command, cwd=repo, env=ENV, check=False, capture_output=True, text=True)
 
 
 class RewordHistory(unittest.TestCase):
