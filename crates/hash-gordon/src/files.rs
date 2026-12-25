@@ -88,7 +88,7 @@ fn locked(place: &Path) -> io::Result<File> {
     if let Some(folder) = place.parent().filter(|folder| !folder.as_os_str().is_empty()) {
         fs::create_dir_all(folder)?;
     }
-    let lock = File::options().create(true).append(true).open(beside(place, ".lock"))?;
+    let lock = File::options().create(true).read(true).append(true).open(beside(place, ".lock"))?;
     lock.lock()?;
     Ok(lock)
 }
