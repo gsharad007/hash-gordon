@@ -1,5 +1,6 @@
 use super::{
-    BadLine, Claim, Digest, Fault, Fingerprint, Hasher, History, Name, Verdict, Why, listed,
+    BadLine, Claim, Digest, Fault, Fingerprint, Hasher, History, Name, Proof, Signed, Verdict, Why,
+    listed,
 };
 
 const ABC_256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -93,10 +94,13 @@ fn a_damaged_history_is_refused() {
     }
 }
 
-fn judged(history: &History, bytes: &[u8], published: Option<&[&str]>, accept: bool) -> Verdict {
+fn claim(published: Option<&[&str]>, accept_change: bool, signed: Signed) -> Claim {
     let published = published.map(|values| values.iter().map(|hex| digest(hex)).collect());
-    let claim = Claim { name: name("abc"), published, accept_change: accept };
-    history.judge(&claim, &print(bytes))
+    Claim { name: name("abc"), published, accept_change, signed }
+}
+
+fn judged(history: &History, bytes: &[u8], published: Option<&[&str]>, accept: bool) -> Verdict {
+    history.judge(&claim(published, accept, Signed::Nothing), &print(bytes))
 }
 
 fn holding_abc() -> History {
@@ -120,7 +124,7 @@ fn the_same_bytes_again_are_unchanged_or_verified() {
     let same = Verdict::Unverified(Why::Unchanged);
     assert_eq!(judged(&past, b"abc", None, false), same, "same");
     let good = Some([ABC_256, ABC_512].as_slice());
-    assert_eq!(judged(&past, b"abc", good, false), Verdict::Verified, "published");
+    assert_eq!(judged(&past, b"abc", good, false), Verdict::Verified(Proof::Checksum), "published");
 }
 
 #[test]
@@ -142,6 +146,27 @@ fn replaced_bytes_fail_until_accepted() {
 #[test]
 fn only_a_failure_is_a_failure() {
     assert!(Verdict::Failed(Fault::Changed).is_failure(), "failed");
-    assert!(!Verdict::Verified.is_failure(), "verified");
+    assert!(!Verdict::Verified(Proof::Checksum).is_failure(), "verified");
     assert!(!Verdict::Unverified(Why::FirstSeen).is_failure(), "unverified");
+}
+
+fn signed(signed: Signed, published: Option<&[&str]>) -> Verdict {
+    History::default().judge(&claim(published, false, signed), &print(b"abc"))
+}
+
+#[test]
+fn a_good_signature_verifies_what_it_covers() {
+    let file = Verdict::Verified(Proof::SignedFile);
+    assert_eq!(signed(Signed::File, None), file, "signed file");
+    let list = Verdict::Verified(Proof::SignedList);
+    assert_eq!(signed(Signed::List, Some(&[ABC_256])), list, "signed list");
+    let unlisted = Verdict::Unverified(Why::NotListed);
+    assert_eq!(signed(Signed::List, Some(&[])), unlisted, "a signed list without it");
+}
+
+#[test]
+fn a_wrong_signature_fails_whatever_else_agrees() {
+    let bad = Verdict::Failed(Fault::BadSignature);
+    assert_eq!(signed(Signed::Wrong, None), bad, "alone");
+    assert_eq!(signed(Signed::Wrong, Some(&[ABC_256])), bad, "with a matching value");
 }

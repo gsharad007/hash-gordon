@@ -7,6 +7,8 @@ pub(crate) const USAGE: &str = "\
 usage: hash-gordon verify <file> [options]
     --checksums <list>  compare with a SHA256SUMS, SHA512SUMS or .sha256 file
     --expect <hex>      compare with this SHA-256 or SHA-512
+    --signature <sig>   a Minisign or OpenPGP signature of the checksum list, else of the file
+    --key <pubkey>      the publisher's public key, got from somewhere you trust
     --name <name>       look up and remember the file under this name
     --history <path>    where to keep the history
     --accept-change     remember new bytes under a name seen before
@@ -27,6 +29,8 @@ pub(crate) struct Verify {
     pub(crate) name: Option<PathBuf>,
     pub(crate) history: Option<PathBuf>,
     pub(crate) accept_change: bool,
+    pub(crate) signature: Option<PathBuf>,
+    pub(crate) key: Option<PathBuf>,
 }
 
 pub(crate) fn parse(args: &[OsString]) -> Result<Command, String> {
@@ -72,6 +76,14 @@ impl Verify {
             "--history" => Ok(&mut self.history),
             "--expect" => Ok(&mut self.expect),
             "--name" => Ok(&mut self.name),
+            _ => self.signing_slot(option),
+        }
+    }
+
+    fn signing_slot(&mut self, option: &str) -> Result<&mut Option<PathBuf>, String> {
+        match option {
+            "--signature" => Ok(&mut self.signature),
+            "--key" => Ok(&mut self.key),
             _ => Err(format!("unknown option {option}")),
         }
     }

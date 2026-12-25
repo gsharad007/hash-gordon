@@ -11,11 +11,12 @@ workspace = true
 
 [dependencies]
 hash-gordon-core = { path = "../hash-gordon-core" }
+minisign-verify = "0.3"
+tempfile = "3"
 
 [dev-dependencies]
 cucumber = "0.23.0"
 futures = "0.3.34"
-tempfile = "3"
 
 [[test]]
 name = "behaviour"

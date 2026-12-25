@@ -138,3 +138,49 @@ fn the_folder_for_the_history_is_made() {
     let report = called(&["verify", &desk.path("abc"), "--history", &history]);
     assert_eq!(report.code, 2, "{}", report.text);
 }
+
+fn fixture(name: &str) -> String {
+    format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn a_signature_needs_its_key_and_covers_no_expected_value() {
+    let desk = Desk::new();
+    let (signature, key) = (fixture("gordon.minisig"), fixture("publisher.pub"));
+    assert_eq!(desk.verify(&["--signature", &signature]).code, 3, "no key");
+    assert_eq!(desk.verify(&["--key", &key]).code, 3, "no signature");
+    let both = ["--signature", &signature, "--key", &key, "--expect", ABC];
+    let refused = desk.verify(&both);
+    assert!(refused.text.contains("not signed"), "{}", refused.text);
+}
+
+#[test]
+fn only_a_whole_good_signature_counts() {
+    let good = |words: &[&str]| {
+        let lines: Vec<String> = words.iter().map(|word| ["[GNUPG:]", word].join(" ")).collect();
+        crate::signature::good(&lines.join("\n"))
+    };
+    assert!(good(&["NEWSIG", "GOODSIG", "VALIDSIG"]), "good");
+    assert!(good(&["GOODSIG", "VALIDSIG", "ERRSIG"]), "beside a signer we do not know");
+    for bad in [["GOODSIG", "NEWSIG"], ["VALIDSIG", "NEWSIG"], ["EXPKEYSIG", "VALIDSIG"]] {
+        assert!(!good(&bad), "{bad:?}");
+    }
+    for spoiler in ["BADSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG"] {
+        assert!(!good(&["GOODSIG", "VALIDSIG", spoiler]), "{spoiler}");
+    }
+}
+
+#[test]
+fn a_damaged_key_or_signature_is_an_error_that_says_which() {
+    let desk = Desk::new();
+    let junk = desk.path("junk");
+    fs::write(&junk, "untrusted comment: junk\n").expect("written");
+    let (signature, key) = (fixture("gordon.minisig"), fixture("publisher.pub"));
+    for (args, which) in [([&signature, &junk], "the key"), ([&junk, &key], "the signature")] {
+        let report = desk.verify(&["--signature", args[0], "--key", args[1]]);
+        assert!(report.code == 3 && report.text.contains(which), "{}", report.text);
+    }
+}
+
+#[cfg(unix)]
+mod openpgp;

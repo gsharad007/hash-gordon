@@ -7,9 +7,9 @@ mod list;
 mod verdict;
 
 pub use digest::{Digest, Fingerprint, Hasher};
-pub use history::{Claim, History, Name};
+pub use history::{Claim, History, Name, Signed};
 pub use list::{BadLine, listed};
-pub use verdict::{Fault, Verdict, Why};
+pub use verdict::{Fault, Proof, Verdict, Why};
 
 #[cfg(test)]
 mod tests;

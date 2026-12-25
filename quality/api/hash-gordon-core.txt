@@ -14,6 +14,7 @@ pub fn hash_gordon_core::Digest::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::Copy for hash_gordon_core::Digest
 impl core::marker::StructuralPartialEq for hash_gordon_core::Digest
 pub enum hash_gordon_core::Fault
+pub hash_gordon_core::Fault::BadSignature
 pub hash_gordon_core::Fault::Changed
 pub hash_gordon_core::Fault::Mismatch
 impl core::clone::Clone for hash_gordon_core::Fault
@@ -25,10 +26,39 @@ impl core::fmt::Debug for hash_gordon_core::Fault
 pub fn hash_gordon_core::Fault::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for hash_gordon_core::Fault
 impl core::marker::StructuralPartialEq for hash_gordon_core::Fault
+pub enum hash_gordon_core::Proof
+pub hash_gordon_core::Proof::Checksum
+pub hash_gordon_core::Proof::SignedFile
+pub hash_gordon_core::Proof::SignedList
+impl core::clone::Clone for hash_gordon_core::Proof
+pub fn hash_gordon_core::Proof::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Proof
+impl core::cmp::PartialEq for hash_gordon_core::Proof
+pub fn hash_gordon_core::Proof::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Proof
+pub fn hash_gordon_core::Proof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Proof
+impl core::marker::StructuralPartialEq for hash_gordon_core::Proof
+pub enum hash_gordon_core::Signed
+pub hash_gordon_core::Signed::File
+pub hash_gordon_core::Signed::List
+pub hash_gordon_core::Signed::Nothing
+pub hash_gordon_core::Signed::Wrong
+impl core::clone::Clone for hash_gordon_core::Signed
+pub fn hash_gordon_core::Signed::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Signed
+impl core::cmp::PartialEq for hash_gordon_core::Signed
+pub fn hash_gordon_core::Signed::eq(&self, &Self) -> bool
+impl core::default::Default for hash_gordon_core::Signed
+pub fn hash_gordon_core::Signed::default() -> Self
+impl core::fmt::Debug for hash_gordon_core::Signed
+pub fn hash_gordon_core::Signed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Signed
+impl core::marker::StructuralPartialEq for hash_gordon_core::Signed
 pub enum hash_gordon_core::Verdict
 pub hash_gordon_core::Verdict::Failed(hash_gordon_core::Fault)
 pub hash_gordon_core::Verdict::Unverified(hash_gordon_core::Why)
-pub hash_gordon_core::Verdict::Verified
+pub hash_gordon_core::Verdict::Verified(hash_gordon_core::Proof)
 impl hash_gordon_core::Verdict
 pub const fn hash_gordon_core::Verdict::is_failure(self) -> bool
 impl core::clone::Clone for hash_gordon_core::Verdict
@@ -68,6 +98,7 @@ pub struct hash_gordon_core::Claim
 pub hash_gordon_core::Claim::accept_change: bool
 pub hash_gordon_core::Claim::name: hash_gordon_core::Name
 pub hash_gordon_core::Claim::published: core::option::Option<alloc::vec::Vec<hash_gordon_core::Digest>>
+pub hash_gordon_core::Claim::signed: hash_gordon_core::Signed
 impl core::clone::Clone for hash_gordon_core::Claim
 pub fn hash_gordon_core::Claim::clone(&self) -> Self
 impl core::fmt::Debug for hash_gordon_core::Claim

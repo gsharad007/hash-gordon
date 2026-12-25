@@ -1,7 +1,9 @@
 #![doc = include_str!("../docs/targets/behaviour.md")]
 
 use cucumber::{World, given, then, when};
-use hash_gordon_core::{Claim, Fault, Fingerprint, Hasher, History, Name, Verdict, Why, listed};
+use hash_gordon_core::{
+    Claim, Fault, Fingerprint, Hasher, History, Name, Proof, Signed, Verdict, Why, listed,
+};
 
 #[derive(Debug, Default, World)]
 struct Judging {
@@ -57,13 +59,13 @@ fn seen_holding(world: &mut Judging, text: String) {
 fn it_is_judged(world: &mut Judging) {
     let published = world.list.as_deref().and_then(|list| listed(list, "download").ok());
     let file = print(&world.bytes);
-    let claim = |name| Claim { name, published, accept_change: false };
+    let claim = |name| Claim { name, published, accept_change: false, signed: Signed::Nothing };
     world.verdict = Name::new("download").map(|name| world.history.judge(&claim(name), &file));
 }
 
 #[then("the verdict is verified")]
 fn verified(world: &mut Judging) {
-    assert_eq!(world.verdict.take(), Some(Verdict::Verified), "verdict");
+    assert_eq!(world.verdict.take(), Some(Verdict::Verified(Proof::Checksum)), "verdict");
 }
 
 #[then("the verdict is a checksum mismatch")]

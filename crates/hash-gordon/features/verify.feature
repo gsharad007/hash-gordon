@@ -40,3 +40,30 @@ Feature: Verifying a download from the command line
     Given a file app.bin holding "gordon"
     When app.bin is verified with --frobnicate
     Then it exits 3 and says ERROR
+
+  Scenario: A file signed by the publisher is verified
+    Given a file app.bin holding "gordon"
+    When app.bin is verified with the signature gordon.minisig and key publisher.pub
+    Then it exits 0 and says VERIFIED
+
+  Scenario: A tampered file does not carry the publisher's signature
+    Given a file app.bin holding "ming"
+    When app.bin is verified with the signature gordon.minisig and key publisher.pub
+    Then it exits 1 and says FAILED
+    And there is no history
+
+  Scenario: A signature from another key is refused
+    Given a file app.bin holding "gordon"
+    When app.bin is verified with the signature gordon.minisig and key other.pub
+    Then it exits 1 and says FAILED
+
+  Scenario: A signed checksum list verifies the file it names
+    Given a file app.bin holding "gordon"
+    When app.bin is verified against the signed SHA256SUMS
+    Then it exits 0 and says VERIFIED
+
+  Scenario: A checksum list altered after signing is refused
+    Given a file app.bin holding "ming"
+    And a SHA256SUMS listing app.bin as holding "ming"
+    When app.bin is verified against the signed SHA256SUMS
+    Then it exits 1 and says FAILED

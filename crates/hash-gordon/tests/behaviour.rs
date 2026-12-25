@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io;
+use std::path::PathBuf;
 use std::process::Command;
 
 use cucumber::{World, given, then, when};
@@ -27,6 +28,15 @@ impl Desk {
 
     fn put(&mut self, name: String, bytes: Vec<u8>) {
         self.waiting.push((name, bytes));
+    }
+
+    fn fixture(&mut self, name: &str) -> io::Result<()> {
+        let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+        let written = self.waiting.iter().any(|(waiting, _)| waiting == name);
+        if !written {
+            self.put(name.to_owned(), fs::read(PathBuf::from(fixtures).join(name))?);
+        }
+        Ok(())
     }
 
     fn run(&mut self, args: Vec<String>) -> io::Result<()> {
@@ -74,6 +84,30 @@ fn verified(desk: &mut Desk, name: String) -> io::Result<()> {
 #[when(expr = "{word} is verified against {word}")]
 fn verified_against(desk: &mut Desk, name: String, list: String) -> io::Result<()> {
     desk.run(vec![name, "--checksums".to_owned(), list])
+}
+
+#[when(expr = "{word} is verified with the signature {word} and key {word}")]
+fn verified_signed(
+    desk: &mut Desk,
+    name: String,
+    signature: String,
+    key: String,
+) -> io::Result<()> {
+    desk.fixture(&signature)?;
+    desk.fixture(&key)?;
+    desk.run(vec![name, "--signature".to_owned(), signature, "--key".to_owned(), key])
+}
+
+#[when(expr = "{word} is verified against the signed {word}")]
+fn verified_signed_list(desk: &mut Desk, name: String, list: String) -> io::Result<()> {
+    let signature = [list.as_str(), "minisig"].join(".");
+    for fixture in [list.as_str(), &signature, "publisher.pub"] {
+        desk.fixture(fixture)?;
+    }
+    let key = "publisher.pub".to_owned();
+    let mut args = vec![name, "--checksums".to_owned(), list];
+    args.extend(["--signature".to_owned(), signature, "--key".to_owned(), key]);
+    desk.run(args)
 }
 
 #[when(expr = "{word} is verified accepting the change")]

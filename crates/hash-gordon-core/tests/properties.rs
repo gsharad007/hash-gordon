@@ -1,6 +1,6 @@
 #![doc = include_str!("../docs/targets/properties.md")]
 
-use hash_gordon_core::{Claim, Digest, Hasher, History, Name, Verdict, listed};
+use hash_gordon_core::{Claim, Digest, Hasher, History, Name, Proof, Signed, Verdict, listed};
 use proptest::prelude::*;
 
 fn print(pieces: &[&[u8]]) -> hash_gordon_core::Fingerprint {
@@ -39,9 +39,9 @@ proptest! {
         let file = print(&[&bytes]);
         let published = [Digest::Sha256(value)];
         let name = Name::new("file").expect("usable");
-        let claim = Claim { name, published: Some(published.to_vec()), accept_change: accept };
+        let claim = Claim { name, published: Some(published.to_vec()), accept_change: accept, signed: Signed::Nothing };
         let verdict = History::default().judge(&claim, &file);
-        prop_assert_eq!(verdict == Verdict::Verified, file.matches(&published[0]));
+        prop_assert_eq!(verdict == Verdict::Verified(Proof::Checksum), file.matches(&published[0]));
         prop_assert_eq!(verdict.is_failure(), !file.matches(&published[0]));
     }
 }

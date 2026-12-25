@@ -2,7 +2,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
     #[doc = include_str!("../docs/api/verdict_verified.md")]
-    Verified,
+    Verified(Proof),
     #[doc = include_str!("../docs/api/verdict_unverified.md")]
     Unverified(Why),
     #[doc = include_str!("../docs/api/verdict_failed.md")]
@@ -15,6 +15,17 @@ impl Verdict {
     pub const fn is_failure(self) -> bool {
         matches!(self, Self::Failed(_))
     }
+}
+
+#[doc = include_str!("../docs/api/proof.md")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Proof {
+    #[doc = include_str!("../docs/api/proof_checksum.md")]
+    Checksum,
+    #[doc = include_str!("../docs/api/proof_signed_file.md")]
+    SignedFile,
+    #[doc = include_str!("../docs/api/proof_signed_list.md")]
+    SignedList,
 }
 
 #[doc = include_str!("../docs/api/why.md")]
@@ -37,4 +48,6 @@ pub enum Fault {
     Mismatch,
     #[doc = include_str!("../docs/api/fault_changed.md")]
     Changed,
+    #[doc = include_str!("../docs/api/fault_bad_signature.md")]
+    BadSignature,
 }

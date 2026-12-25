@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::digest::{bytes, hex};
-use crate::{BadLine, Digest, Fault, Fingerprint, Verdict, Why};
+use crate::{BadLine, Digest, Fault, Fingerprint, Proof, Verdict, Why};
 
 #[doc = include_str!("../docs/api/name.md")]
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -31,6 +31,22 @@ pub struct Claim {
     pub published: Option<Vec<Digest>>,
     #[doc = include_str!("../docs/api/claim_accept_change.md")]
     pub accept_change: bool,
+    #[doc = include_str!("../docs/api/claim_signed.md")]
+    pub signed: Signed,
+}
+
+#[doc = include_str!("../docs/api/signed.md")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Signed {
+    #[default]
+    #[doc = include_str!("../docs/api/signed_nothing.md")]
+    Nothing,
+    #[doc = include_str!("../docs/api/signed_file.md")]
+    File,
+    #[doc = include_str!("../docs/api/signed_list.md")]
+    List,
+    #[doc = include_str!("../docs/api/signed_wrong.md")]
+    Wrong,
 }
 
 #[doc = include_str!("../docs/api/history.md")]
@@ -63,7 +79,7 @@ impl History {
     #[must_use]
     pub fn judge(&self, claim: &Claim, file: &Fingerprint) -> Verdict {
         let same = self.0.get(&claim.name).map(|value| *value == file.sha256);
-        let passed = || passed(claim.published.as_deref(), same);
+        let passed = || passed(claim, same);
         fault(claim, file, same).map_or_else(passed, Verdict::Failed)
     }
 
@@ -77,14 +93,18 @@ fn fault(claim: &Claim, file: &Fingerprint, same: Option<bool>) -> Option<Fault>
     let published = claim.published.as_deref().unwrap_or_default();
     let wrong = published.iter().any(|value| !file.matches(value));
     let replaced = same == Some(false) && !claim.accept_change;
-    wrong.then_some(Fault::Mismatch).or_else(|| replaced.then_some(Fault::Changed))
+    let forged = (claim.signed == Signed::Wrong).then_some(Fault::BadSignature);
+    let differs = || wrong.then_some(Fault::Mismatch);
+    forged.or_else(differs).or_else(|| replaced.then_some(Fault::Changed))
 }
 
-const fn passed(published: Option<&[Digest]>, same: Option<bool>) -> Verdict {
-    match published {
-        Some([]) => Verdict::Unverified(Why::NotListed),
-        Some(_) => Verdict::Verified,
-        None => Verdict::Unverified(unpublished(same)),
+fn passed(claim: &Claim, same: Option<bool>) -> Verdict {
+    match (claim.published.as_deref(), claim.signed) {
+        (Some([]), _) => Verdict::Unverified(Why::NotListed),
+        (Some(_), Signed::List) => Verdict::Verified(Proof::SignedList),
+        (Some(_), _) => Verdict::Verified(Proof::Checksum),
+        (None, Signed::File) => Verdict::Verified(Proof::SignedFile),
+        (None, _) => Verdict::Unverified(unpublished(same)),
     }
 }
 

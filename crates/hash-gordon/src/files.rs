@@ -1,26 +1,31 @@
 use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read, Write as _};
 use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Claim, Fingerprint, Hasher, History, Verdict};
 
 pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
-    read_through(path).map_err(|error| told(path, &error))
-}
-
-fn read_through(path: &Path) -> io::Result<Fingerprint> {
-    let mut file = File::open(path)?;
+    let mut file = open(path)?;
     let mut hasher = Hasher::default();
-    let mut piece = vec![0; 64 * 1024];
-    while let read @ 1.. = file.read(&mut piece)? {
-        hasher.update(piece.get(..read).unwrap_or_default());
-    }
+    pieces(&mut file, &mut |piece| hasher.update(piece)).map_err(|error| told(path, &error))?;
     Ok(hasher.finish())
 }
 
-pub(crate) fn text(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|error| told(path, &error))
+pub(crate) fn open(path: &Path) -> Result<File, String> {
+    File::open(path).map_err(|error| told(path, &error))
+}
+
+pub(crate) fn pieces(from: &mut dyn Read, each: &mut dyn FnMut(&[u8])) -> io::Result<()> {
+    let mut piece = vec![0; 64 * 1024];
+    while let read @ 1.. = from.read(&mut piece)? {
+        each(piece.get(..read).unwrap_or_default());
+    }
+    Ok(())
+}
+
+pub(crate) fn bytes(path: &Path) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|error| told(path, &error))
 }
 
 fn told(path: &Path, error: &io::Error) -> String {
