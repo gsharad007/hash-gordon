@@ -89,15 +89,11 @@ impl Store {
     fn log(&self, [old, new]: [&str; 2], name: &Name) -> Result<(), String> {
         let line = format!("{}\taccepted\t{old}\t{new}\t{}\n", clock::seconds(), name.text());
         let place = beside(&self.place, ".log");
-        append(&place, &line).map_err(|error| told(&place, &error))
+        append(&place, &line)
     }
 
     pub(crate) fn load(&self) -> Result<History, String> {
-        let text = match fs::read_to_string(&self.place) {
-            Ok(text) => text,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-            Err(error) => return Err(told(&self.place, &error)),
-        };
+        let text = text_or_empty(&self.place)?;
         History::parse(&text).map_err(|bad| {
             format!("{}: line {} of the history is damaged", self.place.display(), bad.0)
         })
@@ -114,19 +110,39 @@ fn beside(place: &Path, suffix: &str) -> PathBuf {
     name.into()
 }
 
-fn append(place: &Path, line: &str) -> io::Result<()> {
+pub(crate) fn append(place: &Path, line: &str) -> Result<(), String> {
+    appended(place, line).map_err(|error| told(place, &error))
+}
+
+fn appended(place: &Path, line: &str) -> io::Result<()> {
     let mut file = File::options().create(true).append(true).open(place)?;
     file.write_all(line.as_bytes())?;
     file.sync_all()
 }
 
+pub(crate) fn text_or_empty(place: &Path) -> Result<String, String> {
+    match fs::read_to_string(place) {
+        Ok(text) => Ok(text),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(told(place, &error)),
+    }
+}
+
+pub(crate) fn opened(place: &Path) -> Result<File, String> {
+    lock_file(place).map_err(|error| told(place, &error))
+}
+
 fn locked(place: &Path) -> io::Result<File> {
+    let lock = lock_file(&beside(place, ".lock"))?;
+    lock.lock()?;
+    Ok(lock)
+}
+
+fn lock_file(place: &Path) -> io::Result<File> {
     if let Some(folder) = place.parent().filter(|folder| !folder.as_os_str().is_empty()) {
         fs::create_dir_all(folder)?;
     }
-    let lock = File::options().create(true).read(true).append(true).open(beside(place, ".lock"))?;
-    lock.lock()?;
-    Ok(lock)
+    File::options().create(true).read(true).append(true).open(place)
 }
 
 fn replace(place: &Path, text: &str) -> io::Result<()> {

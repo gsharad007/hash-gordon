@@ -153,3 +153,5 @@ mod judging;
 mod online;
 #[cfg(test)]
 mod reach;
+#[cfg(test)]
+mod watch;

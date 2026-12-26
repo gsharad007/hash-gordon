@@ -7,6 +7,11 @@ use std::process::Command;
 
 use cucumber::{World, given, then, when};
 
+#[path = "steps/history.rs"]
+mod history;
+#[path = "steps/watching.rs"]
+mod watching;
+
 const DAMAGED: &str = "not a history";
 
 #[derive(Debug, World)]
@@ -43,10 +48,19 @@ impl Desk {
         Ok(())
     }
 
-    fn run(&mut self, args: Vec<String>) -> io::Result<()> {
+    fn lay_out(&mut self) -> io::Result<()> {
         for (name, bytes) in self.waiting.drain(..) {
-            fs::write(self.folder.path().join(name), bytes)?;
+            let place = self.folder.path().join(name);
+            if let Some(folder) = place.parent() {
+                fs::create_dir_all(folder)?;
+            }
+            fs::write(place, bytes)?;
         }
+        Ok(())
+    }
+
+    fn run(&mut self, args: Vec<String>) -> io::Result<()> {
+        self.lay_out()?;
         let done = Command::new(env!("CARGO_BIN_EXE_hash-gordon"))
             .current_dir(self.folder.path())
             .arg("verify")
@@ -154,12 +168,6 @@ fn verified_online(desk: &mut Desk, name: String, url: String) -> io::Result<()>
     desk.run(vec![name, "--online".to_owned(), "--url".to_owned(), url])
 }
 
-#[then("the accepted change is logged")]
-fn logged(desk: &mut Desk) {
-    let log = desk.log.take().unwrap_or_default();
-    assert!(log.contains("\taccepted\t") && log.ends_with("\tapp.bin\n"), "{log}");
-}
-
 #[then(expr = "{string} is not shown")]
 fn not_shown(desk: &mut Desk, secret: String) {
     let output = std::mem::take(&mut desk.output);
@@ -173,16 +181,6 @@ fn it_exits(desk: &mut Desk, code: i32, word: String) {
     let said = std::mem::take(&mut desk.said);
     let first = said.split([' ', ':']).next().map(str::to_owned);
     assert_eq!(first, Some(word), "{said}");
-}
-
-#[then("there is no history")]
-fn no_history(desk: &mut Desk) {
-    assert_eq!(desk.history.take(), None, "nothing remembered");
-}
-
-#[then("the damaged history is left as it was")]
-fn still_damaged(desk: &mut Desk) {
-    assert_eq!(desk.history.take().as_deref(), Some(DAMAGED), "untouched");
 }
 
 fn main() {

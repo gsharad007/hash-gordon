@@ -1,10 +1,11 @@
 use std::net::{IpAddr, ToSocketAddrs as _};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
 use hash_gordon_core::{Fingerprint, Found, Query, Source, Target, public, queries};
 
-use crate::args::Verify;
+use crate::Request;
+use crate::desktop::quiet;
 
 const REDIRECTS: usize = 5;
 
@@ -20,7 +21,7 @@ type Get<'a> = &'a dyn Fn(&str, &str) -> Result<Page, String>;
 
 pub(crate) type Fetch<'a> = &'a dyn Fn(&str) -> Result<Option<String>, String>;
 
-pub(crate) fn permitted(wanted: &Verify) -> Result<(), String> {
+pub(crate) fn permitted(wanted: &Request) -> Result<(), String> {
     let Some(url) = wanted.url.as_deref() else { return Ok(()) };
     let unused = || "--url is only used with --online".to_owned();
     wanted.online.then_some(()).ok_or_else(unused).and_then(|()| plain(url))
@@ -43,7 +44,7 @@ fn answered(query: &Query, fetch: Fetch<'_>) -> Source {
 }
 
 #[doc = include_str!("../docs/api/web.md")]
-pub fn web(url: &str) -> Result<Option<String>, String> {
+pub(crate) fn web(url: &str) -> Result<Option<String>, String> {
     followed(url, &look_up, &|url, pin| fetched(Command::new("curl"), url, pin))
 }
 
@@ -94,11 +95,15 @@ pub(crate) fn fetched(mut curl: Command, url: &str, pin: &str) -> Result<Page, S
     curl.args(["-q", "--silent", "--show-error", "--globoff", "--proto", "=https"]);
     curl.args(["--max-time", "20", "--max-filesize", "16000000", "--user-agent", "hash-gordon"]);
     curl.args(["--write-out", "\n%{http_code} %{redirect_url}", "--resolve", pin, "--url", url]);
-    let done = curl.output().map_err(|error| format!("curl could not be run: {error}"))?;
+    let done = ran(&mut curl)?;
     if !done.status.success() {
         return Err(String::from_utf8_lossy(&done.stderr).trim().to_owned());
     }
     page(&String::from_utf8_lossy(&done.stdout))
+}
+
+fn ran(curl: &mut Command) -> Result<Output, String> {
+    quiet(curl).output().map_err(|error| format!("curl could not be run: {error}"))
 }
 
 fn page(said: &str) -> Result<Page, String> {

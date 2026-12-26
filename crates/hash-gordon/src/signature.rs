@@ -5,6 +5,7 @@ use std::process::{Child, ChildStdin, Command, Output, Stdio};
 use minisign_verify::{Error, PublicKey, Signature, StreamVerifier};
 use tempfile::TempDir;
 
+use crate::desktop::quiet;
 use crate::files;
 
 type Each<'a> = &'a mut dyn FnMut(&[u8]);
@@ -60,7 +61,7 @@ impl Signer {
         gpgv.arg("--homedir").arg(folder.path()).args(["--status-fd", "1", "--keyring"]);
         gpgv.arg(keyring).arg(signature).arg("-");
         gpgv.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
-        gpgv.spawn().map_err(|error| told("gpgv (install GnuPG)", &error))
+        quiet(&mut gpgv).spawn().map_err(|error| told("gpgv (install GnuPG)", &error))
     }
 
     fn keyring(&self, folder: &TempDir) -> Result<std::path::PathBuf, String> {
@@ -104,7 +105,7 @@ fn dearmor(folder: &TempDir, from: &Path, to: &Path) -> Result<(), String> {
     let mut gpg = Command::new("gpg");
     gpg.arg("--homedir").arg(folder.path()).args(["--batch", "--quiet", "--output"]);
     gpg.arg(to).arg("--dearmor").arg(from).stderr(Stdio::null());
-    let done = gpg.status().map_err(|error| told("gpg (install GnuPG)", &error))?;
+    let done = quiet(&mut gpg).status().map_err(|error| told("gpg (install GnuPG)", &error))?;
     done.success().then_some(()).ok_or_else(|| "the key is not a readable OpenPGP key".to_owned())
 }
 

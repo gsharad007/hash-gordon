@@ -230,6 +230,14 @@ pub fn hash_gordon_core::History::default() -> Self
 impl core::fmt::Debug for hash_gordon_core::History
 pub fn hash_gordon_core::History::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::History
+pub struct hash_gordon_core::Moment
+pub hash_gordon_core::Moment::now: u64
+pub hash_gordon_core::Moment::settle: u64
+impl core::clone::Clone for hash_gordon_core::Moment
+pub fn hash_gordon_core::Moment::clone(&self) -> Self
+impl core::fmt::Debug for hash_gordon_core::Moment
+pub fn hash_gordon_core::Moment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Moment
 pub struct hash_gordon_core::Name(_)
 impl hash_gordon_core::Name
 pub fn hash_gordon_core::Name::new(&str) -> core::option::Option<Self>
@@ -261,6 +269,22 @@ pub fn hash_gordon_core::Query::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Query
 pub fn hash_gordon_core::Query::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Query
+pub struct hash_gordon_core::Record
+pub hash_gordon_core::Record::at: u64
+pub hash_gordon_core::Record::sha256: alloc::string::String
+pub hash_gordon_core::Record::stamp: hash_gordon_core::Stamp
+pub hash_gordon_core::Record::word: alloc::string::String
+impl hash_gordon_core::Record
+pub fn hash_gordon_core::Record::line(&self) -> alloc::string::String
+pub fn hash_gordon_core::Record::read(&str) -> core::option::Option<Self>
+impl core::clone::Clone for hash_gordon_core::Record
+pub fn hash_gordon_core::Record::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Record
+impl core::cmp::PartialEq for hash_gordon_core::Record
+pub fn hash_gordon_core::Record::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Record
+pub fn hash_gordon_core::Record::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon_core::Record
 pub struct hash_gordon_core::Source
 pub hash_gordon_core::Source::found: hash_gordon_core::Found
 pub hash_gordon_core::Source::label: alloc::string::String
@@ -276,6 +300,18 @@ pub fn hash_gordon_core::Source::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Source
 pub fn hash_gordon_core::Source::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Source
+pub struct hash_gordon_core::Stamp
+pub hash_gordon_core::Stamp::modified: u64
+pub hash_gordon_core::Stamp::path: alloc::string::String
+pub hash_gordon_core::Stamp::size: u64
+impl core::clone::Clone for hash_gordon_core::Stamp
+pub fn hash_gordon_core::Stamp::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Stamp
+impl core::cmp::PartialEq for hash_gordon_core::Stamp
+pub fn hash_gordon_core::Stamp::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Stamp
+pub fn hash_gordon_core::Stamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon_core::Stamp
 pub struct hash_gordon_core::Target
 pub hash_gordon_core::Target::host: alloc::string::String
 pub hash_gordon_core::Target::port: u16
@@ -289,9 +325,22 @@ pub fn hash_gordon_core::Target::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Target
 pub fn hash_gordon_core::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Target
+pub struct hash_gordon_core::Tracker
+impl hash_gordon_core::Tracker
+pub fn hash_gordon_core::Tracker::observe(&mut self, hash_gordon_core::Moment, alloc::vec::Vec<hash_gordon_core::Stamp>) -> alloc::vec::Vec<hash_gordon_core::Stamp>
+pub fn hash_gordon_core::Tracker::read(&str) -> core::result::Result<Self, hash_gordon_core::BadLine>
+impl core::clone::Clone for hash_gordon_core::Tracker
+pub fn hash_gordon_core::Tracker::clone(&self) -> Self
+impl core::default::Default for hash_gordon_core::Tracker
+pub fn hash_gordon_core::Tracker::default() -> Self
+impl core::fmt::Debug for hash_gordon_core::Tracker
+pub fn hash_gordon_core::Tracker::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const hash_gordon_core::SIGNATURE_ENDINGS: [&str; 4]
+pub fn hash_gordon_core::desktop_entry(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::flagged(&[hash_gordon_core::Source]) -> bool
 pub fn hash_gordon_core::listed(&str, &str) -> core::result::Result<alloc::vec::Vec<hash_gordon_core::Digest>, hash_gordon_core::BadLine>
 pub fn hash_gordon_core::lists(&str, &str) -> bool
 pub fn hash_gordon_core::public(core::net::ip_addr::IpAddr) -> bool
 pub fn hash_gordon_core::queries(core::option::Option<&str>, &hash_gordon_core::Fingerprint) -> alloc::vec::Vec<hash_gordon_core::Query>
+pub fn hash_gordon_core::run_value(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
+pub fn hash_gordon_core::unfinished(&str, &alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> bool

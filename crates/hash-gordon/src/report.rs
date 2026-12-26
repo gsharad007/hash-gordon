@@ -1,44 +1,41 @@
-use hash_gordon_core::{Algorithm, Fault, Origin, Proof, Source, Standing, Verdict, Why, flagged};
+use hash_gordon_core::{Algorithm, Fault, Origin, Proof, Source, Standing, Verdict, Why};
 
-use crate::Report;
-use crate::files::Settled;
-use crate::gather::Gathered;
+use crate::{Outcome, Report};
 
-pub(crate) fn report(seen: &Gathered, settled: &Settled) -> Report {
-    let (code, word, reason) = described(settled.verdict);
-    let mut text = format!("{word} {}: {reason}\n", seen.claim.name.text());
-    let code = if flagged(&seen.claim.sources) { 1 } else { code };
+pub(crate) fn report(seen: &Outcome) -> Report {
+    let (word, reason) = described(seen.verdict);
+    let mut text = format!("{word} {}: {reason}\n", seen.name);
     text.push_str(warning(seen));
     text.extend(Algorithm::ALL.into_iter().map(|one| hash(one, seen)));
-    text.extend(seen.claim.sources.iter().map(|source| line(source, seen)));
-    text.extend(notes(seen, settled));
-    Report { code, text }
+    text.extend(seen.sources.iter().map(|source| line(source, seen)));
+    text.extend(notes(seen));
+    Report { code: seen.code(), text }
 }
 
-fn warning(seen: &Gathered) -> &'static str {
+fn warning(seen: &Outcome) -> &'static str {
     let harmful =
         "MALWARE INDICATOR: a source knows this file as malicious, whatever its bytes are\n";
-    if flagged(&seen.claim.sources) { harmful } else { "" }
+    if seen.flagged() { harmful } else { "" }
 }
 
-fn hash(one: Algorithm, seen: &Gathered) -> String {
+fn hash(one: Algorithm, seen: &Outcome) -> String {
     format!("{:<9}{}\n", one.label(), seen.file.hex(one))
 }
 
-fn notes(seen: &Gathered, settled: &Settled) -> impl Iterator<Item = String> {
-    let unasked = seen.unasked.then_some("online sources: not asked (--online)\n");
+fn notes(seen: &Outcome) -> impl Iterator<Item = String> {
+    let unasked = seen.left.online.then_some("online sources: not asked (--online)\n");
     let unchecked =
-        seen.unchecked.then_some("a signature is beside the file: give --key to check it\n");
+        seen.left.signature.then_some("a signature is beside the file: give --key to check it\n");
     let fixed = unasked.into_iter().chain(unchecked).map(str::to_owned);
-    accepted(settled).into_iter().chain(fixed)
+    accepted(seen).into_iter().chain(fixed)
 }
 
-fn accepted(settled: &Settled) -> Option<String> {
-    let replaced = settled.replaced.as_ref().filter(|_| !settled.verdict.is_failure());
+fn accepted(seen: &Outcome) -> Option<String> {
+    let replaced = seen.replaced.as_ref().filter(|_| !seen.verdict.is_failure());
     replaced.map(|old| format!("history: replaced {old}, accepted and logged\n"))
 }
 
-fn line(source: &Source, seen: &Gathered) -> String {
+fn line(source: &Source, seen: &Outcome) -> String {
     let signed = if source.signed { " (signed)" } else { "" };
     printable(&format!("source {}{signed}: {}", source.label, words(source.standing(&seen.file))))
 }
@@ -60,21 +57,21 @@ fn printable(line: &str) -> String {
 
 const AGREED: &str = "what you brought and the download agree, unsigned";
 
-const fn described(verdict: Verdict) -> (u8, &'static str, &'static str) {
+pub(crate) const fn described(verdict: Verdict) -> (&'static str, &'static str) {
     match verdict {
-        Verdict::Verified(proof) => (0, "VERIFIED", verified(proof)),
-        Verdict::Corroborated => (2, "CORROBORATED", AGREED),
-        Verdict::Matches(origin) => matched(origin),
-        Verdict::Failed(fault) => (1, "FAILED", failed(fault)),
-        Verdict::Unverified(why) => (2, "UNVERIFIED", unverified(why)),
+        Verdict::Verified(proof) => ("VERIFIED", verified(proof)),
+        Verdict::Corroborated => ("CORROBORATED", AGREED),
+        Verdict::Matches(origin) => ("MATCHES", matched(origin)),
+        Verdict::Failed(fault) => ("FAILED", failed(fault)),
+        Verdict::Unverified(why) => ("UNVERIFIED", unverified(why)),
     }
 }
 
-const fn matched(origin: Origin) -> (u8, &'static str, &'static str) {
+const fn matched(origin: Origin) -> &'static str {
     match origin {
-        Origin::Given => (2, "MATCHES", "matches the value you brought, which is not signed"),
-        Origin::Download => (2, "MATCHES", "matches only what came with the download"),
-        Origin::Independent => (2, "MATCHES", "a file this service knows, which is not proof"),
+        Origin::Given => "matches the value you brought, which is not signed",
+        Origin::Download => "matches only what came with the download",
+        Origin::Independent => "a file this service knows, which is not proof",
     }
 }
 

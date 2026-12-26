@@ -57,7 +57,7 @@ fn an_address_off_the_public_internet_is_never_fetched() {
         let page = followed("https://a.example/", look_up, &|_, _| Ok(Page::Missing));
         assert!(page.is_err_and(|why| why.contains("public internet")), "refused");
     }
-    let local = crate::web("https://127.0.0.1:9/");
+    let local = crate::online::web("https://127.0.0.1:9/");
     assert!(local.is_err_and(|why| why.contains("public internet")), "loopback");
 }
 

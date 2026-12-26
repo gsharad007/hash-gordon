@@ -1,0 +1,79 @@
+use std::process::{Command, Stdio};
+
+const SHOW: &str = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; \
+        $n = New-Object System.Windows.Forms.NotifyIcon; \
+        $n.Icon = [System.Drawing.SystemIcons]::Warning; $n.Visible = $true; \
+        $n.ShowBalloonTip(10000, 'Hash Gordon', $env:HASH_GORDON_ALERT, 'Warning'); \
+        Start-Sleep 10; $n.Dispose()";
+
+#[doc = include_str!("../docs/api/alert.md")]
+pub fn alert(text: &str) {
+    let mut command = notifier(cfg!(windows), text);
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    // WHY: a desktop without a notifier still has the log
+    drop(shown(command));
+}
+
+fn shown(mut command: Command) -> std::io::Result<()> {
+    if cfg!(windows) { command.spawn().map(drop) } else { command.status().map(drop) }
+}
+
+fn notifier(windows: bool, text: &str) -> Command {
+    if windows { balloon(text) } else { note(text) }
+}
+
+fn note(text: &str) -> Command {
+    let plain = text.replace(['<', '>', '&'], " ");
+    let mut command = Command::new("notify-send");
+    command.args(["--urgency=critical", "--", "Hash Gordon", &plain]);
+    command
+}
+
+fn balloon(text: &str) -> Command {
+    let mut command = Command::new("powershell");
+    quiet(&mut command).args(["-NoProfile", "-NonInteractive", "-Command", SHOW]);
+    command.env("HASH_GORDON_ALERT", text);
+    command
+}
+
+pub(crate) fn quiet(command: &mut Command) -> &mut Command {
+    command.env_remove("HASH_GORDON_ALERT");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(0x0800_0000);
+    }
+    command
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::notifier;
+
+    fn said(command: &Command) -> String {
+        let args = command.get_args().map(|arg| arg.to_string_lossy().into_owned());
+        let envs = command.get_envs().filter_map(|(_, value)| value);
+        let envs = envs.map(|value| value.to_string_lossy().into_owned());
+        let program = command.get_program().to_string_lossy().into_owned();
+        std::iter::once(program).chain(args).chain(envs).collect::<Vec<_>>().join("|")
+    }
+
+    #[test]
+    fn linux_is_told_through_notify_send_without_markup() {
+        let said = said(&notifier(false, "<b>&x"));
+        assert_eq!(said, "notify-send|--urgency=critical|--|Hash Gordon| b  x");
+    }
+
+    #[test]
+    fn windows_is_told_through_powershell_with_the_text_kept_out_of_the_script() {
+        let said = said(&notifier(true, "';evil"));
+        assert!(
+            said.starts_with("powershell|-NoProfile|-NonInteractive|-Command|Add-Type"),
+            "{said}"
+        );
+        assert!(said.contains("$env:HASH_GORDON_ALERT") && said.ends_with("|';evil"), "{said}");
+        assert_eq!(said.matches("evil").count(), 1, "{said}");
+    }
+}

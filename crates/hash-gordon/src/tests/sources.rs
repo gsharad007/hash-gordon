@@ -2,15 +2,15 @@ use std::cell::RefCell;
 use std::ffi::OsString;
 use std::fs;
 
-use super::{ABC, Desk, fixture};
-use crate::{Report, run};
+use super::{ABC, Desk, fixture, ran};
+use crate::Report;
 
 fn asking(desk: &Desk, more: &[&str], page: &str) -> (Report, Vec<String>) {
     let asked = RefCell::new(Vec::new());
     let (file, history) = (desk.path("abc"), desk.path("history.tsv"));
     let args = [&["verify", &file, "--history", &history], more].concat();
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-    let report = run(&args, &|_| None, &|url| {
+    let report = ran(&args, &|_| None, &|url| {
         asked.borrow_mut().push(url.to_owned());
         let answered = url.ends_with("/SHA256SUMS") && !page.is_empty();
         Ok(answered.then(|| page.to_owned()))
@@ -75,7 +75,7 @@ fn a_malware_indication_holds_the_file() {
     let desk = Desk::new();
     let args = ["verify", &desk.path("abc"), "--history", &desk.path("h"), "--online"];
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-    let report = run(&args, &|_| None, &|_| Ok(Some(r#"{"KnownMalicious":"x"}"#.to_owned())));
+    let report = ran(&args, &|_| None, &|_| Ok(Some(r#"{"KnownMalicious":"x"}"#.to_owned())));
     assert_eq!(report.code, 1, "{}", report.text);
     assert!(report.text.starts_with("UNVERIFIED"), "integrity is apart: {}", report.text);
     assert!(report.text.contains("MALWARE INDICATOR"), "{}", report.text);

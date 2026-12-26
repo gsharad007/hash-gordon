@@ -3,8 +3,16 @@ use std::mem::replace;
 use std::path::PathBuf;
 use std::slice::Iter;
 
+use crate::Request;
+use crate::watch_args::{Autostart, Watching, autostart, watching};
+
 pub(crate) const USAGE: &str = "\
 usage: hash-gordon verify <file> [options]
+        hash-gordon watch [watch options]
+        hash-gordon autostart on [watch options] | off
+watch options: --folder <dir> (repeatable), --online, --key <pubkey>, --history <path>,
+    --interval <seconds>, --settle <seconds>, --once
+verify options:
     --checksums <list>  compare with this checksum list too, besides those beside the file
     --expect <hex>      compare with this hash
     --online            ask CIRCL about the file's SHA-256; nothing is sent without this
@@ -21,35 +29,34 @@ exit status: 0 verified by signature, 1 failed or flagged as malicious,
 #[derive(Debug)]
 pub(crate) enum Command {
     Help,
-    Verify(Box<Verify>),
-}
-
-#[derive(Debug, Default)]
-pub(crate) struct Verify {
-    pub(crate) file: PathBuf,
-    pub(crate) checksums: Option<PathBuf>,
-    pub(crate) expect: Option<PathBuf>,
-    pub(crate) name: Option<PathBuf>,
-    pub(crate) history: Option<PathBuf>,
-    pub(crate) accept_change: bool,
-    pub(crate) url: Option<PathBuf>,
-    pub(crate) online: bool,
-    pub(crate) signature: Option<PathBuf>,
-    pub(crate) key: Option<PathBuf>,
+    Verify(Box<Request>),
+    Watch(Box<Watching>),
+    Autostart(Autostart),
 }
 
 pub(crate) fn parse(args: &[OsString]) -> Result<Command, String> {
+    let unknown = || "expected: verify, watch or autostart (see --help)".to_owned();
     match args.split_first() {
-        Some((first, [])) if first == "--help" => Ok(Command::Help),
-        Some((first, rest)) if first == "verify" => {
-            verify(rest).map(|wanted| Command::Verify(Box::new(wanted)))
+        Some((first, _)) if first == "--help" || first == "-h" => Ok(Command::Help),
+        Some((first, rest)) => {
+            command(&first.to_string_lossy(), rest).unwrap_or_else(|| Err(unknown()))
         }
-        _ => Err("expected: verify <file> (see --help)".to_owned()),
+        None => Err(unknown()),
     }
 }
 
-fn verify(args: &[OsString]) -> Result<Verify, String> {
-    let mut wanted = Verify::default();
+fn command(first: &str, rest: &[OsString]) -> Option<Result<Command, String>> {
+    let watched = |wanted| Command::Watch(Box::new(wanted));
+    match first {
+        "verify" => Some(verify(rest).map(|wanted| Command::Verify(Box::new(wanted)))),
+        "watch" => Some(watching(rest).map(watched)),
+        "autostart" => Some(autostart(rest).map(Command::Autostart)),
+        _ => None,
+    }
+}
+
+fn verify(args: &[OsString]) -> Result<Request, String> {
+    let mut wanted = Request::default();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         wanted.take(arg, &mut rest)?;
@@ -58,7 +65,7 @@ fn verify(args: &[OsString]) -> Result<Verify, String> {
     given.then_some(wanted).ok_or_else(|| "give one file to verify".to_owned())
 }
 
-impl Verify {
+impl Request {
     fn take(&mut self, arg: &OsString, rest: &mut Iter<'_, OsString>) -> Result<(), String> {
         match arg.to_str() {
             Some(flag @ ("--accept-change" | "--online")) => {

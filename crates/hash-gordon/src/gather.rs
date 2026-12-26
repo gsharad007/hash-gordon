@@ -4,18 +4,17 @@ use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Claim, Digest, Fingerprint, Found, Name, Origin, Source, listed, lists};
 
-use crate::args::Verify;
 use crate::files;
 use crate::online::{self, Fetch};
 use crate::signing;
+use crate::{Left, Request};
 
 const LARGEST_LIST: u64 = 1 << 20;
 
 pub(crate) struct Gathered {
     pub(crate) claim: Claim,
     pub(crate) file: Fingerprint,
-    pub(crate) unchecked: bool,
-    pub(crate) unasked: bool,
+    pub(crate) left: Left,
 }
 
 pub(crate) struct List {
@@ -25,7 +24,7 @@ pub(crate) struct List {
     pub(crate) signed: bool,
 }
 
-pub(crate) fn gather(wanted: &Verify, fetch: Fetch<'_>) -> Result<Gathered, String> {
+pub(crate) fn gather(wanted: &Request, fetch: Fetch<'_>) -> Result<Gathered, String> {
     let name = name_of(wanted)?;
     online::permitted(wanted)?;
     let mut lists = found_lists(wanted)?;
@@ -36,12 +35,12 @@ pub(crate) fn gather(wanted: &Verify, fetch: Fetch<'_>) -> Result<Gathered, Stri
     Ok(gathered(wanted, &lists, (claim, checked.file)))
 }
 
-fn gathered(wanted: &Verify, lists: &[List], (claim, file): (Claim, Fingerprint)) -> Gathered {
-    let unchecked = wanted.key.is_none() && signing::beside_any(wanted, lists);
-    Gathered { claim, file, unchecked, unasked: !wanted.online }
+fn gathered(wanted: &Request, lists: &[List], (claim, file): (Claim, Fingerprint)) -> Gathered {
+    let signature = wanted.key.is_none() && signing::beside_any(wanted, lists);
+    Gathered { claim, file, left: Left { signature, online: !wanted.online } }
 }
 
-fn name_of(wanted: &Verify) -> Result<Name, String> {
+fn name_of(wanted: &Request) -> Result<Name, String> {
     let own = || wanted.file.file_name().map(Path::new);
     let chosen = wanted.name.as_deref().or_else(own);
     let name = chosen.and_then(Path::to_str).and_then(Name::new);
@@ -53,7 +52,7 @@ fn folder_of(path: &Path) -> &Path {
     parent.unwrap_or_else(|| Path::new("."))
 }
 
-fn found_lists(wanted: &Verify) -> Result<Vec<List>, String> {
+fn found_lists(wanted: &Request) -> Result<Vec<List>, String> {
     let asked = wanted.checksums.as_deref().map(asked_list).transpose()?;
     let taken = asked.as_ref().and_then(|list| fs::canonicalize(&list.path).ok());
     let fresh = |path: &PathBuf| fs::canonicalize(path).ok() != taken;
@@ -85,7 +84,7 @@ fn beside(file: &Path) -> Vec<PathBuf> {
 type Seen<'a> = (&'a [List], &'a Fingerprint);
 
 fn sources(
-    (wanted, name): (&Verify, &Name),
+    (wanted, name): (&Request, &Name),
     (lists, file): Seen<'_>,
     fetch: Fetch<'_>,
 ) -> Result<Vec<Source>, String> {

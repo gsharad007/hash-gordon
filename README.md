@@ -52,6 +52,35 @@ What it does not do:
 Every file name is remembered with its SHA-256, so the same name with new bytes fails until you pass
 `--accept-change`, which is logged beside the history. `--help` lists the options.
 
+## Watch downloads
+
+`hash-gordon-watch` is a background program, not a service: it runs as you, and only when you start
+it or turn it on for your logins.
+
+```bash
+target/release/hash-gordon autostart on --folder ~/Downloads --online
+target/release/hash-gordon autostart off
+target/release/hash-gordon watch --folder ~/Downloads --once
+```
+
+`autostart on` writes a startup entry (`~/.config/autostart` on Linux, the `Run` registry key on
+Windows) that takes effect at your next login. Keep the two programs together and where they are.
+
+The watcher looks every 5 seconds and checks a file once it has not changed for 30 seconds, leaving
+hidden and partly downloaded files alone. Each result is one line of `watch.tsv` beside the history:
+time, answer, SHA-256, size, modification time and path. A failed check, a malware indication or a
+file it could not check raises a desktop notification (`notify-send` on Linux). Only one watcher runs
+per history.
+
+What it does not do:
+
+- It sees only the folders you give it, `Downloads` by default, not their subfolders, and not
+  downloads saved elsewhere.
+- It does not hold a file back: you can open a download before it has been checked.
+- A change that keeps both size and modification time goes unnoticed.
+- It does not know where a file came from, so `--online` asks only CIRCL.
+- There is no macOS startup entry, and the Windows startup entry and notification are not tested.
+
 ## License
 
 [Hash Gordon No-AI License 1.0](LICENSE): MIT terms plus a ban on AI training and AI access.

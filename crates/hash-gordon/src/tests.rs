@@ -1,7 +1,8 @@
 use std::ffi::OsString;
 use std::fs;
 
-use super::{Report, run};
+use super::Report;
+use watching::ran;
 
 const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -26,7 +27,7 @@ impl Desk {
 
 fn called(args: &[&str]) -> Report {
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-    run(&args, &|_| None, &|_| Ok(None))
+    ran(&args, &|_| None, &|_| Ok(None))
 }
 
 #[test]
@@ -182,7 +183,10 @@ fn a_damaged_key_or_signature_is_an_error_that_says_which() {
     }
 }
 
+#[cfg(unix)]
+mod autostart;
 mod sources;
+mod watching;
 mod web;
 
 #[cfg(unix)]

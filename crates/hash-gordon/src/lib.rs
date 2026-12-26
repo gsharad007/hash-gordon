@@ -2,20 +2,30 @@
 #![forbid(unsafe_code)]
 
 mod args;
+mod autostart;
 mod clock;
+mod desktop;
+mod entry;
 mod files;
 mod gather;
 mod online;
+mod registry;
 mod report;
+mod request;
 mod signature;
 mod signing;
+mod watch;
+mod watch_args;
 
 use std::ffi::OsString;
+use std::path::Path;
+use std::time::Duration;
 
-use args::{Command, USAGE, Verify};
-use online::Fetch;
+use args::{Command, USAGE};
+use watch_args::Autostart;
 
-pub use online::web;
+pub use desktop::alert;
+pub use request::{Left, Outcome, Request, verify};
 
 #[doc = include_str!("../docs/api/report.md")]
 #[derive(Debug)]
@@ -26,25 +36,58 @@ pub struct Report {
     pub text: String,
 }
 
+#[doc = include_str!("../docs/api/outside.md")]
+pub struct Outside<'a> {
+    #[doc = include_str!("../docs/api/outside_env.md")]
+    pub env: &'a dyn Fn(&str) -> Option<OsString>,
+    #[doc = include_str!("../docs/api/outside_fetch.md")]
+    pub fetch: &'a dyn Fn(&str) -> Result<Option<String>, String>,
+    #[doc = include_str!("../docs/api/outside_alert.md")]
+    pub alert: &'a dyn Fn(&str),
+    #[doc = include_str!("../docs/api/outside_pause.md")]
+    pub pause: &'a dyn Fn(Duration) -> bool,
+    #[doc = include_str!("../docs/api/outside_program.md")]
+    pub program: &'a Path,
+}
+
 #[doc = include_str!("../docs/api/run.md")]
 #[must_use]
-pub fn run(args: &[OsString], env: &dyn Fn(&str) -> Option<OsString>, fetch: Fetch<'_>) -> Report {
-    let outcome = args::parse(args).and_then(|command| match command {
-        Command::Help => Ok(Report { code: 0, text: USAGE.to_owned() }),
-        Command::Verify(wanted) => verify(&wanted, env, fetch),
-    });
+pub fn run(args: &[OsString], outside: &Outside<'_>) -> Report {
+    let outcome = args::parse(args).and_then(|command| dispatch(command, outside));
     outcome.unwrap_or_else(|why| Report { code: 3, text: format!("ERROR: {why}\n") })
 }
 
-fn verify(
-    wanted: &Verify,
-    env: &dyn Fn(&str) -> Option<OsString>,
-    fetch: Fetch<'_>,
-) -> Result<Report, String> {
-    let place = files::history_place(wanted.history.as_deref(), env)?;
-    let seen = gather::gather(wanted, fetch)?;
-    let settled = files::Store::open(place)?.settle(&seen.claim, &seen.file)?;
-    Ok(report::report(&seen, &settled))
+#[doc = include_str!("../docs/api/host.md")]
+#[must_use]
+pub fn host(args: &[OsString], program: &Path) -> Report {
+    let outside = Outside {
+        env: &|name| std::env::var_os(name),
+        fetch: &online::web,
+        alert: &desktop::alert,
+        pause: &clock::pause,
+        program,
+    };
+    run(args, &outside)
+}
+
+fn dispatch(command: Command, outside: &Outside<'_>) -> Result<Report, String> {
+    match command {
+        Command::Help => Ok(Report { code: 0, text: USAGE.to_owned() }),
+        Command::Verify(wanted) => verified(&wanted, outside),
+        Command::Watch(wanted) => watch::watch(&wanted, outside),
+        Command::Autostart(wanted) => started(wanted, outside),
+    }
+}
+
+fn verified(wanted: &Request, outside: &Outside<'_>) -> Result<Report, String> {
+    verify(wanted, outside.env, outside.fetch).map(|outcome| report::report(&outcome))
+}
+
+fn started(wanted: Autostart, outside: &Outside<'_>) -> Result<Report, String> {
+    match wanted {
+        Autostart::On(wanted) => autostart::on(&wanted, outside),
+        Autostart::Off => autostart::off(outside.env),
+    }
 }
 
 #[cfg(test)]
