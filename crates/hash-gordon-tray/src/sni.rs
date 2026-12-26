@@ -81,7 +81,7 @@ fn pixel(x: i32, y: i32, paused: bool) -> [u8; 4] {
 }
 
 fn ticked(x: i32, y: i32) -> bool {
-    (8..=24).contains(&x) && y == if x < 14 { x + 8 } else { 36 - x }
+    (8..=24).contains(&x) && y == (x + 8).min(36 - x)
 }
 
 const fn disc(paused: bool) -> [u8; 4] {
@@ -93,19 +93,16 @@ fn picture(paused: bool) -> ksni::Icon {
     ksni::Icon { width: SIDE, height: SIDE, data: rows.flatten().collect() }
 }
 
-fn environment(name: &str) -> Option<std::ffi::OsString> {
-    std::env::var_os(name)
-}
-
 pub(crate) fn show(desk: &Desk, events: Sender<Event>) -> Option<Refresh> {
-    let icon = Icon { events, paused: desk.paused(), autostart: desk.autostarts(&environment) };
+    let autostart = desk.autostarts(&|name| std::env::var_os(name));
+    let icon = Icon { events, paused: desk.paused(), autostart };
     let handle = icon.spawn().ok()?;
     let desk = desk.clone();
     Some(Box::new(move || refresh(&handle, &desk)))
 }
 
 fn refresh(handle: &Handle<Icon>, desk: &Desk) {
-    let (paused, autostart) = (desk.paused(), desk.autostarts(&environment));
+    let (paused, autostart) = (desk.paused(), desk.autostarts(&|name| std::env::var_os(name)));
     handle.update(|icon| (icon.paused, icon.autostart) = (paused, autostart));
 }
 
@@ -131,6 +128,15 @@ mod tests {
             }
         }
         icon.activate(0, 0, None);
+        let labels: Vec<String> = icon
+            .menu()
+            .into_iter()
+            .filter_map(|entry| match entry {
+                MenuItem::Standard(item) => Some(item.label),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels, ["Settings...", "Open log", "Scan now", "Quit"]);
         let said: Vec<Event> = heard.try_iter().collect();
         let entries = [Event::Settings, Event::Log, Event::Scan, Event::Pause, Event::Autostart];
         assert_eq!(said, [&entries[..], &[Event::Quit, Event::Settings]].concat());
@@ -172,6 +178,8 @@ mod tests {
             assert_eq!(pixel(x, y, false), [255, 30, 90, 160], "beside the tick at {x},{y}");
         }
         let drawn = picture(false);
+        let round = drawn.data.chunks(4).filter(|dot| dot.first() == Some(&255)).count();
+        assert_eq!(round, 812, "the disc is round and centred");
         assert_eq!((drawn.width, drawn.height, drawn.data.len()), (32, 32, 4096));
     }
 }

@@ -61,7 +61,8 @@ mod tests {
         let told: Vec<String> =
             command.get_envs().map(|(name, value)| format!("{name:?}={value:?}")).collect();
         let told = told.join(" ");
-        assert!(told.contains("\"/data/settings.json\""), "{told}");
+        let settings = desk().history.with_file_name("settings.json");
+        assert!(told.contains(&format!("{:?}", settings.as_os_str())), "{told}");
         assert!(told.contains(&format!("\"{}\"", std::process::id())), "{told}");
         assert!(command.get_args().any(|arg| arg.to_string_lossy().contains("NotifyIcon")));
     }

@@ -21,6 +21,10 @@ pub(super) fn command(folder: &Folder, args: &[&str]) -> Report {
     ran(&args, &env(folder), &|_| Ok(None))
 }
 
+pub(super) fn quoted(text: &str) -> String {
+    text.replace('\\', "\\\\")
+}
+
 pub(super) fn put(folder: &Folder, name: &str, text: &str) {
     let place = PathBuf::from(folder.path(name));
     fs::create_dir_all(place.parent().expect("a parent")).expect("folders");
@@ -33,6 +37,7 @@ pub(super) fn made(folder: &Folder, name: &str) -> String {
     path
 }
 
+#[cfg(unix)]
 #[test]
 fn download_apps_are_found_with_where_they_save() {
     let folder = Folder::new();
@@ -55,6 +60,7 @@ fn download_apps_are_found_with_where_they_save() {
     assert!(!found.contains("nonexistent"), "{found}");
 }
 
+#[cfg(unix)]
 #[test]
 fn detected_folders_are_watched_as_they_appear() {
     let folder = downloads();
@@ -74,7 +80,7 @@ fn detected_folders_are_watched_as_they_appear() {
 fn settings_are_followed_and_pausing_stops_the_looking() {
     let folder = downloads();
     let history = folder.path("history.tsv");
-    let chosen = folder.path("in");
+    let chosen = quoted(&folder.path("in"));
     let args = ["watch", "--history", &history, "--once"];
     let settings = |paused| {
         format!("{{\"folders\":[\"{chosen}\"],\"settle\":0,\"interval\":1,\"paused\":{paused}}}")

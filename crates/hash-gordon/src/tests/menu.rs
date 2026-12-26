@@ -47,6 +47,7 @@ fn attended(folder: &Folder, send: impl FnOnce(Sender<Event>)) -> Attended {
     Attended { opened: opened.into_inner(), changes: changes.into_inner(), report }
 }
 
+#[cfg(unix)]
 #[test]
 fn menu_events_open_pause_and_switch_starting_at_login() {
     let folder = downloads();

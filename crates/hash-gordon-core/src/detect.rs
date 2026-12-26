@@ -70,7 +70,8 @@ fn after(text: &str, starts: &[&str]) -> Vec<String> {
 
 fn usable(path: &str, home: &str) -> Option<String> {
     let trimmed = path.trim_end_matches(['/', '\\']);
-    let whole = trimmed.starts_with('/') || trimmed.get(1..3) == Some(":\\");
+    let drive = matches!(trimmed.get(1..3), Some(":\\" | ":/"));
+    let whole = trimmed.starts_with('/') || drive;
     let narrow = trimmed != home.trim_end_matches(['/', '\\']) && trimmed.len() > 3;
     (whole && narrow).then(|| trimmed.to_owned())
 }
@@ -142,7 +143,10 @@ const WINDOWS: [App; 9] = [
     profiles("Brave", "AppData/Local/BraveSoftware/Brave-Browser/User Data", Format::Chromium),
     profiles("Edge", "AppData/Local/Microsoft/Edge/User Data", Format::Chromium),
     profiles("Vivaldi", "AppData/Local/Vivaldi/User Data", Format::Chromium),
-    single("qBittorrent", "AppData/Roaming/qBittorrent", Format::QBittorrent),
+    App {
+        file: "qBittorrent.ini",
+        ..single("qBittorrent", "AppData/Roaming/qBittorrent", Format::QBittorrent)
+    },
     single("Transmission", "AppData/Local/transmission", Format::Transmission),
 ];
 

@@ -1,10 +1,13 @@
 use std::cell::RefCell;
+#[cfg(unix)]
 use std::ffi::OsString;
 use std::fs;
 use std::path::PathBuf;
 
 use super::Desk as Folder;
-use super::desk::{command, env, made, put};
+#[cfg(unix)]
+use super::desk::made;
+use super::desk::{command, env, put, quoted};
 use super::watching::downloads;
 use crate::{Outside, converse};
 
@@ -37,7 +40,7 @@ fn talk(folder: &Folder, input: &[u8]) -> Vec<String> {
 #[test]
 fn the_browser_is_answered_message_by_message() {
     let folder = downloads();
-    let file = folder.path("in/app");
+    let file = quoted(&folder.path("in/app"));
     let verify = format!("{{\"type\":\"verify\",\"file\":\"{file}\"}}");
     let input = [message("{\"type\":\"status\"}"), message(&verify), message("{}")].concat();
     let answers = talk(&folder, &input);
@@ -66,7 +69,7 @@ fn an_online_setting_sends_the_address_the_download_came_from() {
     let folder = downloads();
     put(&folder, "data/hash-gordon/settings.json", "{\"online\":true}");
     let asked = RefCell::new(Vec::new());
-    let file = folder.path("in/app");
+    let file = quoted(&folder.path("in/app"));
     let url = "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz";
     let text = format!("{{\"type\":\"verify\",\"file\":\"{file}\",\"url\":\"{url}\"}}");
     let fetch = |address: &str| {
@@ -86,6 +89,7 @@ fn an_online_setting_sends_the_address_the_download_came_from() {
     assert!(asked.contains("circl") && asked.contains("left-pad"), "{asked}");
 }
 
+#[cfg(unix)]
 #[test]
 fn the_browser_helper_is_registered_and_removed() {
     let folder = Folder::new();
@@ -122,12 +126,12 @@ fn the_browser_helper_is_registered_and_removed() {
 #[test]
 fn a_key_in_the_settings_verifies_what_is_signed_and_passes_the_rest() {
     let folder = downloads();
-    let key = super::fixture("publisher.pub");
+    let key = quoted(&super::fixture("publisher.pub"));
     put(&folder, "data/hash-gordon/settings.json", &format!("{{\"key\":\"{key}\"}}"));
     put(&folder, "in/signed", "gordon");
     fs::copy(super::fixture("gordon.minisig"), folder.path("in/signed.minisig")).expect("copied");
     let ask = |name| {
-        let file = folder.path(name);
+        let file = quoted(&folder.path(name));
         talk(&folder, &message(&format!("{{\"type\":\"verify\",\"file\":\"{file}\"}}"))).concat()
     };
     assert!(ask("in/signed").contains("\"word\":\"VERIFIED\""), "{}", ask("in/signed"));

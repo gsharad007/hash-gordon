@@ -89,6 +89,7 @@ fn both_systems_know_the_browsers_and_their_files_fit_their_formats() {
                 Format::UserDirs => ("user-dirs.dirs", false),
                 Format::Transmission => ("settings.json", false),
                 Format::Aria2 => ("aria2.conf", false),
+                Format::QBittorrent if platform == Platform::Windows => ("qBittorrent.ini", false),
                 Format::QBittorrent => ("qBittorrent.conf", false),
             };
             assert_eq!((app.file, app.nested), (file, nested), "{}", app.name);
@@ -130,6 +131,16 @@ fn browser_messages_are_read_and_answered() {
     for part in [r#""word":"FAILED""#, r#""alarm":true"#, r#""sources":["s: DIFFERS"]"#] {
         assert!(json.contains(part), "{part} in {json}");
     }
+}
+
+#[test]
+fn qbittorrent_on_windows_is_read_from_its_ini_with_its_slashes() {
+    let apps = Platform::Windows.apps();
+    let app = apps.iter().find(|app| app.name == "qBittorrent").expect("listed");
+    assert_eq!(app.file, "qBittorrent.ini");
+    let text = "Session\\DefaultSavePath=C:/Users/me/Seeds/\nDownloads\\SavePath=D:\\Kept";
+    let found = app.format.folders(text, "C:\\Users\\me");
+    assert!(found.contains(&"C:/Users/me/Seeds".to_owned()), "{found:?}");
 }
 
 #[cfg(not(miri))]
