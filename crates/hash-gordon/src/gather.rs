@@ -15,6 +15,7 @@ pub(crate) struct Gathered {
     pub(crate) claim: Claim,
     pub(crate) file: Fingerprint,
     pub(crate) unchecked: bool,
+    pub(crate) unasked: bool,
 }
 
 pub(crate) struct List {
@@ -26,13 +27,18 @@ pub(crate) struct List {
 
 pub(crate) fn gather(wanted: &Verify, fetch: Fetch<'_>) -> Result<Gathered, String> {
     let name = name_of(wanted)?;
+    online::permitted(wanted)?;
     let mut lists = found_lists(wanted)?;
     let checked = signing::check(wanted, &mut lists)?;
     let sources = sources((wanted, &name), (&lists, &checked.file), fetch)?;
-    let unchecked = wanted.key.is_none() && signing::beside_any(wanted, &lists);
     let claim =
         Claim { name, sources, accept_change: wanted.accept_change, signed: checked.signed };
-    Ok(Gathered { claim, file: checked.file, unchecked })
+    Ok(gathered(wanted, &lists, (claim, checked.file)))
+}
+
+fn gathered(wanted: &Verify, lists: &[List], (claim, file): (Claim, Fingerprint)) -> Gathered {
+    let unchecked = wanted.key.is_none() && signing::beside_any(wanted, lists);
+    Gathered { claim, file, unchecked, unasked: !wanted.online }
 }
 
 fn name_of(wanted: &Verify) -> Result<Name, String> {
@@ -86,8 +92,8 @@ fn sources(
     let read = lists.iter().map(|list| from_list(list, name, &wanted.file));
     let mut said: Vec<Source> = read.collect::<Result<_, _>>()?;
     said.extend(wanted.expect.as_deref().map(expected).transpose()?);
-    if !wanted.offline {
-        said.extend(online::ask(wanted.url.as_deref(), file, fetch)?);
+    if wanted.online {
+        said.extend(online::ask(wanted.url.as_deref(), file, fetch));
     }
     Ok(said)
 }

@@ -7,15 +7,15 @@ pub(crate) const USAGE: &str = "\
 usage: hash-gordon verify <file> [options]
     --checksums <list>  compare with this checksum list too, besides those beside the file
     --expect <hex>      compare with this hash
-    --url <address>     where the file was downloaded from, to ask its server
-    --offline           ask no server at all
+    --online            ask CIRCL about the file's SHA-256; nothing is sent without this
+    --url <address>     with --online, also ask the server the file came from
     --signature <sig>   a Minisign or OpenPGP signature of the checksum list, else of the file
     --key <pubkey>      the publisher's public key, got from somewhere you trust
     --name <name>       look up and remember the file under this name
     --history <path>    where to keep the history
-    --accept-change     remember new bytes under a name seen before
-exit status: 0 verified, corroborated or matching what you brought, 1 failed,
-2 not confirmed, 3 error
+    --accept-change     remember new bytes under a name seen before, and log that
+exit status: 0 verified by signature, 1 failed or flagged as malicious,
+2 not verified, 3 error
 ";
 
 #[derive(Debug)]
@@ -33,7 +33,7 @@ pub(crate) struct Verify {
     pub(crate) history: Option<PathBuf>,
     pub(crate) accept_change: bool,
     pub(crate) url: Option<PathBuf>,
-    pub(crate) offline: bool,
+    pub(crate) online: bool,
     pub(crate) signature: Option<PathBuf>,
     pub(crate) key: Option<PathBuf>,
 }
@@ -61,7 +61,7 @@ fn verify(args: &[OsString]) -> Result<Verify, String> {
 impl Verify {
     fn take(&mut self, arg: &OsString, rest: &mut Iter<'_, OsString>) -> Result<(), String> {
         match arg.to_str() {
-            Some(flag @ ("--accept-change" | "--offline")) => {
+            Some(flag @ ("--accept-change" | "--online")) => {
                 once(flag, !replace(self.flag(flag), true))
             }
             Some(option) if option.starts_with('-') => self.set(option, rest.next()),
@@ -70,7 +70,7 @@ impl Verify {
     }
 
     fn flag(&mut self, flag: &str) -> &mut bool {
-        if flag == "--offline" { &mut self.offline } else { &mut self.accept_change }
+        if flag == "--online" { &mut self.online } else { &mut self.accept_change }
     }
 
     fn set(&mut self, option: &str, value: Option<&OsString>) -> Result<(), String> {

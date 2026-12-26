@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::digest::{bytes, hex};
 use crate::{
-    Algorithm, BadLine, Fault, Fingerprint, Found, Origin, Proof, Source, Standing, Verdict, Why,
+    Algorithm, BadLine, Fault, Fingerprint, Origin, Proof, Source, Standing, Verdict, Why,
 };
 
 #[doc = include_str!("../docs/api/name.md")]
@@ -84,6 +84,13 @@ impl History {
         fault(claim, file, same).map_or_else(passed, Verdict::Failed)
     }
 
+    #[doc = include_str!("../docs/api/history_replaced.md")]
+    #[must_use]
+    pub fn replaced(&self, name: &Name, file: &Fingerprint) -> Option<String> {
+        let past = self.0.get(name).filter(|past| *past != file.value(Algorithm::Sha256));
+        past.map(|past| hex(past))
+    }
+
     #[doc = include_str!("../docs/api/history_remember.md")]
     pub fn remember(&mut self, name: Name, file: &Fingerprint) {
         self.0.insert(name, file.value(Algorithm::Sha256).to_vec());
@@ -93,15 +100,9 @@ impl History {
 fn fault(claim: &Claim, file: &Fingerprint, same: Option<bool>) -> Option<Fault> {
     let forged = (claim.signed == Signed::Wrong).then_some(Fault::BadSignature);
     let replaced = same == Some(false) && !claim.accept_change;
-    let spoken = || contradicted(&claim.sources, file);
+    let differs = |source: &Source| source.standing(file) == Standing::Differs;
+    let spoken = || claim.sources.iter().any(differs).then_some(Fault::Mismatch);
     forged.or_else(spoken).or_else(|| replaced.then_some(Fault::Changed))
-}
-
-fn contradicted(sources: &[Source], file: &Fingerprint) -> Option<Fault> {
-    let malicious = sources.iter().any(|source| source.found == Found::Malicious);
-    let differs = || sources.iter().any(|source| source.standing(file) == Standing::Differs);
-    let known = malicious.then_some(Fault::KnownMalicious);
-    known.or_else(|| differs().then_some(Fault::Mismatch))
 }
 
 fn passed(claim: &Claim, file: &Fingerprint, same: Option<bool>) -> Verdict {
@@ -116,8 +117,9 @@ fn passed(claim: &Claim, file: &Fingerprint, same: Option<bool>) -> Verdict {
 
 fn agreed(strong: &[&Source]) -> Option<Verdict> {
     let origins: BTreeSet<Origin> = strong.iter().map(|source| source.origin).collect();
+    let vouching = origins.iter().filter(|origin| **origin != Origin::Independent).count();
     let first = *origins.first()?;
-    Some(if origins.len() > 1 { Verdict::Corroborated } else { Verdict::Matches(first) })
+    Some(if vouching > 1 { Verdict::Corroborated } else { Verdict::Matches(first) })
 }
 
 fn why(sources: &[Source], file: &Fingerprint, same: Option<bool>) -> Why {

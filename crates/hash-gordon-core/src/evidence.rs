@@ -68,3 +68,9 @@ fn compared(values: &[Digest], file: &Fingerprint) -> Standing<'static> {
         matched.into_iter().min().map_or(Standing::Silent, Standing::Agrees)
     })
 }
+
+#[doc = include_str!("../docs/api/flagged.md")]
+#[must_use]
+pub fn flagged(sources: &[Source]) -> bool {
+    sources.iter().any(|source| source.found == Found::Malicious)
+}

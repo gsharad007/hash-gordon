@@ -32,7 +32,7 @@ fn called(args: &[&str]) -> Report {
 #[test]
 fn an_expected_value_verifies_or_fails() {
     let desk = Desk::new();
-    assert_eq!(desk.verify(&["--expect", ABC]).code, 0, "right value");
+    assert_eq!(desk.verify(&["--expect", ABC]).code, 2, "right value, unsigned");
     assert_eq!(desk.verify(&["--expect", &"0".repeat(64)]).code, 1, "wrong value");
     assert_eq!(desk.verify(&["--expect", "abc"]).code, 3, "not a value");
 }
@@ -45,6 +45,7 @@ fn a_name_given_is_the_name_looked_up() {
     assert!(unlisted.text.contains("do not name it"), "{}", unlisted.text);
     let listed = desk.verify(&["--name", "app"]);
     assert!(listed.text.starts_with("MATCHES"), "{}", listed.text);
+    assert_eq!(listed.code, 2, "unsigned");
 }
 
 #[test]
@@ -182,6 +183,7 @@ fn a_damaged_key_or_signature_is_an_error_that_says_which() {
 }
 
 mod sources;
+mod web;
 
 #[cfg(unix)]
 mod openpgp;

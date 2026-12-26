@@ -1,5 +1,7 @@
 use super::{ABC, ABC_256, ABC_512, digest, name, print};
-use crate::{Claim, Fault, Found, History, Origin, Proof, Signed, Source, Standing, Verdict, Why};
+use crate::{
+    Claim, Fault, Found, History, Origin, Proof, Signed, Source, Standing, Verdict, Why, flagged,
+};
 
 fn source(origin: Origin, signed: bool, values: &[&str]) -> Source {
     let found = Found::Values(values.iter().map(|hex| digest(hex)).collect());
@@ -69,11 +71,15 @@ fn only_a_failure_is_a_failure() {
 }
 
 #[test]
-fn only_different_origins_corroborate() {
+fn only_two_vouching_origins_corroborate() {
     let from = |origin| source(origin, false, &[ABC_256]);
     let twice = vec![from(Origin::Download), from(Origin::Download)];
     assert_eq!(said(twice), Verdict::Matches(Origin::Download), "one origin, twice");
-    let apart = vec![from(Origin::Download), from(Origin::Independent)];
+    let known = vec![from(Origin::Download), from(Origin::Independent)];
+    assert_eq!(said(known), Verdict::Matches(Origin::Download), "a known file is recognition");
+    let alone = vec![from(Origin::Independent)];
+    assert_eq!(said(alone), Verdict::Matches(Origin::Independent), "known only");
+    let apart = vec![from(Origin::Given), from(Origin::Download)];
     assert_eq!(said(apart), Verdict::Corroborated, "two origins");
 }
 
@@ -98,11 +104,21 @@ fn a_forgeable_hash_never_confirms_a_file() {
 }
 
 #[test]
-fn a_known_malicious_file_fails() {
+fn a_malware_indication_is_apart_from_the_verdict() {
     let mut harmful = source(Origin::Independent, false, &[]);
     harmful.found = Found::Malicious;
     assert_eq!(harmful.standing(&print(b"abc")), Standing::Malicious, "standing");
-    assert_eq!(said(vec![harmful]), Verdict::Failed(Fault::KnownMalicious), "verdict");
+    assert!(flagged(std::slice::from_ref(&harmful)), "flagged");
+    assert!(!flagged(&[source(Origin::Independent, false, &[])]), "not flagged");
+    assert_eq!(said(vec![harmful]), Verdict::Unverified(Why::FirstSeen), "integrity");
+}
+
+#[test]
+fn a_replaced_file_names_what_was_there() {
+    let past = holding_abc();
+    assert_eq!(past.replaced(&name("abc"), &print(b"xyz")), Some(ABC_256.to_owned()), "replaced");
+    assert_eq!(past.replaced(&name("abc"), &print(b"abc")), None, "same");
+    assert_eq!(past.replaced(&name("new"), &print(b"abc")), None, "never seen");
 }
 
 #[test]

@@ -1,1 +1,1 @@
-Sources of two or more origins agree.
+Values of two vouching origins agree. Unsigned, so still not verified.

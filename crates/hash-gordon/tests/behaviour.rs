@@ -16,6 +16,8 @@ struct Desk {
     waiting: Vec<(String, Vec<u8>)>,
     code: Option<i32>,
     said: String,
+    output: String,
+    log: Option<String>,
     history: Option<String>,
 }
 
@@ -23,7 +25,9 @@ impl Desk {
     fn new() -> io::Result<Self> {
         let folder = tempfile::tempdir()?;
         let said = String::new();
-        Ok(Self { folder, waiting: Vec::new(), code: None, said, history: None })
+        let output = String::new();
+        let log = None;
+        Ok(Self { folder, waiting: Vec::new(), code: None, said, output, history: None, log })
     }
 
     fn put(&mut self, name: String, bytes: Vec<u8>) {
@@ -47,12 +51,14 @@ impl Desk {
             .current_dir(self.folder.path())
             .arg("verify")
             .args(args)
-            .args(["--history", "history.tsv", "--offline"])
+            .args(["--history", "history.tsv"])
             .output()?;
         self.code = done.status.code();
         let stream = if self.code == Some(3) { done.stderr } else { done.stdout };
         self.said = String::from_utf8_lossy(&stream).into_owned();
+        self.output.clone_from(&self.said);
         self.history = fs::read_to_string(self.folder.path().join("history.tsv")).ok();
+        self.log = fs::read_to_string(self.folder.path().join("history.tsv.log")).ok();
         Ok(())
     }
 }
@@ -141,6 +147,24 @@ fn verified_accepting(desk: &mut Desk, name: String) -> io::Result<()> {
 #[when(expr = "{word} is verified with {word}")]
 fn verified_with(desk: &mut Desk, name: String, option: String) -> io::Result<()> {
     desk.run(vec![name, option])
+}
+
+#[when(expr = "{word} is verified online from {word}")]
+fn verified_online(desk: &mut Desk, name: String, url: String) -> io::Result<()> {
+    desk.run(vec![name, "--online".to_owned(), "--url".to_owned(), url])
+}
+
+#[then("the accepted change is logged")]
+fn logged(desk: &mut Desk) {
+    let log = desk.log.take().unwrap_or_default();
+    assert!(log.contains("\taccepted\t") && log.ends_with("\tapp.bin\n"), "{log}");
+}
+
+#[then(expr = "{string} is not shown")]
+fn not_shown(desk: &mut Desk, secret: String) {
+    let output = std::mem::take(&mut desk.output);
+    let secret = secret.into_boxed_str();
+    assert!(!output.is_empty() && !output.contains(&*secret), "{output}");
 }
 
 #[then(expr = "it exits {int} and says {word}")]

@@ -6,11 +6,11 @@ Feature: Verifying a download from the command line
     When app.bin is verified
     Then it exits 2 and says MATCHES
 
-  Scenario: A hash brought from elsewhere confirms the list beside the file
+  Scenario: Unsigned sources that agree still do not verify
     Given a file app.bin holding "gordon"
     And a SHA256SUMS listing app.bin as holding "gordon"
     When app.bin is verified expecting the hash of "gordon"
-    Then it exits 0 and says CORROBORATED
+    Then it exits 2 and says CORROBORATED
 
   Scenario: A tampered file fails and is not remembered
     Given a file app.bin holding "ming"
@@ -32,6 +32,7 @@ Feature: Verifying a download from the command line
     Then it exits 1 and says FAILED
     When app.bin is verified accepting the change
     Then it exits 2 and says UNVERIFIED
+    And the accepted change is logged
     When app.bin is verified
     Then it exits 2 and says UNVERIFIED
 
@@ -79,3 +80,9 @@ Feature: Verifying a download from the command line
     And the publisher's signature is beside app.bin
     When app.bin is verified with the key publisher.pub
     Then it exits 0 and says VERIFIED
+
+  Scenario: A password in the download address is refused and never shown
+    Given a file app.bin holding "gordon"
+    When app.bin is verified online from https://user:secret@example.org/app.bin
+    Then it exits 3 and says ERROR
+    And "secret" is not shown

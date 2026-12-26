@@ -151,3 +151,5 @@ fn checksum_lists_are_known_by_name() {
 mod judging;
 #[cfg(test)]
 mod online;
+#[cfg(test)]
+mod reach;

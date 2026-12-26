@@ -31,7 +31,6 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Algorithm
 pub enum hash_gordon_core::Fault
 pub hash_gordon_core::Fault::BadSignature
 pub hash_gordon_core::Fault::Changed
-pub hash_gordon_core::Fault::KnownMalicious
 pub hash_gordon_core::Fault::Mismatch
 impl core::clone::Clone for hash_gordon_core::Fault
 pub fn hash_gordon_core::Fault::clone(&self) -> Self
@@ -219,6 +218,7 @@ impl hash_gordon_core::History
 pub fn hash_gordon_core::History::judge(&self, &hash_gordon_core::Claim, &hash_gordon_core::Fingerprint) -> hash_gordon_core::Verdict
 pub fn hash_gordon_core::History::parse(&str) -> core::result::Result<Self, hash_gordon_core::BadLine>
 pub fn hash_gordon_core::History::remember(&mut self, hash_gordon_core::Name, &hash_gordon_core::Fingerprint)
+pub fn hash_gordon_core::History::replaced(&self, &hash_gordon_core::Name, &hash_gordon_core::Fingerprint) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::History::to_text(&self) -> alloc::string::String
 impl core::clone::Clone for hash_gordon_core::History
 pub fn hash_gordon_core::History::clone(&self) -> Self
@@ -276,7 +276,22 @@ pub fn hash_gordon_core::Source::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Source
 pub fn hash_gordon_core::Source::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Source
+pub struct hash_gordon_core::Target
+pub hash_gordon_core::Target::host: alloc::string::String
+pub hash_gordon_core::Target::port: u16
+impl hash_gordon_core::Target
+pub fn hash_gordon_core::Target::read(&str) -> core::option::Option<Self>
+impl core::clone::Clone for hash_gordon_core::Target
+pub fn hash_gordon_core::Target::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Target
+impl core::cmp::PartialEq for hash_gordon_core::Target
+pub fn hash_gordon_core::Target::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Target
+pub fn hash_gordon_core::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon_core::Target
 pub const hash_gordon_core::SIGNATURE_ENDINGS: [&str; 4]
+pub fn hash_gordon_core::flagged(&[hash_gordon_core::Source]) -> bool
 pub fn hash_gordon_core::listed(&str, &str) -> core::result::Result<alloc::vec::Vec<hash_gordon_core::Digest>, hash_gordon_core::BadLine>
 pub fn hash_gordon_core::lists(&str, &str) -> bool
+pub fn hash_gordon_core::public(core::net::ip_addr::IpAddr) -> bool
 pub fn hash_gordon_core::queries(core::option::Option<&str>, &hash_gordon_core::Fingerprint) -> alloc::vec::Vec<hash_gordon_core::Query>

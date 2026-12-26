@@ -1,22 +1,39 @@
+use std::net::{IpAddr, ToSocketAddrs as _};
 use std::path::Path;
 use std::process::Command;
 
-use hash_gordon_core::{Fingerprint, Found, Query, Source, queries};
+use hash_gordon_core::{Fingerprint, Found, Query, Source, Target, public, queries};
+
+use crate::args::Verify;
+
+const REDIRECTS: usize = 5;
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Page {
+    Body(String),
+    Missing,
+    Moved(String),
+}
+
+pub(crate) type LookUp<'a> = &'a dyn Fn(&Target) -> Result<Vec<IpAddr>, String>;
+type Get<'a> = &'a dyn Fn(&str, &str) -> Result<Page, String>;
 
 pub(crate) type Fetch<'a> = &'a dyn Fn(&str) -> Result<Option<String>, String>;
 
-pub(crate) fn ask(
-    url: Option<&Path>,
-    file: &Fingerprint,
-    fetch: Fetch<'_>,
-) -> Result<Vec<Source>, String> {
-    let url = url.map(secure).transpose()?;
-    Ok(queries(url, file).iter().map(|query| answered(query, fetch)).collect())
+pub(crate) fn permitted(wanted: &Verify) -> Result<(), String> {
+    let Some(url) = wanted.url.as_deref() else { return Ok(()) };
+    let unused = || "--url is only used with --online".to_owned();
+    wanted.online.then_some(()).ok_or_else(unused).and_then(|()| plain(url))
 }
 
-fn secure(url: &Path) -> Result<&str, String> {
-    let secure = url.to_str().filter(|url| url.starts_with("https://"));
-    secure.ok_or_else(|| "--url wants an https:// address".to_owned())
+fn plain(url: &Path) -> Result<(), String> {
+    let refused = "--url wants a plain https:// address, with no user name or password";
+    url.to_str().and_then(Target::read).map(drop).ok_or_else(|| refused.to_owned())
+}
+
+pub(crate) fn ask(url: Option<&Path>, file: &Fingerprint, fetch: Fetch<'_>) -> Vec<Source> {
+    let url = url.and_then(Path::to_str);
+    queries(url, file).iter().map(|query| answered(query, fetch)).collect()
 }
 
 fn answered(query: &Query, fetch: Fetch<'_>) -> Source {
@@ -27,13 +44,56 @@ fn answered(query: &Query, fetch: Fetch<'_>) -> Source {
 
 #[doc = include_str!("../docs/api/web.md")]
 pub fn web(url: &str) -> Result<Option<String>, String> {
-    fetched(Command::new("curl"), url)
+    followed(url, &look_up, &|url, pin| fetched(Command::new("curl"), url, pin))
 }
 
-pub(crate) fn fetched(mut curl: Command, url: &str) -> Result<Option<String>, String> {
-    curl.args(["--silent", "--show-error", "--location", "--globoff", "--proto", "=https"]);
+pub(crate) fn followed(
+    start: &str,
+    look_up: LookUp<'_>,
+    get: Get<'_>,
+) -> Result<Option<String>, String> {
+    let mut url = start.to_owned();
+    for _ in 0..=REDIRECTS {
+        match get(&url, &pinned(&url, look_up)?)? {
+            Page::Moved(next) => url = next,
+            page => return Ok(page.body()),
+        }
+    }
+    Err("too many redirects".to_owned())
+}
+
+impl Page {
+    fn body(self) -> Option<String> {
+        match self {
+            Self::Body(body) => Some(body),
+            Self::Missing | Self::Moved(_) => None,
+        }
+    }
+}
+
+fn pinned(url: &str, look_up: LookUp<'_>) -> Result<String, String> {
+    let target = Target::read(url).ok_or("not a plain https:// address")?;
+    let found = look_up(&target)?;
+    let open = !found.is_empty() && found.iter().all(|address| public(*address));
+    let closed = || format!("{} is not on the public internet", target.host);
+    open.then(|| resolve_entry(&target, &found)).ok_or_else(closed)
+}
+
+fn resolve_entry(target: &Target, found: &[IpAddr]) -> String {
+    let written: Vec<String> = found.iter().map(ToString::to_string).collect();
+    format!("{}:{}:{}", target.host, target.port, written.join(","))
+}
+
+pub(crate) fn look_up(target: &Target) -> Result<Vec<IpAddr>, String> {
+    let found = (target.host.as_str(), target.port).to_socket_addrs();
+    let found = found.map_err(|error| format!("{} cannot be resolved: {error}", target.host))?;
+    Ok(found.map(|socket| socket.ip()).collect())
+}
+
+pub(crate) fn fetched(mut curl: Command, url: &str, pin: &str) -> Result<Page, String> {
+    curl.args(["-q", "--silent", "--show-error", "--globoff", "--proto", "=https"]);
     curl.args(["--max-time", "20", "--max-filesize", "16000000", "--user-agent", "hash-gordon"]);
-    curl.args(["--write-out", "\n%{http_code}", "--url", url]);
+    curl.args(["--write-out", "\n%{http_code} %{redirect_url}", "--resolve", pin, "--url", url]);
     let done = curl.output().map_err(|error| format!("curl could not be run: {error}"))?;
     if !done.status.success() {
         return Err(String::from_utf8_lossy(&done.stderr).trim().to_owned());
@@ -41,11 +101,17 @@ pub(crate) fn fetched(mut curl: Command, url: &str) -> Result<Option<String>, St
     page(&String::from_utf8_lossy(&done.stdout))
 }
 
-fn page(said: &str) -> Result<Option<String>, String> {
-    match said.rsplit_once('\n') {
-        Some((body, "200")) => Ok(Some(body.to_owned())),
-        Some((_, "404")) => Ok(None),
-        Some((_, status)) => Err(format!("the server answered {status}")),
-        None => Err("curl said nothing".to_owned()),
+fn page(said: &str) -> Result<Page, String> {
+    let (body, last) = said.rsplit_once('\n').ok_or("curl said nothing")?;
+    let (status, next) = last.split_once(' ').unwrap_or((last, ""));
+    match status {
+        "200" => Ok(Page::Body(body.to_owned())),
+        "404" => Ok(Page::Missing),
+        _ if redirects(status, next) => Ok(Page::Moved(next.to_owned())),
+        _ => Err(format!("the server answered {status}")),
     }
+}
+
+fn redirects(status: &str, next: &str) -> bool {
+    matches!(status, "301" | "302" | "303" | "307" | "308") && !next.is_empty()
 }

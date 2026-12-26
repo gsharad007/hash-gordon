@@ -3,7 +3,9 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write as _};
 use std::path::{Path, PathBuf};
 
-use hash_gordon_core::{Claim, Fingerprint, Hasher, History, Verdict};
+use hash_gordon_core::{Algorithm, Claim, Fingerprint, Hasher, History, Name, Verdict};
+
+use crate::clock;
 
 pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
     let mut file = open(path)?;
@@ -46,6 +48,13 @@ pub(crate) fn history_place(
         .ok_or_else(|| "no home folder for the history: give --history".to_owned())
 }
 
+pub(crate) struct Settled {
+    pub(crate) verdict: Verdict,
+    pub(crate) replaced: Option<String>,
+}
+
+type Kept<'a> = (&'a Claim, &'a Fingerprint, Option<&'a str>);
+
 pub(crate) struct Store {
     place: PathBuf,
     _lock: File,
@@ -57,14 +66,30 @@ impl Store {
         Ok(Self { place, _lock: lock })
     }
 
-    pub(crate) fn settle(&self, claim: &Claim, file: &Fingerprint) -> Result<Verdict, String> {
-        let mut history = self.load()?;
+    pub(crate) fn settle(&self, claim: &Claim, file: &Fingerprint) -> Result<Settled, String> {
+        let history = self.load()?;
         let verdict = history.judge(claim, file);
+        let replaced = history.replaced(&claim.name, file);
+        let settled = Settled { verdict, replaced };
         if !verdict.is_failure() {
-            history.remember(claim.name.clone(), file);
-            self.save(&history)?;
+            self.keep(history, (claim, file, settled.replaced.as_deref()))?;
         }
-        Ok(verdict)
+        Ok(settled)
+    }
+
+    fn keep(&self, mut history: History, seen: Kept<'_>) -> Result<(), String> {
+        let (claim, file, replaced) = seen;
+        if let Some(old) = replaced {
+            self.log([old, &file.hex(Algorithm::Sha256)], &claim.name)?;
+        }
+        history.remember(claim.name.clone(), file);
+        self.save(&history)
+    }
+
+    fn log(&self, [old, new]: [&str; 2], name: &Name) -> Result<(), String> {
+        let line = format!("{}\taccepted\t{old}\t{new}\t{}\n", clock::seconds(), name.text());
+        let place = beside(&self.place, ".log");
+        append(&place, &line).map_err(|error| told(&place, &error))
     }
 
     pub(crate) fn load(&self) -> Result<History, String> {
@@ -87,6 +112,12 @@ fn beside(place: &Path, suffix: &str) -> PathBuf {
     let mut name = place.as_os_str().to_owned();
     name.push(suffix);
     name.into()
+}
+
+fn append(place: &Path, line: &str) -> io::Result<()> {
+    let mut file = File::options().create(true).append(true).open(place)?;
+    file.write_all(line.as_bytes())?;
+    file.sync_all()
 }
 
 fn locked(place: &Path) -> io::Result<File> {

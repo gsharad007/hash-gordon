@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod args;
+mod clock;
 mod files;
 mod gather;
 mod online;
@@ -42,8 +43,8 @@ fn verify(
 ) -> Result<Report, String> {
     let place = files::history_place(wanted.history.as_deref(), env)?;
     let seen = gather::gather(wanted, fetch)?;
-    let verdict = files::Store::open(place)?.settle(&seen.claim, &seen.file)?;
-    Ok(report::report(&seen, verdict))
+    let settled = files::Store::open(place)?.settle(&seen.claim, &seen.file)?;
+    Ok(report::report(&seen, &settled))
 }
 
 #[cfg(test)]

@@ -56,6 +56,4 @@ pub enum Fault {
     Changed,
     #[doc = include_str!("../docs/api/fault_bad_signature.md")]
     BadSignature,
-    #[doc = include_str!("../docs/api/fault_known_malicious.md")]
-    KnownMalicious,
 }

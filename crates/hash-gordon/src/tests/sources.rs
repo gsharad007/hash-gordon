@@ -32,7 +32,7 @@ fn every_hash_is_shown() {
 #[test]
 fn the_download_server_is_asked_and_reported() {
     let desk = Desk::new();
-    let url = ["--url", "https://example.org/abc"];
+    let url = ["--online", "--url", "https://example.org/abc"];
     let (report, asked) = asking(&desk, &url, &format!("{ABC}  abc\n"));
     assert_eq!(asked.len(), 5, "{asked:?}");
     assert_eq!(report.code, 2, "only the download's server: {}", report.text);
@@ -43,32 +43,66 @@ fn the_download_server_is_asked_and_reported() {
 #[test]
 fn a_value_brought_from_elsewhere_corroborates_the_server() {
     let desk = Desk::new();
-    let more = ["--url", "https://example.org/abc", "--expect", ABC];
+    let more = ["--online", "--url", "https://example.org/abc", "--expect", ABC];
     let (report, _) = asking(&desk, &more, &format!("{ABC}  abc\n"));
-    assert!(report.code == 0 && report.text.starts_with("CORROBORATED"), "{}", report.text);
+    assert!(report.code == 2 && report.text.starts_with("CORROBORATED"), "{}", report.text);
 }
 
 #[test]
-fn offline_asks_no_server() {
+fn nothing_is_asked_without_online() {
     let desk = Desk::new();
-    let more = ["--offline", "--url", "https://example.org/abc"];
-    let (report, asked) = asking(&desk, &more, "");
-    assert!(asked.is_empty() && !report.text.contains("source"), "{}", report.text);
+    let (report, asked) = asking(&desk, &[], "");
+    assert!(asked.is_empty() && report.text.contains("not asked"), "{}", report.text);
+    let (refused, asked) = asking(&desk, &["--url", "https://example.org/abc"], "");
+    assert!(refused.code == 3 && asked.is_empty(), "{}", refused.text);
+    let (online, asked) = asking(&desk, &["--online"], "");
+    assert_eq!(asked.len(), 1, "CIRCL alone");
+    assert!(!online.text.contains("not asked"), "{}", online.text);
 }
 
 #[test]
-fn only_https_is_asked() {
+fn only_a_plain_https_address_is_taken_and_none_is_echoed() {
     let desk = Desk::new();
-    let (report, asked) = asking(&desk, &["--url", "http://example.org/abc"], "");
-    assert!(report.code == 3 && asked.is_empty(), "{}", report.text);
+    for url in ["http://example.org/abc", "https://user:secret@example.org/abc"] {
+        let (report, asked) = asking(&desk, &["--online", "--url", url], "");
+        assert!(report.code == 3 && asked.is_empty(), "{}", report.text);
+        assert!(!report.text.contains("secret"), "{}", report.text);
+    }
 }
 
 #[test]
-fn a_list_brought_from_another_folder_is_trusted_as_given() {
+fn a_malware_indication_holds_the_file() {
+    let desk = Desk::new();
+    let args = ["verify", &desk.path("abc"), "--history", &desk.path("h"), "--online"];
+    let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+    let report = run(&args, &|_| None, &|_| Ok(Some(r#"{"KnownMalicious":"x"}"#.to_owned())));
+    assert_eq!(report.code, 1, "{}", report.text);
+    assert!(report.text.starts_with("UNVERIFIED"), "integrity is apart: {}", report.text);
+    assert!(report.text.contains("MALWARE INDICATOR"), "{}", report.text);
+    assert!(!desk.verify(&[]).text.contains("MALWARE"), "only when found");
+}
+
+#[test]
+fn an_accepted_change_is_noted_and_logged() {
+    let desk = Desk::new();
+    assert!(!desk.verify(&[]).text.contains("history:"), "nothing replaced");
+    fs::write(desk.path("abc"), "xyz").expect("written");
+    let refused = desk.verify(&[]);
+    assert!(!refused.text.contains("accepted and logged"), "{}", refused.text);
+    let accepted = desk.verify(&["--accept-change"]);
+    assert!(accepted.text.contains(&format!("replaced {ABC}")), "{}", accepted.text);
+    let log = fs::read_to_string(desk.path("history.tsv.log")).expect("logged");
+    let at: u64 = log.split('\t').next().and_then(|at| at.parse().ok()).expect("a time");
+    assert!(at > 1_700_000_000 && log.lines().count() == 1, "{log}");
+}
+
+#[test]
+fn a_list_brought_from_another_folder_is_matched_as_brought() {
     let (desk, elsewhere) = (Desk::new(), Desk::new());
     fs::write(elsewhere.path("SUMS"), format!("{ABC}  abc\n")).expect("written");
-    let report = desk.verify(&["--offline", "--checksums", &elsewhere.path("SUMS")]);
-    assert_eq!(report.code, 0, "{}", report.text);
+    let report = desk.verify(&["--checksums", &elsewhere.path("SUMS")]);
+    let given = report.text.contains("the value you brought");
+    assert!(report.code == 2 && given, "{}", report.text);
 }
 
 #[test]
@@ -122,29 +156,4 @@ fn a_bad_signature_on_a_list_beside_the_file_fails() {
     fs::copy(fixture("SHA256SUMS.minisig"), desk.path("abc.sha256.minisig")).expect("copied");
     let report = desk.verify(&["--key", &fixture("publisher.pub")]);
     assert!(report.code == 1 && report.text.contains("signature"), "{}", report.text);
-}
-
-#[cfg(unix)]
-#[test]
-fn what_curl_says_is_read_by_its_status() {
-    let desk = Desk::new();
-    let script = desk.path("fake");
-    for (body, expected) in [
-        ("printf 'page\\n200'", Ok(Some("page".to_owned()))),
-        ("printf 'gone\\n404'", Ok(None)),
-        ("printf 'no\\n500'", Err("the server answered 500".to_owned())),
-        ("echo broken >&2; exit 7", Err("broken".to_owned())),
-        (":", Err("curl said nothing".to_owned())),
-    ] {
-        fs::write(&script, body).expect("written");
-        let mut curl = std::process::Command::new("sh");
-        curl.arg(&script);
-        assert_eq!(crate::online::fetched(curl, "https://x"), expected, "{body}");
-    }
-}
-
-#[test]
-fn curl_is_held_to_https() {
-    let refused = crate::web("http://example.invalid/");
-    assert!(refused.is_err(), "{refused:?}");
 }
