@@ -2,7 +2,8 @@
 
 use cucumber::{World, given, then, when};
 use hash_gordon_core::{
-    Claim, Fault, Fingerprint, Hasher, History, Name, Proof, Signed, Verdict, Why, listed,
+    Algorithm, Claim, Fault, Fingerprint, Found, Hasher, History, Name, Origin, Signed, Source,
+    Verdict, Why, listed,
 };
 
 #[derive(Debug, Default, World)]
@@ -26,7 +27,7 @@ fn remember(world: &mut Judging, bytes: &[u8]) {
 }
 
 fn line_for(bytes: &[u8]) -> String {
-    format!("{}  download\n", print(bytes).sha256_hex())
+    format!("{}  download\n", print(bytes).hex(Algorithm::Sha256))
 }
 
 #[given(expr = "a download holding {string}")]
@@ -59,13 +60,18 @@ fn seen_holding(world: &mut Judging, text: String) {
 fn it_is_judged(world: &mut Judging) {
     let published = world.list.as_deref().and_then(|list| listed(list, "download").ok());
     let file = print(&world.bytes);
-    let claim = |name| Claim { name, published, accept_change: false, signed: Signed::Nothing };
+    let source = |values| {
+        let found = Found::Values(values);
+        Source { label: "list".to_owned(), origin: Origin::Given, signed: false, found }
+    };
+    let sources = published.map(source).into_iter().collect();
+    let claim = |name| Claim { name, sources, accept_change: false, signed: Signed::Nothing };
     world.verdict = Name::new("download").map(|name| world.history.judge(&claim(name), &file));
 }
 
-#[then("the verdict is verified")]
-fn verified(world: &mut Judging) {
-    assert_eq!(world.verdict.take(), Some(Verdict::Verified(Proof::Checksum)), "verdict");
+#[then("the verdict is a match with what was brought")]
+fn matched(world: &mut Judging) {
+    assert_eq!(world.verdict.take(), Some(Verdict::Matches(Origin::Given)), "verdict");
 }
 
 #[then("the verdict is a checksum mismatch")]

@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let report = hash_gordon::run(&args, &|name| std::env::var_os(name));
+    let report = hash_gordon::run(&args, &|name| std::env::var_os(name), &hash_gordon::web);
     let written = if report.code == 3 {
         std::io::stderr().write_all(report.text.as_bytes())
     } else {

@@ -19,8 +19,12 @@ impl Signer {
         Ok(Self { signature: files::bytes(signature)?, key: files::bytes(key)? })
     }
 
+    pub(crate) fn fits(&self) -> bool {
+        is_minisign(&self.signature) == is_minisign(&self.key)
+    }
+
     pub(crate) fn check(&self, data: &mut dyn Read, each: Each<'_>) -> Result<bool, String> {
-        if self.signature.starts_with(b"untrusted comment:") {
+        if is_minisign(&self.signature) {
             self.minisign(data, each)
         } else {
             self.openpgp(data, each)
@@ -68,6 +72,10 @@ impl Signer {
         dearmor(folder, &armored, &keyring)?;
         Ok(keyring)
     }
+}
+
+fn is_minisign(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"untrusted comment:")
 }
 
 fn streamed(

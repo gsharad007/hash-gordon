@@ -26,7 +26,7 @@ impl Desk {
 
 fn called(args: &[&str]) -> Report {
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-    run(&args, &|_| None)
+    run(&args, &|_| None, &|_| Ok(None))
 }
 
 #[test]
@@ -41,9 +41,10 @@ fn an_expected_value_verifies_or_fails() {
 fn a_name_given_is_the_name_looked_up() {
     let desk = Desk::new();
     fs::write(desk.path("SUMS"), format!("{ABC}  app\n")).expect("written");
-    let sums = desk.path("SUMS");
-    assert_eq!(desk.verify(&["--checksums", &sums]).code, 2, "not listed");
-    assert_eq!(desk.verify(&["--checksums", &sums, "--name", "app"]).code, 0, "listed");
+    let unlisted = desk.verify(&[]);
+    assert!(unlisted.text.contains("do not name it"), "{}", unlisted.text);
+    let listed = desk.verify(&["--name", "app"]);
+    assert!(listed.text.starts_with("MATCHES"), "{}", listed.text);
 }
 
 #[test]
@@ -98,7 +99,7 @@ fn what_cannot_be_read_or_placed_is_an_error() {
 fn a_failure_says_why() {
     let desk = Desk::new();
     let wrong = desk.verify(&["--expect", &"0".repeat(64)]);
-    assert!(wrong.text.contains("does not match"), "{}", wrong.text);
+    assert!(wrong.text.contains("a different hash"), "{}", wrong.text);
     assert_eq!(desk.verify(&[]).code, 2, "remembered");
     fs::write(desk.path("abc"), "xyz").expect("written");
     let replaced = desk.verify(&[]);
@@ -144,14 +145,12 @@ fn fixture(name: &str) -> String {
 }
 
 #[test]
-fn a_signature_needs_its_key_and_covers_no_expected_value() {
+fn a_signature_needs_its_key() {
     let desk = Desk::new();
     let (signature, key) = (fixture("gordon.minisig"), fixture("publisher.pub"));
     assert_eq!(desk.verify(&["--signature", &signature]).code, 3, "no key");
-    assert_eq!(desk.verify(&["--key", &key]).code, 3, "no signature");
-    let both = ["--signature", &signature, "--key", &key, "--expect", ABC];
-    let refused = desk.verify(&both);
-    assert!(refused.text.contains("not signed"), "{}", refused.text);
+    let none = desk.verify(&["--key", &key]);
+    assert!(none.text.contains("no signature"), "{}", none.text);
 }
 
 #[test]
@@ -181,6 +180,8 @@ fn a_damaged_key_or_signature_is_an_error_that_says_which() {
         assert!(report.code == 3 && report.text.contains(which), "{}", report.text);
     }
 }
+
+mod sources;
 
 #[cfg(unix)]
 mod openpgp;

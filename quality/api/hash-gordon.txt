@@ -4,4 +4,5 @@ pub hash_gordon::Report::code: u8
 pub hash_gordon::Report::text: alloc::string::String
 impl core::fmt::Debug for hash_gordon::Report
 pub fn hash_gordon::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn hash_gordon::run(&[std::ffi::os_str::OsString], &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>) -> hash_gordon::Report
+pub fn hash_gordon::run(&[std::ffi::os_str::OsString], &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>, &'_ dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>) -> hash_gordon::Report
+pub fn hash_gordon::web(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>

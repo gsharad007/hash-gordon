@@ -1,10 +1,10 @@
 Feature: Judging a download
 
-  Scenario: A file that matches its published checksum is verified
+  Scenario: A file that matches the checksum the user brought
     Given a download holding "gordon"
     And a checksum list naming the same bytes
     When it is judged
-    Then the verdict is verified
+    Then the verdict is a match with what was brought
 
   Scenario: A file that differs from its published checksum fails
     Given a download holding "ming"

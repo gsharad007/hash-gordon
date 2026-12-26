@@ -1,10 +1,16 @@
 Feature: Verifying a download from the command line
 
-  Scenario: A matching checksum list verifies the file
+  Scenario: A checksum list beside the file is found but is only a match
     Given a file app.bin holding "gordon"
     And a SHA256SUMS listing app.bin as holding "gordon"
-    When app.bin is verified against SHA256SUMS
-    Then it exits 0 and says VERIFIED
+    When app.bin is verified
+    Then it exits 2 and says MATCHES
+
+  Scenario: A hash brought from elsewhere confirms the list beside the file
+    Given a file app.bin holding "gordon"
+    And a SHA256SUMS listing app.bin as holding "gordon"
+    When app.bin is verified expecting the hash of "gordon"
+    Then it exits 0 and says CORROBORATED
 
   Scenario: A tampered file fails and is not remembered
     Given a file app.bin holding "ming"
@@ -67,3 +73,9 @@ Feature: Verifying a download from the command line
     And a SHA256SUMS listing app.bin as holding "ming"
     When app.bin is verified against the signed SHA256SUMS
     Then it exits 1 and says FAILED
+
+  Scenario: A key finds the signature beside the file
+    Given a file app.bin holding "gordon"
+    And the publisher's signature is beside app.bin
+    When app.bin is verified with the key publisher.pub
+    Then it exits 0 and says VERIFIED

@@ -1,11 +1,31 @@
-use super::{
-    BadLine, Claim, Digest, Fault, Fingerprint, Hasher, History, Name, Proof, Signed, Verdict, Why,
-    listed,
-};
+use super::{Algorithm, BadLine, Digest, Fingerprint, Hasher, History, Name, listed, lists};
 
 const ABC_256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 const ABC_512: &str = "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a\
 2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f";
+
+const ABC: [(Algorithm, &str); 9] = [
+    (Algorithm::Sha256, ABC_256),
+    (Algorithm::Sha512, ABC_512),
+    (
+        Algorithm::Sha384,
+        "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
+    ),
+    (Algorithm::Sha3x256, "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"),
+    (
+        Algorithm::Sha3x512,
+        "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e\
+10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0",
+    ),
+    (
+        Algorithm::Blake2b,
+        "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1\
+7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923",
+    ),
+    (Algorithm::Blake3, "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"),
+    (Algorithm::Sha1, "a9993e364706816aba3e25717850c26c9cd0d89d"),
+    (Algorithm::Md5, "900150983cd24fb0d6963f7d28e17f72"),
+];
 
 fn print(bytes: &[u8]) -> Fingerprint {
     let mut hasher = Hasher::default();
@@ -22,38 +42,43 @@ fn name(text: &str) -> Name {
 }
 
 #[test]
-fn abc_has_the_published_nist_digests() {
+fn abc_has_the_published_digests() {
     let file = print(b"abc");
-    assert_eq!(file.sha256_hex(), ABC_256, "SHA-256 of abc");
-    assert!(file.matches(&digest(ABC_256)), "SHA-256 matches");
-    assert!(file.matches(&digest(ABC_512)), "SHA-512 matches");
-    assert!(!print(b"xyz").matches(&digest(ABC_256)), "other bytes");
-    assert!(!print(b"xyz").matches(&digest(ABC_512)), "other bytes");
+    for (algorithm, known) in ABC {
+        assert_eq!(file.hex(algorithm), known, "{algorithm:?}");
+        assert_eq!(file.matched(&digest(known)), Some(algorithm), "found by its length");
+        assert_eq!(print(b"xyz").matched(&digest(known)), None, "other bytes");
+    }
 }
 
 #[test]
-fn only_64_or_128_hex_digits_are_a_digest() {
+fn only_hex_of_a_known_length_is_a_digest() {
     assert!(Digest::parse(&ABC_256.to_uppercase()).is_some(), "upper case");
     let short: String = ABC_256.chars().skip(1).collect();
     for bad in ["", "abc", &short, &format!("+{short}"), &"g".repeat(64)] {
         assert_eq!(Digest::parse(bad), None, "{bad:?}");
     }
-    assert_eq!(Digest::parse(&"0".repeat(40)), None, "SHA-1 is refused");
+    assert_eq!(Digest::parse(&"0".repeat(56)), None, "no SHA-224 here");
+    assert_eq!(Digest::of(Algorithm::Sha512, ABC_256), None, "too short for SHA-512");
+    let as_sha3 = Digest::of(Algorithm::Sha3x256, ABC_256).expect("the right length");
+    assert_eq!(print(b"abc").matched(&as_sha3), None, "a named value is not matched as another");
 }
 
 #[test]
 fn each_list_form_is_read() {
-    let lists = [
-        format!("{ABC_256}  abc\n"),
-        format!("{ABC_256} *./abc\r\n"),
-        format!("\u{feff}# made by hand\n\nSHA256 (abc) = {ABC_256}\n"),
-        format!("{ABC_256}\n"),
-    ];
+    let lists =
+        [format!("{ABC_256}  abc\n"), format!("{ABC_256} *./abc\r\n"), format!("{ABC_256}\n")];
     for list in lists {
         assert_eq!(listed(&list, "abc"), Ok(vec![digest(ABC_256)]), "{list:?}");
     }
-    let tagged = format!("SHA512 (abc) = {ABC_512}");
-    assert_eq!(listed(&tagged, "abc"), Ok(vec![digest(ABC_512)]), "BSD SHA-512");
+    let by_hand = format!("\u{feff}# made by hand\n\nSHA256 (abc) = {ABC_256}\n");
+    let named = Digest::of(Algorithm::Sha256, ABC_256).expect("well formed");
+    assert_eq!(listed(&by_hand, "abc"), Ok(vec![named]), "after a mark and comments");
+    for (algorithm, known) in ABC {
+        let tagged = format!("{} (abc) = {known}", algorithm.label().to_uppercase());
+        let read = Digest::of(algorithm, known).expect("well formed");
+        assert_eq!(listed(&tagged, "abc"), Ok(vec![read]), "{tagged}");
+    }
 }
 
 #[test]
@@ -94,79 +119,35 @@ fn a_damaged_history_is_refused() {
     }
 }
 
-fn claim(published: Option<&[&str]>, accept_change: bool, signed: Signed) -> Claim {
-    let published = published.map(|values| values.iter().map(|hex| digest(hex)).collect());
-    Claim { name: name("abc"), published, accept_change, signed }
-}
-
-fn judged(history: &History, bytes: &[u8], published: Option<&[&str]>, accept: bool) -> Verdict {
-    history.judge(&claim(published, accept, Signed::Nothing), &print(bytes))
-}
-
-fn holding_abc() -> History {
-    let mut history = History::default();
-    history.remember(name("abc"), &print(b"abc"));
-    history
-}
-
 #[test]
-fn a_new_name_is_unverified_unless_published() {
-    let new = History::default();
-    let first = Verdict::Unverified(Why::FirstSeen);
-    assert_eq!(judged(&new, b"abc", None, false), first, "new");
-    let unlisted = Verdict::Unverified(Why::NotListed);
-    assert_eq!(judged(&new, b"abc", Some(&[]), false), unlisted, "unlisted");
+fn checksum_lists_are_known_by_name() {
+    for good in [
+        "app.iso.sha256",
+        "app.iso.SHA512",
+        "app.iso.b3",
+        "app.iso.sha256sum",
+        "app.iso.md5.txt",
+        "SHA256SUMS",
+        "B2SUMS",
+        "checksums.txt",
+        "tool_1.2_checksums.txt",
+    ] {
+        assert!(lists(good, "app.iso"), "{good}");
+    }
+    for bad in [
+        "app.iso",
+        "app.iso.part",
+        "other.iso.sha256",
+        "SHA256SUMS.asc",
+        "SHA256SUMS.minisig",
+        "notes.txt",
+        "app.isosha256",
+    ] {
+        assert!(!lists(bad, "app.iso"), "{bad}");
+    }
 }
 
-#[test]
-fn the_same_bytes_again_are_unchanged_or_verified() {
-    let past = holding_abc();
-    let same = Verdict::Unverified(Why::Unchanged);
-    assert_eq!(judged(&past, b"abc", None, false), same, "same");
-    let good = Some([ABC_256, ABC_512].as_slice());
-    assert_eq!(judged(&past, b"abc", good, false), Verdict::Verified(Proof::Checksum), "published");
-}
-
-#[test]
-fn a_wrong_published_value_fails_even_when_a_change_is_accepted() {
-    let verdict = judged(&holding_abc(), b"xyz", Some(&[ABC_256]), true);
-    assert_eq!(verdict, Verdict::Failed(Fault::Mismatch), "wrong");
-}
-
-#[test]
-fn replaced_bytes_fail_until_accepted() {
-    let past = holding_abc();
-    let replaced = Verdict::Failed(Fault::Changed);
-    assert_eq!(judged(&past, b"xyz", None, false), replaced, "replaced");
-    assert_eq!(judged(&past, b"xyz", Some(&[]), false), replaced, "unlisted");
-    let accepted = Verdict::Unverified(Why::ChangeAccepted);
-    assert_eq!(judged(&past, b"xyz", None, true), accepted, "accepted");
-}
-
-#[test]
-fn only_a_failure_is_a_failure() {
-    assert!(Verdict::Failed(Fault::Changed).is_failure(), "failed");
-    assert!(!Verdict::Verified(Proof::Checksum).is_failure(), "verified");
-    assert!(!Verdict::Unverified(Why::FirstSeen).is_failure(), "unverified");
-}
-
-fn signed(signed: Signed, published: Option<&[&str]>) -> Verdict {
-    History::default().judge(&claim(published, false, signed), &print(b"abc"))
-}
-
-#[test]
-fn a_good_signature_verifies_what_it_covers() {
-    let file = Verdict::Verified(Proof::SignedFile);
-    assert_eq!(signed(Signed::File, None), file, "signed file");
-    let list = Verdict::Verified(Proof::SignedList);
-    assert_eq!(signed(Signed::List, Some(&[ABC_256])), list, "signed list");
-    let unlisted = Verdict::Unverified(Why::NotListed);
-    assert_eq!(signed(Signed::List, Some(&[])), unlisted, "a signed list without it");
-}
-
-#[test]
-fn a_wrong_signature_fails_whatever_else_agrees() {
-    let bad = Verdict::Failed(Fault::BadSignature);
-    assert_eq!(signed(Signed::Wrong, None), bad, "alone");
-    assert_eq!(signed(Signed::Wrong, Some(&[ABC_256])), bad, "with a matching value");
-}
+#[cfg(test)]
+mod judging;
+#[cfg(test)]
+mod online;

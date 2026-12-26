@@ -1,4 +1,4 @@
-use crate::Digest;
+use crate::{Algorithm, Digest};
 
 #[doc = include_str!("../docs/api/bad_line.md")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,11 +23,8 @@ fn about(read: Result<Entry<'_>, BadLine>, name: &str) -> Option<Result<Digest, 
 }
 
 fn entry(line: &str) -> Option<Entry<'_>> {
-    match (line.strip_prefix("SHA256 ("), line.strip_prefix("SHA512 (")) {
-        (Some(rest), _) => tagged(rest, 64),
-        (_, Some(rest)) => tagged(rest, 128),
-        _ => plain(line),
-    }
+    let tag = line.split_once(" (").and_then(|(tag, rest)| Some((Algorithm::named(tag)?, rest)));
+    tag.map_or_else(|| plain(line), |(algorithm, rest)| tagged(algorithm, rest))
 }
 
 fn plain(line: &str) -> Option<Entry<'_>> {
@@ -38,8 +35,7 @@ fn plain(line: &str) -> Option<Entry<'_>> {
     Some((Some(file), Digest::parse(hex)?))
 }
 
-fn tagged(rest: &str, digits: usize) -> Option<Entry<'_>> {
+fn tagged(algorithm: Algorithm, rest: &str) -> Option<Entry<'_>> {
     let (file, hex) = rest.rsplit_once(") = ")?;
-    let digest = Digest::parse(hex).filter(|_| hex.len() == digits)?;
-    Some((Some(file), digest))
+    Some((Some(file), Digest::of(algorithm, hex)?))
 }

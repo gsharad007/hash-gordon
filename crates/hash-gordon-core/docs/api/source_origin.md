@@ -1,0 +1,1 @@
+Who it speaks for.

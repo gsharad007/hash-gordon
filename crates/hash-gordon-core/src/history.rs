@@ -1,7 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::digest::{bytes, hex};
-use crate::{BadLine, Digest, Fault, Fingerprint, Proof, Verdict, Why};
+use crate::{
+    Algorithm, BadLine, Fault, Fingerprint, Found, Origin, Proof, Source, Standing, Verdict, Why,
+};
 
 #[doc = include_str!("../docs/api/name.md")]
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,8 +29,8 @@ impl Name {
 pub struct Claim {
     #[doc = include_str!("../docs/api/claim_name.md")]
     pub name: Name,
-    #[doc = include_str!("../docs/api/claim_published.md")]
-    pub published: Option<Vec<Digest>>,
+    #[doc = include_str!("../docs/api/claim_sources.md")]
+    pub sources: Vec<Source>,
     #[doc = include_str!("../docs/api/claim_accept_change.md")]
     pub accept_change: bool,
     #[doc = include_str!("../docs/api/claim_signed.md")]
@@ -43,15 +45,13 @@ pub enum Signed {
     Nothing,
     #[doc = include_str!("../docs/api/signed_file.md")]
     File,
-    #[doc = include_str!("../docs/api/signed_list.md")]
-    List,
     #[doc = include_str!("../docs/api/signed_wrong.md")]
     Wrong,
 }
 
 #[doc = include_str!("../docs/api/history.md")]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct History(BTreeMap<Name, [u8; 32]>);
+pub struct History(BTreeMap<Name, Vec<u8>>);
 
 impl History {
     #[doc = include_str!("../docs/api/history_parse.md")]
@@ -71,41 +71,64 @@ impl History {
     #[doc = include_str!("../docs/api/history_to_text.md")]
     #[must_use]
     pub fn to_text(&self) -> String {
-        let line = |(name, value): (&Name, &[u8; 32])| format!("{}\t{}\n", hex(value), name.0);
+        let line = |(name, value): (&Name, &Vec<u8>)| format!("{}\t{}\n", hex(value), name.0);
         self.0.iter().map(line).collect()
     }
 
     #[doc = include_str!("../docs/api/history_judge.md")]
     #[must_use]
     pub fn judge(&self, claim: &Claim, file: &Fingerprint) -> Verdict {
-        let same = self.0.get(&claim.name).map(|value| *value == file.sha256);
-        let passed = || passed(claim, same);
+        let past = self.0.get(&claim.name);
+        let same = past.map(|value| value == file.value(Algorithm::Sha256));
+        let passed = || passed(claim, file, same);
         fault(claim, file, same).map_or_else(passed, Verdict::Failed)
     }
 
     #[doc = include_str!("../docs/api/history_remember.md")]
     pub fn remember(&mut self, name: Name, file: &Fingerprint) {
-        self.0.insert(name, file.sha256);
+        self.0.insert(name, file.value(Algorithm::Sha256).to_vec());
     }
 }
 
 fn fault(claim: &Claim, file: &Fingerprint, same: Option<bool>) -> Option<Fault> {
-    let published = claim.published.as_deref().unwrap_or_default();
-    let wrong = published.iter().any(|value| !file.matches(value));
-    let replaced = same == Some(false) && !claim.accept_change;
     let forged = (claim.signed == Signed::Wrong).then_some(Fault::BadSignature);
-    let differs = || wrong.then_some(Fault::Mismatch);
-    forged.or_else(differs).or_else(|| replaced.then_some(Fault::Changed))
+    let replaced = same == Some(false) && !claim.accept_change;
+    let spoken = || contradicted(&claim.sources, file);
+    forged.or_else(spoken).or_else(|| replaced.then_some(Fault::Changed))
 }
 
-fn passed(claim: &Claim, same: Option<bool>) -> Verdict {
-    match (claim.published.as_deref(), claim.signed) {
-        (Some([]), _) => Verdict::Unverified(Why::NotListed),
-        (Some(_), Signed::List) => Verdict::Verified(Proof::SignedList),
-        (Some(_), _) => Verdict::Verified(Proof::Checksum),
-        (None, Signed::File) => Verdict::Verified(Proof::SignedFile),
-        (None, _) => Verdict::Unverified(unpublished(same)),
-    }
+fn contradicted(sources: &[Source], file: &Fingerprint) -> Option<Fault> {
+    let malicious = sources.iter().any(|source| source.found == Found::Malicious);
+    let differs = || sources.iter().any(|source| source.standing(file) == Standing::Differs);
+    let known = malicious.then_some(Fault::KnownMalicious);
+    known.or_else(|| differs().then_some(Fault::Mismatch))
+}
+
+fn passed(claim: &Claim, file: &Fingerprint, same: Option<bool>) -> Verdict {
+    let strong = |source: &&Source| matches!(source.standing(file), Standing::Agrees(one) if !one.is_forgeable());
+    let strong: Vec<&Source> = claim.sources.iter().filter(strong).collect();
+    let by_file = (claim.signed == Signed::File).then_some(Proof::SignedFile);
+    let by_list = || strong.iter().any(|source| source.signed).then_some(Proof::SignedList);
+    let proven = by_file.or_else(by_list).map(Verdict::Verified);
+    let unproven = || Verdict::Unverified(why(&claim.sources, file, same));
+    proven.or_else(|| agreed(&strong)).unwrap_or_else(unproven)
+}
+
+fn agreed(strong: &[&Source]) -> Option<Verdict> {
+    let origins: BTreeSet<Origin> = strong.iter().map(|source| source.origin).collect();
+    let first = *origins.first()?;
+    Some(if origins.len() > 1 { Verdict::Corroborated } else { Verdict::Matches(first) })
+}
+
+fn why(sources: &[Source], file: &Fingerprint, same: Option<bool>) -> Why {
+    let weak = |source: &Source| matches!(source.standing(file), Standing::Agrees(_));
+    let unnamed = || sources.iter().any(|source| unnamed(source, file)).then_some(Why::NotListed);
+    let found = sources.iter().any(weak).then_some(Why::WeakOnly);
+    found.or_else(unnamed).unwrap_or_else(|| unpublished(same))
+}
+
+fn unnamed(source: &Source, file: &Fingerprint) -> bool {
+    source.origin != Origin::Independent && source.standing(file) == Standing::Silent
 }
 
 const fn unpublished(same: Option<bool>) -> Why {
@@ -116,7 +139,8 @@ const fn unpublished(same: Option<bool>) -> Why {
     }
 }
 
-fn record(line: &str) -> Option<(Name, [u8; 32])> {
+fn record(line: &str) -> Option<(Name, Vec<u8>)> {
     let (value, name) = line.strip_suffix('\n')?.split_once('\t')?;
-    Some((Name::new(name)?, bytes(value)?))
+    let value = bytes(value).filter(|value| value.len() == Algorithm::Sha256.length())?;
+    Some((Name::new(name)?, value))
 }

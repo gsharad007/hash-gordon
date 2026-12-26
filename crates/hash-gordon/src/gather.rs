@@ -1,0 +1,122 @@
+use std::ffi::OsStr;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use hash_gordon_core::{Claim, Digest, Fingerprint, Found, Name, Origin, Source, listed, lists};
+
+use crate::args::Verify;
+use crate::files;
+use crate::online::{self, Fetch};
+use crate::signing;
+
+const LARGEST_LIST: u64 = 1 << 20;
+
+pub(crate) struct Gathered {
+    pub(crate) claim: Claim,
+    pub(crate) file: Fingerprint,
+    pub(crate) unchecked: bool,
+}
+
+pub(crate) struct List {
+    pub(crate) path: PathBuf,
+    pub(crate) bytes: Vec<u8>,
+    asked: bool,
+    pub(crate) signed: bool,
+}
+
+pub(crate) fn gather(wanted: &Verify, fetch: Fetch<'_>) -> Result<Gathered, String> {
+    let name = name_of(wanted)?;
+    let mut lists = found_lists(wanted)?;
+    let checked = signing::check(wanted, &mut lists)?;
+    let sources = sources((wanted, &name), (&lists, &checked.file), fetch)?;
+    let unchecked = wanted.key.is_none() && signing::beside_any(wanted, &lists);
+    let claim =
+        Claim { name, sources, accept_change: wanted.accept_change, signed: checked.signed };
+    Ok(Gathered { claim, file: checked.file, unchecked })
+}
+
+fn name_of(wanted: &Verify) -> Result<Name, String> {
+    let own = || wanted.file.file_name().map(Path::new);
+    let chosen = wanted.name.as_deref().or_else(own);
+    let name = chosen.and_then(Path::to_str).and_then(Name::new);
+    name.ok_or_else(|| "the file has no usable name: give one with --name".to_owned())
+}
+
+fn folder_of(path: &Path) -> &Path {
+    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty());
+    parent.unwrap_or_else(|| Path::new("."))
+}
+
+fn found_lists(wanted: &Verify) -> Result<Vec<List>, String> {
+    let asked = wanted.checksums.as_deref().map(asked_list).transpose()?;
+    let taken = asked.as_ref().and_then(|list| fs::canonicalize(&list.path).ok());
+    let fresh = |path: &PathBuf| fs::canonicalize(path).ok() != taken;
+    let beside = beside(&wanted.file).into_iter().filter(fresh).filter_map(found_list);
+    Ok(asked.into_iter().chain(beside).collect())
+}
+
+fn asked_list(path: &Path) -> Result<List, String> {
+    Ok(List { path: path.to_owned(), bytes: files::bytes(path)?, asked: true, signed: false })
+}
+
+fn found_list(path: PathBuf) -> Option<List> {
+    let small = fs::metadata(&path).is_ok_and(|data| data.is_file() && data.len() <= LARGEST_LIST);
+    let bytes = small.then(|| fs::read(&path).ok()).flatten()?;
+    Some(List { path, bytes, asked: false, signed: false })
+}
+
+fn beside(file: &Path) -> Vec<PathBuf> {
+    let Some(name) = file.file_name().and_then(OsStr::to_str) else { return Vec::new() };
+    let entries = fs::read_dir(folder_of(file)).into_iter().flatten().flatten();
+    let mut found: Vec<PathBuf> = entries
+        .filter(|entry| entry.file_name().to_str().is_some_and(|other| lists(other, name)))
+        .map(|entry| entry.path())
+        .collect();
+    found.sort();
+    found
+}
+
+type Seen<'a> = (&'a [List], &'a Fingerprint);
+
+fn sources(
+    (wanted, name): (&Verify, &Name),
+    (lists, file): Seen<'_>,
+    fetch: Fetch<'_>,
+) -> Result<Vec<Source>, String> {
+    let read = lists.iter().map(|list| from_list(list, name, &wanted.file));
+    let mut said: Vec<Source> = read.collect::<Result<_, _>>()?;
+    said.extend(wanted.expect.as_deref().map(expected).transpose()?);
+    if !wanted.offline {
+        said.extend(online::ask(wanted.url.as_deref(), file, fetch)?);
+    }
+    Ok(said)
+}
+
+fn from_list(list: &List, name: &Name, file: &Path) -> Result<Source, String> {
+    let label = list.path.display().to_string();
+    let found = read_list(list, name).map_err(|why| format!("{label}: {why}"))?;
+    Ok(Source { label, origin: origin(&list.path, file), signed: list.signed, found })
+}
+
+fn read_list(list: &List, name: &Name) -> Result<Found, String> {
+    let unreadable = |why| if list.asked { Err(why) } else { Ok(Found::Unavailable(why)) };
+    entries(&list.bytes, name).map_or_else(unreadable, |found| Ok(Found::Values(found)))
+}
+
+fn origin(list: &Path, file: &Path) -> Origin {
+    let folder = |path| fs::canonicalize(folder_of(path)).ok();
+    if folder(list) == folder(file) { Origin::Download } else { Origin::Given }
+}
+
+fn entries(bytes: &[u8], name: &Name) -> Result<Vec<Digest>, String> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "not text".to_owned())?;
+    let found = listed(text, name.text());
+    found.map_err(|bad| format!("line {} is not a checksum", bad.0))
+}
+
+fn expected(value: &Path) -> Result<Source, String> {
+    let digest = value.to_str().and_then(Digest::parse);
+    let digest = digest.ok_or("--expect wants the hex digits of a hash")?;
+    let found = Found::Values(vec![digest]);
+    Ok(Source { label: "--expect".to_owned(), origin: Origin::Given, signed: false, found })
+}

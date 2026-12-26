@@ -5,14 +5,17 @@ use std::slice::Iter;
 
 pub(crate) const USAGE: &str = "\
 usage: hash-gordon verify <file> [options]
-    --checksums <list>  compare with a SHA256SUMS, SHA512SUMS or .sha256 file
-    --expect <hex>      compare with this SHA-256 or SHA-512
+    --checksums <list>  compare with this checksum list too, besides those beside the file
+    --expect <hex>      compare with this hash
+    --url <address>     where the file was downloaded from, to ask its server
+    --offline           ask no server at all
     --signature <sig>   a Minisign or OpenPGP signature of the checksum list, else of the file
     --key <pubkey>      the publisher's public key, got from somewhere you trust
     --name <name>       look up and remember the file under this name
     --history <path>    where to keep the history
     --accept-change     remember new bytes under a name seen before
-exit status: 0 verified, 1 failed, 2 unverified, 3 error
+exit status: 0 verified, corroborated or matching what you brought, 1 failed,
+2 not confirmed, 3 error
 ";
 
 #[derive(Debug)]
@@ -29,6 +32,8 @@ pub(crate) struct Verify {
     pub(crate) name: Option<PathBuf>,
     pub(crate) history: Option<PathBuf>,
     pub(crate) accept_change: bool,
+    pub(crate) url: Option<PathBuf>,
+    pub(crate) offline: bool,
     pub(crate) signature: Option<PathBuf>,
     pub(crate) key: Option<PathBuf>,
 }
@@ -56,12 +61,16 @@ fn verify(args: &[OsString]) -> Result<Verify, String> {
 impl Verify {
     fn take(&mut self, arg: &OsString, rest: &mut Iter<'_, OsString>) -> Result<(), String> {
         match arg.to_str() {
-            Some("--accept-change") => {
-                once("--accept-change", !replace(&mut self.accept_change, true))
+            Some(flag @ ("--accept-change" | "--offline")) => {
+                once(flag, !replace(self.flag(flag), true))
             }
             Some(option) if option.starts_with('-') => self.set(option, rest.next()),
             _ => once("a file", replace(&mut self.file, arg.into()).as_os_str().is_empty()),
         }
+    }
+
+    fn flag(&mut self, flag: &str) -> &mut bool {
+        if flag == "--offline" { &mut self.offline } else { &mut self.accept_change }
     }
 
     fn set(&mut self, option: &str, value: Option<&OsString>) -> Result<(), String> {
@@ -73,9 +82,10 @@ impl Verify {
     fn slot(&mut self, option: &str) -> Result<&mut Option<PathBuf>, String> {
         match option {
             "--checksums" => Ok(&mut self.checksums),
-            "--history" => Ok(&mut self.history),
             "--expect" => Ok(&mut self.expect),
+            "--url" => Ok(&mut self.url),
             "--name" => Ok(&mut self.name),
+            "--history" => Ok(&mut self.history),
             _ => self.signing_slot(option),
         }
     }

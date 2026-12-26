@@ -47,7 +47,7 @@ impl Desk {
             .current_dir(self.folder.path())
             .arg("verify")
             .args(args)
-            .args(["--history", "history.tsv"])
+            .args(["--history", "history.tsv", "--offline"])
             .output()?;
         self.code = done.status.code();
         let stream = if self.code == Some(3) { done.stderr } else { done.stdout };
@@ -66,7 +66,7 @@ fn a_file(desk: &mut Desk, name: String, text: String) {
 fn a_list(desk: &mut Desk, name: String, text: String) {
     let mut hasher = hash_gordon_core::Hasher::default();
     hasher.update(&text.into_bytes());
-    let line = [hasher.finish().sha256_hex(), name].join("  ");
+    let line = [hasher.finish().hex(hash_gordon_core::Algorithm::Sha256), name].join("  ");
     desk.put("SHA256SUMS".to_owned(), line.into_bytes());
 }
 
@@ -108,6 +108,29 @@ fn verified_signed_list(desk: &mut Desk, name: String, list: String) -> io::Resu
     let mut args = vec![name, "--checksums".to_owned(), list];
     args.extend(["--signature".to_owned(), signature, "--key".to_owned(), key]);
     desk.run(args)
+}
+
+#[when(expr = "{word} is verified expecting the hash of {string}")]
+fn verified_expecting(desk: &mut Desk, name: String, text: String) -> io::Result<()> {
+    let mut hasher = hash_gordon_core::Hasher::default();
+    hasher.update(&text.into_bytes());
+    let value = hasher.finish().hex(hash_gordon_core::Algorithm::Sha256);
+    desk.run(vec![name, "--expect".to_owned(), value])
+}
+
+#[given(expr = "the publisher's signature is beside {word}")]
+fn signature_beside(desk: &mut Desk, name: String) -> io::Result<()> {
+    desk.fixture("gordon.minisig")?;
+    if let Some((waiting, _)) = desk.waiting.last_mut() {
+        *waiting = name + ".minisig";
+    }
+    Ok(())
+}
+
+#[when(expr = "{word} is verified with the key {word}")]
+fn verified_with_key(desk: &mut Desk, name: String, key: String) -> io::Result<()> {
+    desk.fixture(&key)?;
+    desk.run(vec![name, "--key".to_owned(), key])
 }
 
 #[when(expr = "{word} is verified accepting the change")]

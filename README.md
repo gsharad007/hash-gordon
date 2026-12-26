@@ -6,31 +6,48 @@ Never trust. Independently verify.
 
 ```bash
 cargo build --release
-target/release/hash-gordon verify app.iso --checksums SHA256SUMS
-target/release/hash-gordon verify app.iso --expect <sha256-or-sha512>
-target/release/hash-gordon verify app.iso --signature app.iso.sig --key publisher.asc
-target/release/hash-gordon verify app.iso --checksums SHA256SUMS \
-  --signature SHA256SUMS.minisig --key publisher.pub
+target/release/hash-gordon verify app.iso --url https://example.org/app.iso
+target/release/hash-gordon verify app.iso --expect <hash-from-somewhere-else>
+target/release/hash-gordon verify app.iso --key publisher.asc
 ```
 
-A signature covers the checksum list when `--checksums` is given, and the file otherwise. Minisign
-signatures and detached OpenPGP signatures are read; OpenPGP needs GnuPG installed. Get the public
-key from somewhere other than the download: a key from the same server proves nothing.
+Each run computes SHA-256, SHA-512, SHA-384, SHA3-256, SHA3-512, BLAKE2b, BLAKE3, SHA-1 and MD5,
+then compares them with every source it can reach:
 
-The exit status is 0 for verified, 1 for failed, 2 for unverified and 3 for an error. Every file name
-is remembered with its SHA-256, so the same name with new bytes fails until you pass
-`--accept-change`. `--help` lists the options.
+- checksum lists beside the file, such as `SHA256SUMS` or `app.iso.sha512`;
+- `--checksums` and `--expect`;
+- the CIRCL hashlookup database of known files;
+- with `--url`, the download's own server: the PyPI, npm, crates.io or GitHub release record, or the
+  checksum lists beside the address;
+- with `--key`, the Minisign or detached OpenPGP signatures beside the file and the lists.
 
-What it does not do yet:
+Any source that gives a different hash fails the file. Otherwise the answer says how much agrees:
 
-- Without a signature, a match proves the file equals what the list says, not who published it.
-- A signature proves who signed, not that this is the release you asked for: an older signed release,
-  or another signed product listed by hash alone, still verifies.
+| Answer | Meaning | Exit |
+| --- | --- | --- |
+| `VERIFIED` | Signed by the key you gave | 0 |
+| `CORROBORATED` | Sources of two origins agree | 0 |
+| `MATCHES` | Only one origin agrees | 0 if you brought the value, else 2 |
+| `UNVERIFIED` | Nothing confirms it | 2 |
+| `FAILED` | A hash, a signature or the history disagrees | 1 |
+
+An error exits 3. An origin is what you brought, the server the file came from, or a service that
+does not serve it. MD5 and SHA-1 can fail a file but never confirm one.
+
+`--offline` asks no server. Without it, CIRCL is sent the file's SHA-256, and the download's server
+is asked about the file. Servers are reached with `curl`, and OpenPGP needs GnuPG.
+
+What it does not do:
+
+- No source covers every file. Silence from one says nothing either way.
+- Agreement is not proof of who published a file. Only a signature is, and only as far as you trust
+  where you got the key: a key from the server that served the file proves nothing.
+- A signature proves who signed, not that this is the release you asked for.
 - Sigstore and Windows Authenticode signatures are not read, and no key is remembered for you.
 - `gpgv` is run without a time limit. OpenPGP checks are not tested on Windows.
-- It reads the file once. It cannot stop the file being changed or run afterwards.
-- Versioned names such as `app-1.2.iso` are separate names, so the history only catches a
-  replacement under the same name.
+
+Every file name is remembered with its SHA-256, so the same name with new bytes fails until you pass
+`--accept-change`. `--help` lists the options.
 
 ## License
 

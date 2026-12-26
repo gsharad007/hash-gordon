@@ -1,6 +1,8 @@
 #![doc = include_str!("../docs/targets/properties.md")]
 
-use hash_gordon_core::{Claim, Digest, Hasher, History, Name, Proof, Signed, Verdict, listed};
+use hash_gordon_core::{
+    Claim, Digest, Found, Hasher, History, Name, Origin, Signed, Source, Verdict, listed, queries,
+};
 use proptest::prelude::*;
 
 fn print(pieces: &[&[u8]]) -> hash_gordon_core::Fingerprint {
@@ -22,6 +24,10 @@ proptest! {
     fn no_text_makes_a_parser_panic(text in ".*", name in ".*") {
         let _list = listed(&text, &name);
         let _history = History::parse(&text);
+        let file = print(&[]);
+        for query in queries(Some(&text), &file) {
+            let _found = query.answer(Some(&name));
+        }
     }
 
     #[test]
@@ -37,11 +43,16 @@ proptest! {
     #[test]
     fn a_wrong_published_value_never_verifies(bytes: Vec<u8>, value: [u8; 32], accept: bool) {
         let file = print(&[&bytes]);
-        let published = [Digest::Sha256(value)];
+        let parts: Vec<String> = value.iter().map(|byte| format!("{byte:02x}")).collect();
+        let hex = parts.concat();
+        let published = Digest::parse(&hex).expect("64 hex digits");
+        let found = Found::Values(vec![published.clone()]);
+        let source = Source { label: String::new(), origin: Origin::Given, signed: false, found };
         let name = Name::new("file").expect("usable");
-        let claim = Claim { name, published: Some(published.to_vec()), accept_change: accept, signed: Signed::Nothing };
+        let claim = Claim { name, sources: vec![source], accept_change: accept, signed: Signed::Nothing };
         let verdict = History::default().judge(&claim, &file);
-        prop_assert_eq!(verdict == Verdict::Verified(Proof::Checksum), file.matches(&published[0]));
-        prop_assert_eq!(verdict.is_failure(), !file.matches(&published[0]));
+        let right = file.matched(&published).is_some();
+        prop_assert_eq!(verdict == Verdict::Matches(Origin::Given), right);
+        prop_assert_eq!(verdict.is_failure(), !right);
     }
 }
