@@ -31,6 +31,7 @@ pub(super) fn put(folder: &Folder, name: &str, text: &str) {
     fs::write(place, text).expect("written");
 }
 
+#[cfg(unix)]
 pub(super) fn made(folder: &Folder, name: &str) -> String {
     let path = folder.path(name);
     fs::create_dir_all(&path).expect("folders");

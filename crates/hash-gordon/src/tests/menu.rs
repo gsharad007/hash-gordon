@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::ffi::OsString;
+#[cfg(unix)]
 use std::fs;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
@@ -86,6 +87,7 @@ fn it_looks_again_when_nothing_is_heard() {
         });
     });
     assert_eq!(done.report.text.matches("UNVERIFIED").count(), 1, "{}", done.report.text);
+    assert_eq!((done.opened.len(), done.changes), (0, 0), "quit opens and changes nothing");
 }
 
 #[test]

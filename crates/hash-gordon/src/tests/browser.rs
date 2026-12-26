@@ -2,12 +2,15 @@ use std::cell::RefCell;
 #[cfg(unix)]
 use std::ffi::OsString;
 use std::fs;
+#[cfg(unix)]
 use std::path::PathBuf;
 
 use super::Desk as Folder;
 #[cfg(unix)]
+use super::desk::command;
+#[cfg(unix)]
 use super::desk::made;
-use super::desk::{command, env, put, quoted};
+use super::desk::{env, put, quoted};
 use super::watching::downloads;
 use crate::{Outside, converse};
 
