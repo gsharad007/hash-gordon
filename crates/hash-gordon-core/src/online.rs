@@ -91,12 +91,15 @@ fn circl(json: &Value) -> Option<Found> {
     if json.get("KnownMalicious").is_some() {
         return Some(Found::Malicious);
     }
-    values([
-        field(json, "SHA-256", Algorithm::Sha256),
-        field(json, "SHA-1", Algorithm::Sha1),
-        field(json, "MD5", Algorithm::Md5),
-    ])
+    values(CIRCL.map(|(key, algorithm)| field(json, key, algorithm)))
 }
+
+const CIRCL: [(&str, Algorithm); 4] = [
+    ("SHA-256", Algorithm::Sha256),
+    ("SHA-512", Algorithm::Sha512),
+    ("SHA-1", Algorithm::Sha1),
+    ("MD5", Algorithm::Md5),
+];
 
 struct Entry<'a> {
     found: Option<&'a Value>,

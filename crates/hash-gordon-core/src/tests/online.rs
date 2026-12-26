@@ -111,9 +111,15 @@ fn answer(kind: Kind, body: &str) -> Found {
 #[test]
 fn circl_gives_its_hashes_or_a_warning() {
     let (sha1, md5) = (ABC[7].1, ABC[8].1);
-    let body = format!(r#"{{"SHA-256":"{ABC_256}","SHA-1":"{sha1}","MD5":"{md5}"}}"#);
-    let values =
-        vec![of(Algorithm::Sha256, ABC_256), of(Algorithm::Sha1, sha1), of(Algorithm::Md5, md5)];
+    let upper = ABC_512.to_uppercase();
+    let body =
+        format!(r#"{{"SHA-256":"{ABC_256}","SHA-512":"{upper}","SHA-1":"{sha1}","MD5":"{md5}"}}"#);
+    let values = vec![
+        of(Algorithm::Sha256, ABC_256),
+        of(Algorithm::Sha512, ABC_512),
+        of(Algorithm::Sha1, sha1),
+        of(Algorithm::Md5, md5),
+    ];
     assert_eq!(answer(Kind::Circl, &body), Found::Values(values), "known");
     let harmful = r#"{"KnownMalicious":"somewhere"}"#;
     assert_eq!(answer(Kind::Circl, harmful), Found::Malicious, "harmful");
