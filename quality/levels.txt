@@ -1,2 +1,3 @@
 hash-gordon-core L2
 hash-gordon L1
+hash-gordon-tray L1

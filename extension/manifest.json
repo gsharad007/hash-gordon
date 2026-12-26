@@ -1,0 +1,17 @@
+{
+  "manifest_version": 2,
+  "name": "Hash Gordon",
+  "version": "0.0.1",
+  "description": "Checks each finished download with the Hash Gordon program on this computer.",
+  "browser_specific_settings": {
+    "gecko": { "id": "hash-gordon@hash-gordon", "strict_min_version": "115.0" }
+  },
+  "permissions": ["downloads", "nativeMessaging", "notifications", "storage"],
+  "icons": { "48": "icon.svg" },
+  "background": { "scripts": ["background.js"] },
+  "browser_action": {
+    "default_title": "Hash Gordon",
+    "default_icon": "icon.svg",
+    "default_popup": "popup.html"
+  }
+}

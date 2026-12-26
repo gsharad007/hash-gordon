@@ -10,7 +10,9 @@ pub(crate) const USAGE: &str = "\
 usage: hash-gordon verify <file> [options]
         hash-gordon watch [watch options]
         hash-gordon autostart on [watch options] | off
-watch options: --folder <dir> (repeatable), --online, --key <pubkey>, --history <path>,
+        hash-gordon detect
+        hash-gordon browser install | remove
+watch options: --folder <dir> (repeatable), --detect, --online, --key <pubkey>, --history <path>,
     --interval <seconds>, --settle <seconds>, --once
 verify options:
     --checksums <list>  compare with this checksum list too, besides those beside the file
@@ -32,26 +34,43 @@ pub(crate) enum Command {
     Verify(Box<Request>),
     Watch(Box<Watching>),
     Autostart(Autostart),
+    Detect,
+    Browser(bool),
 }
 
+const UNKNOWN: &str = "expected: verify, watch, autostart, detect or browser (see --help)";
+
 pub(crate) fn parse(args: &[OsString]) -> Result<Command, String> {
-    let unknown = || "expected: verify, watch or autostart (see --help)".to_owned();
-    match args.split_first() {
-        Some((first, _)) if first == "--help" || first == "-h" => Ok(Command::Help),
-        Some((first, rest)) => {
-            command(&first.to_string_lossy(), rest).unwrap_or_else(|| Err(unknown()))
-        }
-        None => Err(unknown()),
+    let (first, rest) = args.split_first().ok_or_else(|| UNKNOWN.to_owned())?;
+    if first == "--help" || first == "-h" {
+        return Ok(Command::Help);
     }
+    let known = command(&first.to_string_lossy(), rest);
+    known.unwrap_or_else(|| Err(UNKNOWN.to_owned()))
 }
 
 fn command(first: &str, rest: &[OsString]) -> Option<Result<Command, String>> {
-    let watched = |wanted| Command::Watch(Box::new(wanted));
     match first {
         "verify" => Some(verify(rest).map(|wanted| Command::Verify(Box::new(wanted)))),
-        "watch" => Some(watching(rest).map(watched)),
+        "watch" => Some(watching(rest).map(|wanted| Command::Watch(Box::new(wanted)))),
         "autostart" => Some(autostart(rest).map(Command::Autostart)),
+        _ => extra(first, rest),
+    }
+}
+
+fn extra(first: &str, rest: &[OsString]) -> Option<Result<Command, String>> {
+    match first {
+        "detect" if rest.is_empty() => Some(Ok(Command::Detect)),
+        "browser" => Some(browser(rest)),
         _ => None,
+    }
+}
+
+fn browser(args: &[OsString]) -> Result<Command, String> {
+    match args {
+        [one] if one == "install" => Ok(Command::Browser(true)),
+        [one] if one == "remove" => Ok(Command::Browser(false)),
+        _ => Err("expected: browser install, or browser remove".to_owned()),
     }
 }
 

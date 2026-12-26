@@ -1,0 +1,81 @@
+use crate::Settings;
+
+#[doc = include_str!("../docs/api/decoded.md")]
+#[must_use]
+pub fn decoded(text: &str) -> Option<Vec<(String, String)>> {
+    let pairs = text.split('&').filter(|pair| !pair.is_empty());
+    let pair = |pair: &str| {
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        Some((percent(name)?, percent(value)?))
+    };
+    pairs.map(pair).collect()
+}
+
+fn percent(text: &str) -> Option<String> {
+    let mut bytes = text.bytes();
+    let mut plain = Vec::new();
+    while let Some(byte) = bytes.next() {
+        plain.push(one(byte, &mut bytes)?);
+    }
+    String::from_utf8(plain).ok()
+}
+
+fn one(byte: u8, rest: &mut impl Iterator<Item = u8>) -> Option<u8> {
+    match byte {
+        b'+' => Some(b' '),
+        b'%' => hex_byte(rest.next()?, rest.next()?),
+        other => Some(other),
+    }
+}
+
+fn hex_byte(high: u8, low: u8) -> Option<u8> {
+    let digit = |byte| char::from(byte).to_digit(16);
+    u8::try_from(digit(high)? * 16 + digit(low)?).ok()
+}
+
+#[doc = include_str!("../docs/api/submitted.md")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Submitted {
+    #[doc = include_str!("../docs/api/submitted_settings.md")]
+    pub settings: Settings,
+    #[doc = include_str!("../docs/api/submitted_autostart.md")]
+    pub autostart: bool,
+}
+
+impl Submitted {
+    #[doc = include_str!("../docs/api/submitted_read.md")]
+    #[must_use]
+    pub fn read(body: &str) -> Option<Self> {
+        let mut submitted = Self { settings: Settings::default(), autostart: false };
+        let pairs = decoded(body)?;
+        let all = pairs.iter().all(|(name, value)| submitted.set(name, value).is_some());
+        all.then_some(submitted)
+    }
+
+    fn set(&mut self, name: &str, value: &str) -> Option<()> {
+        match name {
+            "folders" => self.settings.folders = lines(value),
+            "key" => self.settings.key = lines(value).into_iter().next(),
+            "interval" => self.settings.interval = value.parse().ok().filter(|&one| one > 0)?,
+            "settle" => self.settings.settle = value.parse().ok()?,
+            _ => return self.tick(name),
+        }
+        Some(())
+    }
+
+    fn tick(&mut self, name: &str) -> Option<()> {
+        match name {
+            "detect" => self.settings.detect = true,
+            "online" => self.settings.online = true,
+            "paused" => self.settings.paused = true,
+            "autostart" => self.autostart = true,
+            _ => return None,
+        }
+        Some(())
+    }
+}
+
+fn lines(value: &str) -> Vec<String> {
+    let lines = value.lines().map(str::trim).filter(|line| !line.is_empty());
+    lines.map(str::to_owned).collect()
+}

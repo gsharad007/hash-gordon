@@ -32,7 +32,7 @@ Feature: Watching a download folder
 
   Scenario: Watching starts at login only after being asked
     When watching is turned on at login
-    Then the startup entry runs hash-gordon-watch
+    Then the startup entry runs the background app
 
   Scenario: A watcher that cannot start says so on the desktop
     When the folder is scanned before it exists

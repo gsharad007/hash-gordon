@@ -148,10 +148,14 @@ fn checksum_lists_are_known_by_name() {
 }
 
 #[cfg(test)]
+mod desk;
+#[cfg(test)]
 mod judging;
 #[cfg(test)]
 mod online;
 #[cfg(test)]
 mod reach;
+#[cfg(test)]
+mod served;
 #[cfg(test)]
 mod watch;

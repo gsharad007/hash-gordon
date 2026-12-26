@@ -1,0 +1,89 @@
+use std::io::{self, Read, Write};
+use std::path::PathBuf;
+
+use hash_gordon_core::{Algorithm, Answer, Message, Settings};
+
+use crate::{Outcome, Outside, Request, files, plan, report, verify};
+
+const LARGEST_MESSAGE: usize = 64 << 10;
+
+#[doc = include_str!("../docs/api/converse.md")]
+pub fn converse(from: &mut dyn Read, to: &mut dyn Write, host: &Outside<'_>) -> io::Result<()> {
+    while let Some(bytes) = received(from)? {
+        send(to, &answered(&bytes, host).to_json())?;
+    }
+    Ok(())
+}
+
+fn received(input: &mut dyn Read) -> io::Result<Option<Vec<u8>>> {
+    let mut length = [0; 4];
+    let heard = input.read_exact(&mut length).is_ok();
+    let length = usize::try_from(u32::from_ne_bytes(length)).unwrap_or(usize::MAX);
+    let wanted = heard && length <= LARGEST_MESSAGE;
+    wanted.then(|| body(input, length)).transpose()
+}
+
+fn body(input: &mut dyn Read, length: usize) -> io::Result<Vec<u8>> {
+    let mut bytes = vec![0; length];
+    input.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn send(output: &mut dyn Write, text: &str) -> io::Result<()> {
+    let length = u32::try_from(text.len()).map_err(io::Error::other)?;
+    output.write_all(&length.to_ne_bytes())?;
+    output.write_all(text.as_bytes())?;
+    output.flush()
+}
+
+fn answered(bytes: &[u8], outside: &Outside<'_>) -> Answer {
+    match Message::parse(bytes) {
+        Some(Message::Status) => plain("", ("READY", "the helper is there"), false),
+        Some(Message::Verify { file, url }) => judged(&file, url.as_deref(), outside),
+        None => plain("", ("ERROR", "the message was not understood"), false),
+    }
+}
+
+fn plain(file: &str, (word, reason): (&str, &str), alarm: bool) -> Answer {
+    Answer {
+        file: file.to_owned(),
+        word: word.to_owned(),
+        reason: reason.to_owned(),
+        sha256: String::new(),
+        sources: Vec::new(),
+        alarm,
+    }
+}
+
+fn judged(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Answer {
+    match checked(file, url, outside) {
+        Ok(outcome) => told(file, &outcome),
+        Err(why) => plain(file, ("ERROR", &why), true),
+    }
+}
+
+fn checked(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Result<Outcome, String> {
+    let history = files::history_place(None, outside.env)?;
+    let settings = plan::load(&history)?;
+    verify(&request(file, url, &settings), outside.env, outside.fetch)
+}
+
+fn request(file: &str, url: Option<&str>, settings: &Settings) -> Request {
+    Request {
+        file: PathBuf::from(file),
+        url: url.filter(|_| settings.online).map(PathBuf::from),
+        online: settings.online,
+        key: settings.key.as_ref().map(PathBuf::from),
+        signature_optional: true,
+        ..Request::default()
+    }
+}
+
+fn told(file: &str, outcome: &Outcome) -> Answer {
+    let (word, reason) = report::described(outcome.verdict);
+    let word = if outcome.flagged() { "MALWARE" } else { word };
+    let mut answer = plain(file, (word, reason), outcome.code() == 1);
+    answer.sha256 = outcome.file.hex(Algorithm::Sha256);
+    answer.sources = outcome.sources.iter().map(|source| report::line(source, outcome)).collect();
+    answer
+}

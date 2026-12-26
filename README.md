@@ -52,34 +52,58 @@ What it does not do:
 Every file name is remembered with its SHA-256, so the same name with new bytes fails until you pass
 `--accept-change`, which is logged beside the history. `--help` lists the options.
 
-## Watch downloads
+## The background app
 
-`hash-gordon-watch` is a background program, not a service: it runs as you, and only when you start
-it or turn it on for your logins.
+`hash-gordon-tray` sits in the taskbar, checks new downloads and is not a service: it runs as you,
+and only when you start it or turn it on for your logins. Keep the programs built by
+`cargo build --release` together and where they are.
 
 ```bash
-target/release/hash-gordon autostart on --folder ~/Downloads --online
-target/release/hash-gordon autostart off
-target/release/hash-gordon watch --folder ~/Downloads --once
+target/release/hash-gordon autostart on
+target/release/hash-gordon-tray
 ```
 
-`autostart on` writes a startup entry (`~/.config/autostart` on Linux, the `Run` registry key on
-Windows) that takes effect at your next login. Keep the two programs together and where they are.
+Its menu opens the settings page and the log, scans now, pauses, turns starting at login on or off
+and quits. The settings page is served to your own computer only, at an address holding a secret
+that changes each start. It sets the folders, a publisher's key, the times, and:
 
-The watcher looks every 5 seconds and checks a file once it has not changed for 30 seconds, leaving
-hidden and partly downloaded files alone. Each result is one line of `watch.tsv` beside the history:
-time, answer, SHA-256, size, modification time and path. A failed check, a malware indication or a
-file it could not check raises a desktop notification (`notify-send` on Linux). Only one watcher runs
-per history.
+- **Also watch where download apps save**: looks each time for the folders set in the desktop,
+  LibreWolf, Firefox, Chrome, Chromium, Brave, Edge, Vivaldi, qBittorrent, Transmission and aria2
+  settings, and the Telegram, JDownloader and Steam folders under `Downloads`.
+  `hash-gordon detect` lists what it finds.
+- **Ask CIRCL online**: sends each download's SHA-256. Off unless you turn it on.
 
-What it does not do:
+It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden and partly
+downloaded files alone. A folder watched for the first time has all its files checked. Each result
+is one line of `watch.tsv` beside the history. A failed check, a malware indication or a file it
+could not check raises a desktop notification.
 
-- It sees only the folders you give it, `Downloads` by default, not their subfolders, and not
-  downloads saved elsewhere.
-- It does not hold a file back: you can open a download before it has been checked.
-- A change that keeps both size and modification time goes unnoticed.
-- It does not know where a file came from, so `--online` asks only CIRCL.
-- There is no macOS startup entry, and the Windows startup entry and notification are not tested.
+On Linux the icon needs a tray that shows `StatusNotifierItem`s; GNOME needs the `AppIndicator`
+extension. Without a window system to look at, `hash-gordon watch` does the same in a terminal and
+`hash-gordon-watch` in the background.
+
+## LibreWolf and Firefox extension
+
+The extension in [`extension/`](extension) checks each finished download through the programs on
+this computer, and can ask the server it came from when online asking is on.
+
+```bash
+target/release/hash-gordon browser install
+```
+
+Then open `about:debugging`, choose "This LibreWolf", "Load Temporary Add-on" and pick
+`extension/manifest.json`. A temporary add-on is gone when the browser closes: keeping it needs a
+signed package, which there is not yet. `hash-gordon browser remove` unregisters the helper.
+
+What none of this does:
+
+- Nothing is held back: you can open a download before it has been checked.
+- Folders are not searched below their first level.
+- A change that keeps both size and modification time goes unnoticed by the watcher.
+- Only the extension knows where a file came from.
+- There is no macOS startup entry. The Windows icon, startup entry, notification and browser
+  registration are not tested on a real desktop.
+- A browser installed as a Flatpak or Snap cannot start the helper.
 
 ## License
 

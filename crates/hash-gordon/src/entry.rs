@@ -13,6 +13,10 @@ fn place(env: &dyn Fn(&str) -> Option<OsString>) -> Result<PathBuf, String> {
     Ok(config.join("autostart").join("hash-gordon.desktop"))
 }
 
+pub(crate) fn enabled(env: &dyn Fn(&str) -> Option<OsString>) -> bool {
+    place(env).is_ok_and(|place| place.is_file())
+}
+
 pub(crate) fn enable(
     words: &[String],
     env: &dyn Fn(&str) -> Option<OsString>,

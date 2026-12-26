@@ -104,12 +104,15 @@ fn turned_on(desk: &mut Desk) -> io::Result<()> {
     Ok(())
 }
 
-#[then("the startup entry runs hash-gordon-watch")]
+#[then("the startup entry runs the background app")]
 fn entry_runs(desk: &mut Desk) {
     let entry = desk.folder.path().join("config/autostart/hash-gordon.desktop");
     desk.output = fs::read_to_string(entry).unwrap_or_default();
-    let watcher = env!("CARGO_BIN_EXE_hash-gordon-watch");
-    assert!(desk.output.contains(watcher) || cfg!(not(unix)), "{}", desk.output);
+    let watcher = PathBuf::from(env!("CARGO_BIN_EXE_hash-gordon-watch"));
+    let tray = watcher.with_file_name("hash-gordon-tray");
+    let app = if tray.is_file() { tray } else { watcher };
+    let runs = desk.output.contains(&app.to_string_lossy().into_owned());
+    assert!(runs || cfg!(not(unix)), "{}", desk.output);
 }
 
 #[then("the desktop is told nothing")]

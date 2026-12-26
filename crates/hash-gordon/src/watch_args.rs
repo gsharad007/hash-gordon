@@ -2,15 +2,16 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::slice::Iter;
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct Watching {
     pub(crate) folders: Vec<PathBuf>,
     pub(crate) history: Option<PathBuf>,
     pub(crate) key: Option<PathBuf>,
     pub(crate) online: bool,
+    pub(crate) detect: bool,
     pub(crate) once: bool,
-    pub(crate) interval: u64,
-    pub(crate) settle: u64,
+    pub(crate) interval: Option<u64>,
+    pub(crate) settle: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -32,7 +33,7 @@ pub(crate) fn autostart(args: &[OsString]) -> Result<Autostart, String> {
 }
 
 pub(crate) fn watching(args: &[OsString]) -> Result<Watching, String> {
-    let mut wanted = Watching::new();
+    let mut wanted = Watching::default();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         wanted.take(&arg.to_string_lossy(), &mut rest)?;
@@ -41,16 +42,11 @@ pub(crate) fn watching(args: &[OsString]) -> Result<Watching, String> {
 }
 
 impl Watching {
-    const fn new() -> Self {
-        let folders = Vec::new();
-        let (history, key) = (None, None);
-        Self { folders, history, key, online: false, once: false, interval: 5, settle: 30 }
-    }
-
     fn take(&mut self, option: &str, rest: Rest<'_, '_>) -> Result<(), String> {
         match option {
             "--online" => self.online = true,
             "--once" => self.once = true,
+            "--detect" => self.detect = true,
             _ => return self.set(option, value(option, rest)?),
         }
         Ok(())
@@ -72,7 +68,7 @@ impl Watching {
             "--settle" => &mut self.settle,
             _ => return Err(format!("unknown option {option}")),
         };
-        *slot = seconds(option, value)?;
+        *slot = Some(seconds(option, value)?);
         Ok(())
     }
 }

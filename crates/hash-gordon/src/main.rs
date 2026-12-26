@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 fn watcher() -> PathBuf {
-    let name = ["hash-gordon-watch", std::env::consts::EXE_SUFFIX].concat();
-    let beside = |own: PathBuf| own.with_file_name(name);
-    std::env::current_exe().map_or_else(|_| PathBuf::new(), beside)
+    let own = std::env::current_exe().unwrap_or_default();
+    let beside = |name| own.with_file_name([name, std::env::consts::EXE_SUFFIX].concat());
+    let tray = beside("hash-gordon-tray");
+    if tray.is_file() { tray } else { beside("hash-gordon-watch") }
 }
 
 fn main() -> ExitCode {

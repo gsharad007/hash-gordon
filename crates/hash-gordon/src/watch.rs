@@ -1,46 +1,43 @@
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs::{self, DirEntry, File, TryLockError};
-use std::path::{Path, PathBuf, absolute};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
-use hash_gordon_core::{Algorithm, Moment, Record, Stamp, Tracker, unfinished};
+use hash_gordon_core::{Algorithm, Moment, Record, Settings, Stamp, Tracker, unfinished};
 
+use crate::places::places;
 use crate::watch_args::Watching;
-use crate::{Outcome, Outside, Report, Request, clock, files, report, verify};
+use crate::{Outcome, Outside, Report, Request, clock, files, plan, report, verify};
 
 struct Watch<'a> {
     wanted: &'a Watching,
     outside: &'a Outside<'a>,
-    folders: Vec<PathBuf>,
     history: PathBuf,
     tracker: Tracker,
+    settings: Settings,
+    trouble: String,
 }
 
-pub(crate) fn folders(
+fn startable(
     wanted: &Watching,
+    history: &Path,
     env: &dyn Fn(&str) -> Option<OsString>,
-) -> Result<Vec<PathBuf>, String> {
-    let given: Vec<PathBuf> = wanted.folders.clone();
-    let chosen = if given.is_empty() { usual(env).into_iter().collect() } else { given };
-    let real = !chosen.is_empty() && chosen.iter().all(|folder| folder.is_dir());
+) -> Result<Settings, String> {
+    let settings = plan::planned(wanted, history)?;
+    let given = wanted.folders.iter().all(|folder| folder.is_dir());
+    let any = !places(&settings, env).is_empty();
     let missing = || "no such folder to watch: give --folder".to_owned();
-    let chosen = real.then_some(chosen).ok_or_else(missing)?;
-    chosen.iter().map(|folder| absolute(folder).map_err(|error| error.to_string())).collect()
-}
-
-fn usual(env: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    let set = |name| env(name).map(PathBuf::from).filter(|path| path.is_absolute());
-    let home = || set("HOME").or_else(|| set("USERPROFILE"));
-    set("XDG_DOWNLOAD_DIR").or_else(|| home().map(|home| home.join("Downloads")))
+    (given && any).then_some(settings).ok_or_else(missing)
 }
 
 pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, String> {
-    let folders = folders(wanted, outside.env)?;
     let history = files::history_place(wanted.history.as_deref(), outside.env)?;
+    let settings = startable(wanted, &history, outside.env)?;
     let _alone = alone(&history.with_file_name("watch.lock"))?;
     let tracker = remembered(&history.with_file_name("watch.tsv"))?;
-    let mut watch = Watch { wanted, outside, folders, history, tracker };
+    let trouble = String::new();
+    let mut watch = Watch { wanted, outside, history, tracker, settings, trouble };
     watch.rounds()
 }
 
@@ -71,24 +68,54 @@ fn remembered(log: &Path) -> Result<Tracker, String> {
 impl Watch<'_> {
     fn rounds(&mut self) -> Result<Report, String> {
         let rounds = if self.wanted.once { 2 } else { u64::MAX };
-        let (wanted, outside) = (self.wanted, self.outside);
         let mut report = Report { code: 0, text: String::new() };
-        for _ in (0..rounds).take_while(|&round| goes_on(wanted, outside, round)) {
-            self.round(&mut report)?;
-        }
+        self.repeat(rounds, &mut report)?;
         Ok(report)
     }
 
+    fn repeat(&mut self, mut left: u64, report: &mut Report) -> Result<(), String> {
+        self.round(report)?;
+        while left > 1 && self.goes_on() {
+            left -= 1;
+            self.round(report)?;
+        }
+        Ok(())
+    }
+
+    fn goes_on(&self) -> bool {
+        (self.outside.pause)(Duration::from_secs(self.settings.interval))
+    }
+
+    fn replan(&mut self) -> bool {
+        match plan::planned(self.wanted, &self.history) {
+            Ok(settings) => self.settings = settings,
+            Err(why) => return self.complain(why),
+        }
+        self.trouble.clear();
+        !self.settings.paused
+    }
+
+    fn complain(&mut self, why: String) -> bool {
+        if why != self.trouble {
+            (self.outside.alert)(&format!("ERROR {why}"));
+            self.trouble = why;
+        }
+        false
+    }
+
     fn round(&mut self, report: &mut Report) -> Result<(), String> {
-        for stamp in self.ready() {
+        let ready = if self.replan() { self.ready() } else { Vec::new() };
+        report.code = report.code.max(u8::from(!self.trouble.is_empty()));
+        for stamp in ready {
             self.check(stamp, report)?;
         }
         Ok(())
     }
 
     fn ready(&mut self) -> Vec<Stamp> {
-        let found = self.folders.iter().flat_map(|folder| scan(folder)).collect();
-        let moment = Moment { now: clock::seconds(), settle: self.wanted.settle };
+        let places = places(&self.settings, self.outside.env);
+        let found = places.iter().flat_map(|(_, folder)| scan(folder)).collect();
+        let moment = Moment { now: clock::seconds(), settle: self.settings.settle };
         self.tracker.observe(moment, found)
     }
 
@@ -116,16 +143,12 @@ impl Watch<'_> {
         Request {
             file: PathBuf::from(&stamp.path),
             history: Some(self.history.clone()),
-            online: self.wanted.online,
-            key: self.wanted.key.clone(),
+            online: self.settings.online,
+            key: self.settings.key.as_ref().map(PathBuf::from),
             signature_optional: true,
             ..Request::default()
         }
     }
-}
-
-fn goes_on(wanted: &Watching, outside: &Outside<'_>, round: u64) -> bool {
-    round == 0 || (outside.pause)(Duration::from_secs(wanted.interval))
 }
 
 fn checked(at: u64, stamp: Stamp, outcome: &Outcome) -> (Record, Option<String>) {

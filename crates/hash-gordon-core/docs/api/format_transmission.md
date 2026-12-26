@@ -1,0 +1,1 @@
+Transmission's `settings.json`.

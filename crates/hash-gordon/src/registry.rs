@@ -24,7 +24,11 @@ const fn deleted() -> [&'static str; 5] {
     ["delete", KEY, "/v", "hash-gordon", "/f"]
 }
 
-fn ran(reg: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn enabled(reg: &Path) -> bool {
+    ran(reg, &["query", KEY, "/v", "hash-gordon"]).is_ok()
+}
+
+pub(crate) fn ran(reg: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = Command::new(reg);
     let done = quiet(&mut command).args(args).output();
     let done = done.map_err(|error| format!("reg could not be run: {error}"))?;
@@ -37,7 +41,7 @@ fn ran(reg: &Path, args: &[&str]) -> Result<String, String> {
 mod tests {
     use std::path::Path;
 
-    use super::{KEY, added, deleted, disable, enable};
+    use super::{KEY, added, deleted, disable, enable, enabled};
 
     #[test]
     fn the_run_key_is_what_is_added_and_deleted() {
@@ -50,6 +54,12 @@ mod tests {
         let reg = Path::new("/bin/true");
         assert_eq!(enable(reg, &["w".to_owned()]), Ok(KEY.to_owned()), "added");
         assert_eq!(disable(reg), Ok(KEY.to_owned()), "deleted");
+    }
+
+    #[test]
+    fn starting_at_login_is_what_reg_finds() {
+        assert!(enabled(Path::new("/bin/true")), "found");
+        assert!(!enabled(Path::new("/bin/false")), "not found");
     }
 
     #[test]

@@ -36,7 +36,8 @@ fn balloon(text: &str) -> Command {
     command
 }
 
-pub(crate) fn quiet(command: &mut Command) -> &mut Command {
+#[doc = include_str!("../docs/api/quiet.md")]
+pub fn quiet(command: &mut Command) -> &mut Command {
     command.env_remove("HASH_GORDON_ALERT");
     #[cfg(windows)]
     {
@@ -46,11 +47,25 @@ pub(crate) fn quiet(command: &mut Command) -> &mut Command {
     command
 }
 
+#[doc = include_str!("../docs/api/open.md")]
+pub fn open(target: &str) {
+    drop(opener(cfg!(windows), target).spawn());
+}
+
+fn opener(windows: bool, target: &str) -> Command {
+    let mut command = Command::new(if windows { "rundll32" } else { "xdg-open" });
+    if windows {
+        command.arg("url.dll,FileProtocolHandler");
+    }
+    quiet(&mut command).arg(target);
+    command
+}
+
 #[cfg(test)]
 mod tests {
     use std::process::Command;
 
-    use super::notifier;
+    use super::{notifier, opener};
 
     fn said(command: &Command) -> String {
         let args = command.get_args().map(|arg| arg.to_string_lossy().into_owned());
@@ -75,5 +90,11 @@ mod tests {
         );
         assert!(said.contains("$env:HASH_GORDON_ALERT") && said.ends_with("|';evil"), "{said}");
         assert_eq!(said.matches("evil").count(), 1, "{said}");
+    }
+
+    #[test]
+    fn each_system_opens_in_the_users_program() {
+        assert_eq!(said(&opener(false, "a b")), "xdg-open|a b");
+        assert_eq!(said(&opener(true, "a")), "rundll32|url.dll,FileProtocolHandler|a");
     }
 }

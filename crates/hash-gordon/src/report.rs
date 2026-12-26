@@ -35,7 +35,7 @@ fn accepted(seen: &Outcome) -> Option<String> {
     replaced.map(|old| format!("history: replaced {old}, accepted and logged\n"))
 }
 
-fn line(source: &Source, seen: &Outcome) -> String {
+pub(crate) fn line(source: &Source, seen: &Outcome) -> String {
     let signed = if source.signed { " (signed)" } else { "" };
     printable(&format!("source {}{signed}: {}", source.label, words(source.standing(&seen.file))))
 }
