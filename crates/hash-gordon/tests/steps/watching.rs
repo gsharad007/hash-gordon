@@ -1,5 +1,6 @@
 use std::fs;
 use std::io;
+use std::path::PathBuf;
 use std::process::Command;
 
 use cucumber::{given, then, when};
@@ -41,8 +42,7 @@ fn scanned_early(desk: &mut Desk) -> io::Result<()> {
 }
 
 fn watched(desk: &mut Desk) -> io::Result<()> {
-    let tools = desk.folder.path().join("tools");
-    fake_notifier(&tools)?;
+    let tools = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/desktop"));
     let path = std::env::var_os("PATH").unwrap_or_default();
     let paths = std::iter::once(tools).chain(std::env::split_paths(&path));
     let done = Command::new(env!("CARGO_BIN_EXE_hash-gordon-watch"))
@@ -53,20 +53,6 @@ fn watched(desk: &mut Desk) -> io::Result<()> {
         .output()?;
     desk.code = done.status.code();
     Ok(())
-}
-
-#[cfg(unix)]
-fn fake_notifier(tools: &std::path::Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    fs::create_dir_all(tools)?;
-    let place = tools.join("notify-send");
-    fs::write(&place, "#!/bin/sh\necho \"$@\" >> alerts\n")?;
-    fs::set_permissions(place, fs::Permissions::from_mode(0o755))
-}
-
-#[cfg(not(unix))]
-fn fake_notifier(tools: &std::path::Path) -> io::Result<()> {
-    fs::create_dir_all(tools)
 }
 
 fn records(desk: &mut Desk, name: String) -> Vec<String> {

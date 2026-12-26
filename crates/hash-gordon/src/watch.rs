@@ -44,10 +44,19 @@ pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, 
     watch.rounds()
 }
 
-fn alone(place: &Path) -> Result<File, String> {
+struct Alone(File);
+
+impl Drop for Alone {
+    fn drop(&mut self) {
+        // WHY: a child being spawned holds a copy of the file, which closing would leave locked
+        drop(self.0.unlock());
+    }
+}
+
+fn alone(place: &Path) -> Result<Alone, String> {
     let lock = files::opened(place)?;
     match lock.try_lock() {
-        Ok(()) => Ok(lock),
+        Ok(()) => Ok(Alone(lock)),
         Err(TryLockError::WouldBlock) => Err("a watcher is already running".to_owned()),
         Err(TryLockError::Error(error)) => Err(error.to_string()),
     }
@@ -146,4 +155,21 @@ fn stamp(entry: &DirEntry) -> Option<Stamp> {
     let since = data.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     let path = entry.path().to_string_lossy().replace(char::is_control, "?");
     Some(Stamp { path, size: data.len(), modified: since.as_secs() })
+}
+
+#[cfg(test)]
+#[cfg(not(miri))]
+mod tests {
+    use super::alone;
+
+    #[test]
+    fn the_lock_is_given_up_even_while_a_copy_of_the_file_is_open() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let place = folder.path().join("watch.lock");
+        let held = alone(&place).expect("alone");
+        let copy = held.0.try_clone().expect("copied");
+        drop(held);
+        assert!(alone(&place).is_ok(), "released");
+        drop(copy);
+    }
 }

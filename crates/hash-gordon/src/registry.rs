@@ -9,11 +9,19 @@ const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
 pub(crate) fn enable(reg: &Path, words: &[String]) -> Result<String, String> {
     let value = run_value(words).ok_or("a path cannot be quoted in a startup entry")?;
-    ran(reg, &["add", KEY, "/v", "hash-gordon", "/t", "REG_SZ", "/d", &value, "/f"])
+    ran(reg, &added(&value))
 }
 
 pub(crate) fn disable(reg: &Path) -> Result<String, String> {
-    ran(reg, &["delete", KEY, "/v", "hash-gordon", "/f"])
+    ran(reg, &deleted())
+}
+
+const fn added(value: &str) -> [&str; 9] {
+    ["add", KEY, "/v", "hash-gordon", "/t", "REG_SZ", "/d", value, "/f"]
+}
+
+const fn deleted() -> [&'static str; 5] {
+    ["delete", KEY, "/v", "hash-gordon", "/f"]
 }
 
 fn ran(reg: &Path, args: &[&str]) -> Result<String, String> {
@@ -27,39 +35,27 @@ fn ran(reg: &Path, args: &[&str]) -> Result<String, String> {
 #[cfg(unix)]
 #[cfg(not(miri))]
 mod tests {
-    use std::fs;
-    use std::os::unix::fs::PermissionsExt as _;
-    use std::path::PathBuf;
+    use std::path::Path;
 
-    use super::{KEY, disable, enable};
+    use super::{KEY, added, deleted, disable, enable};
 
-    fn fake(folder: &tempfile::TempDir, status: u8) -> PathBuf {
-        let (reg, said) = (folder.path().join("reg"), folder.path().join("said"));
-        let script = format!("#!/bin/sh\necho \"$@\" > '{}'\nexit {status}\n", said.display());
-        fs::write(&reg, script).expect("written");
-        fs::set_permissions(&reg, fs::Permissions::from_mode(0o755)).expect("executable");
-        reg
-    }
-
-    fn said(folder: &tempfile::TempDir) -> String {
-        fs::read_to_string(folder.path().join("said")).expect("it ran")
+    #[test]
+    fn the_run_key_is_what_is_added_and_deleted() {
+        assert_eq!(added("w").join(" "), format!("add {KEY} /v hash-gordon /t REG_SZ /d w /f"));
+        assert_eq!(deleted().join(" "), format!("delete {KEY} /v hash-gordon /f"));
     }
 
     #[test]
-    fn the_run_key_is_added_and_deleted() {
-        let folder = tempfile::tempdir().expect("a folder");
-        let reg = fake(&folder, 0);
-        assert_eq!(enable(&reg, &["w".to_owned()]), Ok(KEY.to_owned()), "added");
-        assert!(said(&folder).starts_with("add HKCU"), "{}", said(&folder));
-        assert!(said(&folder).contains("/d \"w\" /f"), "{}", said(&folder));
-        assert_eq!(disable(&reg), Ok(KEY.to_owned()), "deleted");
-        assert!(said(&folder).starts_with("delete HKCU"), "{}", said(&folder));
+    fn a_reg_that_succeeds_names_the_key() {
+        let reg = Path::new("/bin/true");
+        assert_eq!(enable(reg, &["w".to_owned()]), Ok(KEY.to_owned()), "added");
+        assert_eq!(disable(reg), Ok(KEY.to_owned()), "deleted");
     }
 
     #[test]
     fn a_failing_or_missing_reg_is_an_error() {
-        let folder = tempfile::tempdir().expect("a folder");
-        assert_eq!(disable(&fake(&folder, 1)), Err("reg failed".to_owned()), "failed");
-        assert!(disable(&folder.path().join("absent")).is_err(), "missing");
+        assert_eq!(disable(Path::new("/bin/false")), Err("reg failed".to_owned()), "failed");
+        assert!(disable(Path::new("/nonexistent/reg")).is_err(), "missing");
+        assert!(enable(Path::new("/bin/true"), &["\"".to_owned()]).is_err(), "unquotable");
     }
 }
