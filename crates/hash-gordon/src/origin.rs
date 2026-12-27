@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use hash_gordon_core::{web_address, zone_address};
+use hash_gordon_core::zone_address;
 
 // WHY: browsers leave this mark on a download, as a named stream on NTFS and an attribute elsewhere
 pub(crate) fn of(file: &Path) -> Option<String> {
@@ -23,7 +23,7 @@ const fn attribute(_: &Path) -> Option<String> {
 #[cfg(unix)]
 fn attribute(file: &Path) -> Option<String> {
     let value = xattr::get(file, "user.xdg.origin.url").ok().flatten()?;
-    String::from_utf8(value).ok().filter(|address| web_address(address))
+    String::from_utf8(value).ok().filter(|address| hash_gordon_core::web_address(address))
 }
 
 #[cfg(test)]
