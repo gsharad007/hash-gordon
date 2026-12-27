@@ -5,11 +5,15 @@ cd "$(git rev-parse --show-toplevel)"
 [ -f Cargo.toml ] || { echo "skip: no Cargo.toml"; exit 0; }
 # shellcheck source=scripts/lib.sh
 source scripts/lib.sh
+# WHY: cargo mutants exits 3 on a timeout even when other mutants survived, so the list decides
 mutate() {
-  local status=0
-  cargo mutants --no-shuffle "$@" || status=$?
-  [ "$status" -eq 3 ] && { echo "timeouts only: a mutant that hangs the tests is caught"; status=0; }
-  return "$status"
+  local out=$1 status=0
+  shift
+  cargo mutants --no-shuffle "$@" --output "$out" || status=$?
+  [ "$status" -eq 3 ] || return "$status"
+  [ -f "$out/mutants.out/missed.txt" ] && [ ! -s "$out/mutants.out/missed.txt" ] ||
+    { echo "timeouts and survivors: a mutant no test catches fails the run"; return 2; }
+  echo "timeouts only: a mutant that hangs the tests is caught"
 }
 if [ "${1:-}" = "--diff" ]; then
   base=${2:-$(default_base)}
@@ -17,7 +21,7 @@ if [ "${1:-}" = "--diff" ]; then
   fork=$(git merge-base "$base" HEAD) || { echo "skip: $base shares no history with HEAD; the deep job mutates every held crate"; exit 0; }
   mkdir -p target
   git diff "$fork" -- '*.rs' > target/mutants.diff
-  mutate --workspace --in-diff target/mutants.diff --output target/mutants
+  mutate target/mutants --workspace --in-diff target/mutants.diff
   exit
 fi
 shard=()
@@ -28,5 +32,5 @@ for crate in "${crates[@]}"; do
   files=()
   awk -v c="$crate" '$1 == c && NF == 1 { found = 1 } END { exit !found }' <<< "$held" ||
     mapfile -t files < <(awk -v c="$crate" '$1 == c && NF == 2 { print "--file"; print $2 }' <<< "$held")
-  mutate -p "$crate" "${files[@]}" "${shard[@]}" --output "target/mutants-$crate"
+  mutate "target/mutants-$crate" -p "$crate" "${files[@]}" "${shard[@]}"
 done

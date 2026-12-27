@@ -725,6 +725,8 @@ dependencies = [
  "hash-gordon",
  "ksni",
  "tempfile",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]
