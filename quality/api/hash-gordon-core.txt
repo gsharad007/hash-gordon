@@ -74,10 +74,12 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Found
 pub enum hash_gordon_core::Kind
 pub hash_gordon_core::Kind::Circl
 pub hash_gordon_core::Kind::Crates
+pub hash_gordon_core::Kind::DepsDev(alloc::string::String)
 pub hash_gordon_core::Kind::Github(alloc::string::String)
 pub hash_gordon_core::Kind::List(alloc::string::String)
 pub hash_gordon_core::Kind::Npm
 pub hash_gordon_core::Kind::Pypi(alloc::string::String)
+pub hash_gordon_core::Kind::SoftwareHeritage
 impl core::clone::Clone for hash_gordon_core::Kind
 pub fn hash_gordon_core::Kind::clone(&self) -> Self
 impl core::cmp::Eq for hash_gordon_core::Kind

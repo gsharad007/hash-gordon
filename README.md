@@ -17,7 +17,8 @@ then compares them with every source it has:
 - checksum lists beside the file, such as `SHA256SUMS` or `app.iso.sha512`;
 - `--checksums` and `--expect`;
 - with `--key`, the Minisign or detached OpenPGP signatures beside the file and the lists;
-- with `--online`, the CIRCL hashlookup database of known files;
+- with `--online`, the CIRCL hashlookup database of known files, deps.dev's index of package files
+  and the Software Heritage archive;
 - with `--online` and `--url`, the download's own server: the PyPI, npm, crates.io or GitHub release
   record, or the checksum lists beside the address.
 
@@ -27,14 +28,15 @@ Any source that gives a different hash fails the file. Only a signature verifies
 | --- | --- | --- |
 | `VERIFIED` | Signed by the key you gave | 0 |
 | `CORROBORATED` | What you brought and the download agree, unsigned | 2 |
-| `MATCHES` | One unsigned source agrees, or CIRCL knows the file | 2 |
+| `MATCHES` | One unsigned source agrees, or a database or archive knows the file | 2 |
 | `UNVERIFIED` | Nothing confirms it | 2 |
 | `FAILED` | A hash, a signature or the history disagrees | 1 |
 
 A file that CIRCL knows as malicious gets a separate `MALWARE INDICATOR` line and exit 1, whatever
 the answer. An error exits 3. MD5 and SHA-1 can fail a file but never confirm one.
 
-Nothing is sent anywhere without `--online`. With it, CIRCL gets the file's SHA-256 and, with
+Nothing is sent anywhere without `--online`. With it, CIRCL, deps.dev and Software Heritage get the
+file's SHA-256 and, with
 `--url`, the download's server is asked about the file. Servers are reached with `curl` over HTTPS,
 at public internet addresses only, and OpenPGP needs GnuPG. An address with a user name or password
 is refused. Behind a proxy it is the proxy that resolves names, so the address rule is only as good
@@ -71,7 +73,9 @@ that changes each start. It sets the folders, a publisher's key, the times, and:
   LibreWolf, Firefox, Chrome, Chromium, Brave, Edge, Vivaldi, qBittorrent, Transmission and aria2
   settings, and the Telegram, JDownloader and Steam folders under `Downloads`.
   `hash-gordon detect` lists what it finds.
-- **Ask CIRCL online**: sends each download's SHA-256. Off unless you turn it on.
+- **Ask online**: sends each download's SHA-256 to the three above, and asks the server it came
+  from. Off unless you turn it on. Software Heritage answers about 120 anonymous questions an hour,
+  and shows as unavailable past that.
 
 It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden and partly
 downloaded files alone. Subfolders are looked into eight levels down (the setting, or `--depth`; 0

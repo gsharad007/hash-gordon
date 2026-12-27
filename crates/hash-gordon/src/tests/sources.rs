@@ -34,7 +34,7 @@ fn the_download_server_is_asked_and_reported() {
     let desk = Desk::new();
     let url = ["--online", "--url", "https://example.org/abc"];
     let (report, asked) = asking(&desk, &url, &format!("{ABC}  abc\n"));
-    assert_eq!(asked.len(), 5, "{asked:?}");
+    assert_eq!(asked.len(), 7, "{asked:?}");
     assert_eq!(report.code, 2, "only the download's server: {}", report.text);
     let line = "source https://example.org/SHA256SUMS: agrees by sha256";
     assert!(report.text.contains(line), "{}", report.text);
@@ -56,7 +56,7 @@ fn nothing_is_asked_without_online() {
     let (refused, asked) = asking(&desk, &["--url", "https://example.org/abc"], "");
     assert!(refused.code == 3 && asked.is_empty(), "{}", refused.text);
     let (online, asked) = asking(&desk, &["--online"], "");
-    assert_eq!(asked.len(), 1, "CIRCL alone");
+    assert_eq!(asked.len(), 3, "those asked by the hash alone");
     assert!(!online.text.contains("not asked"), "{}", online.text);
 }
 

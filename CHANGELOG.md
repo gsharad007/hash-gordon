@@ -13,6 +13,7 @@
   takes `--record` and `--scan`.
 - Subfolders are watched too, and the address a download was marked with is noted and, when online,
   asked.
+- With `--online`, deps.dev and Software Heritage are asked about the file's SHA-256 too.
 - Finding where download apps save, with `--detect` or the setting, and `hash-gordon detect`.
 - A LibreWolf and Firefox extension, registered with `hash-gordon browser install`.
 - The whole check is a library call, `hash_gordon::verify`.

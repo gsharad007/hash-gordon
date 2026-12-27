@@ -18,6 +18,10 @@ pub struct Query {
 pub enum Kind {
     #[doc = include_str!("../docs/api/kind_circl.md")]
     Circl,
+    #[doc = include_str!("../docs/api/kind_deps_dev.md")]
+    DepsDev(String),
+    #[doc = include_str!("../docs/api/kind_software_heritage.md")]
+    SoftwareHeritage,
     #[doc = include_str!("../docs/api/kind_pypi.md")]
     Pypi(String),
     #[doc = include_str!("../docs/api/kind_npm.md")]
@@ -35,12 +39,8 @@ impl Query {
     #[must_use]
     pub fn label(&self) -> String {
         match &self.kind {
-            Kind::Circl => "CIRCL hashlookup".to_owned(),
-            Kind::Pypi(_) => "PyPI".to_owned(),
-            Kind::Npm => "npm".to_owned(),
-            Kind::Crates => "crates.io".to_owned(),
-            Kind::Github(_) => "GitHub release".to_owned(),
             Kind::List(_) => self.url.clone(),
+            kind => kind.label().to_owned(),
         }
     }
 
@@ -48,7 +48,7 @@ impl Query {
     #[must_use]
     pub const fn origin(&self) -> Origin {
         match self.kind {
-            Kind::Circl => Origin::Independent,
+            Kind::Circl | Kind::DepsDev(_) | Kind::SoftwareHeritage => Origin::Independent,
             _ => Origin::Download,
         }
     }
@@ -66,16 +66,46 @@ impl Query {
 }
 
 impl Kind {
+    const fn label(&self) -> &'static str {
+        match self {
+            Self::Circl => "CIRCL hashlookup",
+            Self::DepsDev(_) => "deps.dev",
+            Self::SoftwareHeritage => "Software Heritage",
+            _ => self.publisher(),
+        }
+    }
+
+    const fn publisher(&self) -> &'static str {
+        match self {
+            Self::Pypi(_) => "PyPI",
+            Self::Npm => "npm",
+            Self::Crates => "crates.io",
+            _ => "GitHub release",
+        }
+    }
+
     fn read(&self, json: &Value) -> Option<Found> {
         match self {
             Self::Circl => circl(json),
-            Self::Pypi(file) => pypi(json, file),
-            Self::Npm => npm(json),
-            Self::Crates => values([field(json.get("version")?, "checksum", Algorithm::Sha256)]),
-            Self::Github(asset) => github(json, asset),
-            Self::List(_) => None,
+            Self::DepsDev(sha256) => deps_dev(json, sha256),
+            Self::SoftwareHeritage => held_under(json, "checksums", "sha256"),
+            _ => self.published(json),
         }
     }
+
+    fn published(&self, json: &Value) -> Option<Found> {
+        match self {
+            Self::Pypi(file) => pypi(json, file),
+            Self::Npm => npm(json),
+            Self::Crates => held_under(json, "version", "checksum"),
+            Self::Github(asset) => github(json, asset),
+            _ => None,
+        }
+    }
+}
+
+fn held_under(json: &Value, object: &str, key: &str) -> Option<Found> {
+    values([field(json.get(object)?, key, Algorithm::Sha256)])
 }
 
 fn values<const N: usize>(read: [Option<Digest>; N]) -> Option<Found> {
@@ -100,6 +130,13 @@ const CIRCL: [(&str, Algorithm); 4] = [
     ("SHA-1", Algorithm::Sha1),
     ("MD5", Algorithm::Md5),
 ];
+
+// WHY: it is asked by the hash and names the packages that hold it, so any result echoes the hash
+fn deps_dev(json: &Value, sha256: &str) -> Option<Found> {
+    let held = !json.get("results")?.as_array()?.is_empty();
+    let echoed = held.then(|| Digest::of(Algorithm::Sha256, sha256)).flatten();
+    Some(Found::Values(echoed.into_iter().collect()))
+}
 
 struct Entry<'a> {
     found: Option<&'a Value>,

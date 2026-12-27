@@ -22,6 +22,8 @@ pub fn escaped(text: &str) -> String {
     named.replace('"', "&quot;").replace('\'', "&#39;")
 }
 
+const ASK_ONLINE: &str = "Ask online (sends each SHA-256 to CIRCL, deps.dev and Software Heritage)";
+
 const HEAD: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
 <meta name=\"viewport\" content=\"width=device-width\"><title>Hash Gordon</title><style>\
 body{font:15px system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}\
@@ -60,7 +62,7 @@ impl Page<'_> {
     fn switches(&self) -> String {
         let settings = self.settings;
         let detect = tick("detect", settings.detect, "Also watch where download apps save");
-        let online = tick("online", settings.online, "Ask CIRCL online (sends each SHA-256)");
+        let online = tick("online", settings.online, ASK_ONLINE);
         let paused = tick("paused", settings.paused, "Paused");
         let start = tick("autostart", self.autostart, "Start when I log in");
         [detect, online, paused, start].concat()

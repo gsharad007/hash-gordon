@@ -7,7 +7,7 @@ fn asked(url: Option<&str>) -> Vec<Query> {
 
 fn published(url: &str) -> Query {
     let mut all = asked(Some(url));
-    assert_eq!(all.len(), 2, "one registry beside CIRCL for {url}");
+    assert_eq!(all.len(), 4, "one registry beside the three asked by hash for {url}");
     all.pop().expect("the registry")
 }
 
@@ -17,7 +17,7 @@ fn of(algorithm: Algorithm, hex: &str) -> Digest {
 
 #[test]
 fn circl_is_always_asked_about_the_sha256() {
-    let [circl] = asked(None).try_into().expect("one question");
+    let [circl, _, _] = asked(None).try_into().expect("three questions");
     assert_eq!(circl.url, format!("https://hashlookup.circl.lu/lookup/sha256/{ABC_256}"), "url");
     assert_eq!(
         (circl.label(), circl.origin()),
@@ -74,7 +74,7 @@ fn each_registry_is_recognised_from_the_download_address() {
 #[test]
 fn any_other_server_is_asked_for_the_usual_lists() {
     let asked = asked(Some("https://example.org/pub/app.iso"));
-    let urls: Vec<&str> = asked.iter().skip(1).map(|query| query.url.as_str()).collect();
+    let urls: Vec<&str> = asked.iter().skip(3).map(|query| query.url.as_str()).collect();
     let expected = [
         "https://example.org/pub/app.iso.sha256",
         "https://example.org/pub/app.iso.sha512",
@@ -82,7 +82,7 @@ fn any_other_server_is_asked_for_the_usual_lists() {
         "https://example.org/pub/SHA512SUMS",
     ];
     assert_eq!(urls, expected, "siblings");
-    let list = asked.get(1).expect("a sibling");
+    let list = asked.get(3).expect("a sibling");
     assert_eq!(list.label(), list.url, "named by its address");
     let line = format!("{ABC_256}  app.iso\n");
     assert_eq!(list.answer(Some(&line)), Found::Values(vec![digest(ABC_256)]), "read");
@@ -91,7 +91,7 @@ fn any_other_server_is_asked_for_the_usual_lists() {
 #[test]
 fn an_address_that_names_no_file_is_not_asked() {
     for url in ["https://example.org/pub/", "http://example.org/app", "https://"] {
-        assert_eq!(asked(Some(url)).len(), 1, "{url}");
+        assert_eq!(asked(Some(url)).len(), 3, "{url}");
     }
 }
 
@@ -106,6 +106,33 @@ fn no_page_means_nothing_known_and_nonsense_means_unavailable() {
 
 fn answer(kind: Kind, body: &str) -> Found {
     Query { url: String::new(), kind }.answer(Some(body))
+}
+
+#[test]
+fn the_archives_are_asked_by_the_hash_and_are_never_the_publisher() {
+    let [_, packages, archive] = asked(None).try_into().expect("three questions");
+    let start = "https://api.deps.dev/v3/query?hash.type=SHA256&hash.value=";
+    let sha256 = "ungWv48Bz%2BpBQUDeXa4iI7ADYaOWF3qctBD%2FYfIAFa0%3D";
+    assert_eq!(packages.url, format!("{start}{sha256}"));
+    let start = "https://archive.softwareheritage.org/api/1/content/sha256:";
+    assert_eq!(archive.url, format!("{start}{ABC_256}/"));
+    let labels = [packages.label(), archive.label()];
+    assert_eq!(labels, ["deps.dev", "Software Heritage"]);
+    assert_eq!([packages.origin(), archive.origin()], [Origin::Independent; 2]);
+}
+
+#[test]
+fn a_hit_in_an_archive_gives_the_hash_and_a_miss_says_nothing() {
+    let sha256 = Found::Values(vec![of(Algorithm::Sha256, ABC_256)]);
+    let none = Found::Values(Vec::new());
+    let deps = || Kind::DepsDev(ABC_256.to_owned());
+    assert_eq!(answer(deps(), r#"{"results":[{"version":{}}]}"#), sha256);
+    assert_eq!(answer(deps(), r#"{"results":[]}"#), none);
+    let held = format!(r#"{{"checksums":{{"sha256":"{ABC_256}"}},"status":"visible"}}"#);
+    assert_eq!(answer(Kind::SoftwareHeritage, &held), sha256);
+    for (kind, body) in [(deps(), "{}"), (Kind::SoftwareHeritage, "{}")] {
+        assert!(matches!(answer(kind, body), Found::Unavailable(_)), "{body}");
+    }
 }
 
 #[test]

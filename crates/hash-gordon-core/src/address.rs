@@ -1,12 +1,38 @@
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+
 use crate::{Algorithm, Fingerprint, Kind, Query};
 
 #[doc = include_str!("../docs/api/queries.md")]
 #[must_use]
 pub fn queries(url: Option<&str>, file: &Fingerprint) -> Vec<Query> {
-    let known = ["https://hashlookup.circl.lu/lookup/sha256/", &file.hex(Algorithm::Sha256)];
-    let circl = Query { url: known.concat(), kind: Kind::Circl };
     let published = url.and_then(Address::read).map(|address| address.queries());
-    std::iter::once(circl).chain(published.into_iter().flatten()).collect()
+    known(file).into_iter().chain(published.into_iter().flatten()).collect()
+}
+
+// WHY: these are asked by the hash alone, so they need no address
+fn known(file: &Fingerprint) -> [Query; 3] {
+    let sha256 = file.hex(Algorithm::Sha256);
+    let circl = ["https://hashlookup.circl.lu/lookup/sha256/", &sha256];
+    let circl = Query { url: circl.concat(), kind: Kind::Circl };
+    [circl, packaged(file, sha256.clone()), archived(&sha256)]
+}
+
+fn packaged(file: &Fingerprint, sha256: String) -> Query {
+    let start = "https://api.deps.dev/v3/query?hash.type=SHA256&hash.value=";
+    let url = [start, &escaped_base64(file.value(Algorithm::Sha256))].concat();
+    Query { url, kind: Kind::DepsDev(sha256) }
+}
+
+// WHY: three of the characters of base64 mean something else in a query
+fn escaped_base64(bytes: &[u8]) -> String {
+    let encoded = STANDARD.encode(bytes);
+    encoded.replace('+', "%2B").replace('/', "%2F").replace('=', "%3D")
+}
+
+fn archived(sha256: &str) -> Query {
+    let url = ["https://archive.softwareheritage.org/api/1/content/sha256:", sha256, "/"];
+    Query { url: url.concat(), kind: Kind::SoftwareHeritage }
 }
 
 struct Address<'a> {

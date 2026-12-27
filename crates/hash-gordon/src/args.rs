@@ -20,7 +20,8 @@ watch options: --folder <dir> (repeatable), --detect, --online, --key <pubkey>, 
 verify options:
     --checksums <list>  compare with this checksum list too, besides those beside the file
     --expect <hex>      compare with this hash
-    --online            ask CIRCL about the file's SHA-256; nothing is sent without this
+    --online            ask CIRCL, deps.dev and Software Heritage about the file's SHA-256;
+                        nothing is sent without this
     --url <address>     with --online, also ask the server the file came from
     --signature <sig>   a Minisign or OpenPGP signature of the checksum list, else of the file
     --key <pubkey>      the publisher's public key, got from somewhere you trust

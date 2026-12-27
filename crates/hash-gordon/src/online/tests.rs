@@ -20,9 +20,9 @@ fn every_source_is_asked_at_once() {
     let started = AtomicUsize::new(0);
     let url = Path::new("https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz");
     let together =
-        |_: &str| waited_for(&started, 2).then_some(None).ok_or_else(|| "alone".to_owned());
+        |_: &str| waited_for(&started, 4).then_some(None).ok_or_else(|| "alone".to_owned());
     let said = ask(Some(url), &Hasher::default().finish(), &together);
     let labels: Vec<&str> = said.iter().map(|source| source.label.as_str()).collect();
-    assert_eq!(labels, ["CIRCL hashlookup", "npm"]);
+    assert_eq!(labels, ["CIRCL hashlookup", "deps.dev", "Software Heritage", "npm"]);
     assert!(said.iter().all(|source| source.found == Found::Values(Vec::new())), "{said:?}");
 }
