@@ -86,6 +86,26 @@ pub fn hash_gordon_core::Kind::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Kind
 pub fn hash_gordon_core::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Kind
+pub enum hash_gordon_core::Mark
+pub hash_gordon_core::Mark::Failed
+pub hash_gordon_core::Mark::Matched
+pub hash_gordon_core::Mark::Unverified
+pub hash_gordon_core::Mark::Verified
+impl hash_gordon_core::Mark
+pub const hash_gordon_core::Mark::ALL: [Self; 4]
+pub const fn hash_gordon_core::Mark::emblem(self) -> core::option::Option<&'static str>
+pub const fn hash_gordon_core::Mark::key(self) -> &'static str
+pub const fn hash_gordon_core::Mark::of(hash_gordon_core::Verdict) -> Self
+pub fn hash_gordon_core::Mark::record(self, &str) -> alloc::string::String
+impl core::clone::Clone for hash_gordon_core::Mark
+pub fn hash_gordon_core::Mark::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Mark
+impl core::cmp::PartialEq for hash_gordon_core::Mark
+pub fn hash_gordon_core::Mark::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Mark
+pub fn hash_gordon_core::Mark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Mark
+impl core::marker::StructuralPartialEq for hash_gordon_core::Mark
 pub enum hash_gordon_core::Message
 pub hash_gordon_core::Message::Status
 pub hash_gordon_core::Message::Verify
@@ -351,6 +371,20 @@ pub fn hash_gordon_core::Name::partial_cmp(&self, &Self) -> core::option::Option
 impl core::fmt::Debug for hash_gordon_core::Name
 pub fn hash_gordon_core::Name::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Name
+pub struct hash_gordon_core::Note<'a>
+pub hash_gordon_core::Note::at: u64
+pub hash_gordon_core::Note::details: &'a [alloc::string::String]
+pub hash_gordon_core::Note::file: &'a hash_gordon_core::Fingerprint
+pub hash_gordon_core::Note::name: &'a str
+pub hash_gordon_core::Note::reason: &'a str
+pub hash_gordon_core::Note::word: &'a str
+impl hash_gordon_core::Note<'_>
+pub fn hash_gordon_core::Note<'_>::text(&self) -> alloc::string::String
+impl<'a> core::clone::Clone for hash_gordon_core::Note<'a>
+pub fn hash_gordon_core::Note<'a>::clone(&self) -> Self
+impl<'a> core::fmt::Debug for hash_gordon_core::Note<'a>
+pub fn hash_gordon_core::Note<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for hash_gordon_core::Note<'a>
 pub struct hash_gordon_core::Page<'a>
 pub hash_gordon_core::Page::autostart: bool
 pub hash_gordon_core::Page::recent: &'a [alloc::string::String]
@@ -402,6 +436,7 @@ pub hash_gordon_core::Settings::key: core::option::Option<alloc::string::String>
 pub hash_gordon_core::Settings::online: bool
 pub hash_gordon_core::Settings::paused: bool
 pub hash_gordon_core::Settings::settle: u64
+pub hash_gordon_core::Settings::then: hash_gordon_core::Then
 impl hash_gordon_core::Settings
 pub fn hash_gordon_core::Settings::parse(&str) -> core::option::Option<Self>
 pub fn hash_gordon_core::Settings::to_text(&self) -> alloc::string::String
@@ -468,8 +503,22 @@ pub fn hash_gordon_core::Target::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Target
 pub fn hash_gordon_core::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Target
+pub struct hash_gordon_core::Then
+pub hash_gordon_core::Then::passes: bool
+pub hash_gordon_core::Then::record: bool
+pub hash_gordon_core::Then::scan: bool
+impl core::clone::Clone for hash_gordon_core::Then
+pub fn hash_gordon_core::Then::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Then
+impl core::cmp::PartialEq for hash_gordon_core::Then
+pub fn hash_gordon_core::Then::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Then
+pub fn hash_gordon_core::Then::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Then
+impl core::marker::StructuralPartialEq for hash_gordon_core::Then
 pub struct hash_gordon_core::Tracker
 impl hash_gordon_core::Tracker
+pub fn hash_gordon_core::Tracker::checked(&self, &str) -> core::option::Option<&hash_gordon_core::Stamp>
 pub fn hash_gordon_core::Tracker::observe(&mut self, hash_gordon_core::Moment, alloc::vec::Vec<hash_gordon_core::Stamp>) -> alloc::vec::Vec<hash_gordon_core::Stamp>
 pub fn hash_gordon_core::Tracker::read(&str) -> core::result::Result<Self, hash_gordon_core::BadLine>
 impl core::clone::Clone for hash_gordon_core::Tracker
@@ -482,14 +531,21 @@ pub const hash_gordon_core::EXTENSION_ID: &str
 pub const hash_gordon_core::KNOWN_FOLDERS: [(&str, &str); 3]
 pub const hash_gordon_core::NATIVE_NAME: &str
 pub const hash_gordon_core::SIGNATURE_ENDINGS: [&str; 4]
+pub fn hash_gordon_core::dated(u64) -> alloc::string::String
 pub fn hash_gordon_core::decoded(&str) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>
+pub fn hash_gordon_core::describes<'a>(&str, &'a alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> alloc::collections::btree::set::BTreeSet<&'a str>
 pub fn hash_gordon_core::desktop_entry(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::escaped(&str) -> alloc::string::String
 pub fn hash_gordon_core::flagged(&[hash_gordon_core::Source]) -> bool
+pub fn hash_gordon_core::ico(hash_gordon_core::Mark) -> alloc::vec::Vec<u8>
+pub fn hash_gordon_core::is_record(&str) -> bool
 pub fn hash_gordon_core::listed(&str, &str) -> core::result::Result<alloc::vec::Vec<hash_gordon_core::Digest>, hash_gordon_core::BadLine>
 pub fn hash_gordon_core::lists(&str, &str) -> bool
+pub fn hash_gordon_core::mime_name(hash_gordon_core::Mark) -> alloc::string::String
+pub fn hash_gordon_core::mime_package() -> alloc::string::String
 pub fn hash_gordon_core::native_manifest(&str) -> alloc::string::String
 pub fn hash_gordon_core::public(core::net::ip_addr::IpAddr) -> bool
 pub fn hash_gordon_core::queries(core::option::Option<&str>, &hash_gordon_core::Fingerprint) -> alloc::vec::Vec<hash_gordon_core::Query>
 pub fn hash_gordon_core::run_value(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
+pub fn hash_gordon_core::svg(hash_gordon_core::Mark) -> alloc::string::String
 pub fn hash_gordon_core::unfinished(&str, &alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> bool

@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::{
-    Answer, Format, Head, KNOWN_FOLDERS, Message, Platform, Settings, Submitted, escaped,
+    Answer, Format, Head, KNOWN_FOLDERS, Message, Platform, Settings, Submitted, Then, escaped,
     native_manifest,
 };
 
@@ -14,6 +14,7 @@ pub(super) fn chosen() -> Settings {
         key: Some("/k.pub".to_owned()),
         interval: 9,
         settle: 0,
+        then: Then { record: false, scan: true, passes: false },
     }
 }
 

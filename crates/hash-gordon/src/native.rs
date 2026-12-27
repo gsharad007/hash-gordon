@@ -1,9 +1,10 @@
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Algorithm, Answer, Message, Settings};
 
-use crate::{Outcome, Outside, Request, files, plan, report, verify};
+use crate::after::{Said, after};
+use crate::{Outside, Request, files, plan, verify};
 
 const LARGEST_MESSAGE: usize = 64 << 10;
 
@@ -57,15 +58,22 @@ fn plain(file: &str, (word, reason): (&str, &str), alarm: bool) -> Answer {
 
 fn judged(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Answer {
     match checked(file, url, outside) {
-        Ok(outcome) => told(file, &outcome),
+        Ok(outcome) => told(file, outcome),
         Err(why) => plain(file, ("ERROR", &why), true),
     }
 }
 
-fn checked(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Result<Outcome, String> {
+fn checked(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Result<Told, String> {
     let history = files::history_place(None, outside.env)?;
     let settings = plan::load(&history)?;
-    verify(&request(file, url, &settings), outside.env, outside.fetch)
+    let outcome = verify(&request(file, url, &settings), outside.env, outside.fetch)?;
+    let sha256 = outcome.file.hex(Algorithm::Sha256);
+    Ok(Told { said: after(outside, (Path::new(file), &outcome), settings.then), sha256 })
+}
+
+struct Told {
+    said: Said,
+    sha256: String,
 }
 
 fn request(file: &str, url: Option<&str>, settings: &Settings) -> Request {
@@ -79,11 +87,9 @@ fn request(file: &str, url: Option<&str>, settings: &Settings) -> Request {
     }
 }
 
-fn told(file: &str, outcome: &Outcome) -> Answer {
-    let (word, reason) = report::described(outcome.verdict);
-    let word = if outcome.flagged() { "MALWARE" } else { word };
-    let mut answer = plain(file, (word, reason), outcome.code() == 1);
-    answer.sha256 = outcome.file.hex(Algorithm::Sha256);
-    answer.sources = outcome.sources.iter().map(|source| report::line(source, outcome)).collect();
+fn told(file: &str, Told { said, sha256 }: Told) -> Answer {
+    let mut answer = plain(file, (said.word, &said.reason), said.alarm);
+    answer.sha256 = sha256;
+    answer.sources = said.details;
     answer
 }

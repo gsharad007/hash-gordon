@@ -1,4 +1,4 @@
-use crate::Settings;
+use crate::{Settings, Then};
 
 #[doc = include_str!("../docs/api/decoded.md")]
 #[must_use]
@@ -46,7 +46,10 @@ impl Submitted {
     #[doc = include_str!("../docs/api/submitted_read.md")]
     #[must_use]
     pub fn read(body: &str) -> Option<Self> {
-        let mut submitted = Self { settings: Settings::default(), autostart: false };
+        // WHY: a box that is not ticked is not sent at all
+        let then = Then { record: false, scan: false, passes: false };
+        let settings = Settings { then, ..Settings::default() };
+        let mut submitted = Self { settings, autostart: false };
         let pairs = decoded(body)?;
         let all = pairs.iter().all(|(name, value)| submitted.set(name, value).is_some());
         all.then_some(submitted)
@@ -69,6 +72,16 @@ impl Submitted {
             "online" => self.settings.online = true,
             "paused" => self.settings.paused = true,
             "autostart" => self.autostart = true,
+            _ => return self.tick_after(name),
+        }
+        Some(())
+    }
+
+    fn tick_after(&mut self, name: &str) -> Option<()> {
+        match name {
+            "record" => self.settings.then.record = true,
+            "scan" => self.settings.then.scan = true,
+            "passes" => self.settings.then.passes = true,
             _ => return None,
         }
         Some(())

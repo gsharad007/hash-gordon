@@ -5,20 +5,28 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::Desk;
-use crate::{Outside, Report, run};
+use crate::{Outside, Report, Scan, run};
+
+type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
+
+pub(super) fn still(env: Env<'_>) -> Outside<'_> {
+    Outside {
+        env,
+        fetch: &|_| Ok(None),
+        alert: &|_| {},
+        pause: &|_| false,
+        program: Path::new("/opt/hash-gordon-watch"),
+        scan: &|_| Scan::Absent,
+        icons: &|_| Ok(String::new()),
+    }
+}
 
 pub(super) fn ran(
     args: &[OsString],
     env: &dyn Fn(&str) -> Option<OsString>,
     fetch: &(dyn Fn(&str) -> Result<Option<String>, String> + Sync),
 ) -> Report {
-    let outside = Outside {
-        env,
-        fetch,
-        alert: &|_| {},
-        pause: &|_| true,
-        program: std::path::Path::new("/opt/hash-gordon-watch"),
-    };
+    let outside = Outside { fetch, pause: &|_| true, ..still(env) };
     run(args, &outside)
 }
 
@@ -43,6 +51,8 @@ impl Session<'_> {
             alert: &|text| alerts.borrow_mut().push(text.to_owned()),
             pause: &|how_long| self.paused(&pauses, how_long),
             program: Path::new("/opt/hash-gordon-watch"),
+            scan: &|_| Scan::Absent,
+            icons: &|_| Ok(String::new()),
         };
         let report = run(&args, &outside);
         Seen { report, alerts: alerts.into_inner(), pauses: pauses.into_inner() }
@@ -77,7 +87,8 @@ fn a_download_is_recorded_once_across_restarts() {
     let session = Session { desk: &desk, rounds: 9 };
     let first = session.watch(&["--once"]);
     assert_eq!((first.report.code, first.pauses), (0, vec![5]), "{}", first.report.text);
-    assert!(first.alerts.is_empty(), "nothing wrong");
+    assert!(first.alerts.iter().all(|one| one.starts_with("UNVERIFIED ")), "{:?}", first.alerts);
+    assert!(Path::new(&desk.path("in/app.hg-unverified")).is_file(), "a record beside it");
     assert_eq!(session.watch(&["--once"]).report.text, "", "already dealt with");
     assert_eq!(log(&desk).lines().count(), 1, "one line");
 }

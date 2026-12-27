@@ -2,8 +2,10 @@ use std::process::{Command, Stdio};
 
 const SHOW: &str = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; \
         $n = New-Object System.Windows.Forms.NotifyIcon; \
-        $n.Icon = [System.Drawing.SystemIcons]::Warning; $n.Visible = $true; \
-        $n.ShowBalloonTip(10000, 'Hash Gordon', $env:HASH_GORDON_ALERT, 'Warning'); \
+        $i, $t = if ($env:HASH_GORDON_URGENT) { 'Warning', 'Warning' } \
+        else { 'Information', 'Info' }; \
+        $n.Icon = [System.Drawing.SystemIcons]::$i; $n.Visible = $true; \
+        $n.ShowBalloonTip(10000, 'Hash Gordon', $env:HASH_GORDON_ALERT, $t); \
         Start-Sleep 10; $n.Dispose()";
 
 #[doc = include_str!("../docs/api/alert.md")]
@@ -22,10 +24,16 @@ fn notifier(windows: bool, text: &str) -> Command {
     if windows { balloon(text) } else { note(text) }
 }
 
+// WHY: a failure has to stay until it is seen, and a pass must not
+fn urgent(text: &str) -> bool {
+    ["FAILED", "MALWARE", "ERROR"].iter().any(|word| text.starts_with(word))
+}
+
 fn note(text: &str) -> Command {
     let plain = text.replace(['<', '>', '&'], " ");
     let mut command = Command::new("notify-send");
-    command.args(["--urgency=critical", "--", "Hash Gordon", &plain]);
+    let urgency = if urgent(text) { "--urgency=critical" } else { "--urgency=normal" };
+    command.args([urgency, "--", "Hash Gordon", &plain]);
     command
 }
 
@@ -33,12 +41,15 @@ fn balloon(text: &str) -> Command {
     let mut command = Command::new("powershell");
     quiet(&mut command).args(["-NoProfile", "-NonInteractive", "-Command", SHOW]);
     command.env("HASH_GORDON_ALERT", text);
+    if urgent(text) {
+        command.env("HASH_GORDON_URGENT", "1");
+    }
     command
 }
 
 #[doc = include_str!("../docs/api/quiet.md")]
 pub fn quiet(command: &mut Command) -> &mut Command {
-    command.env_remove("HASH_GORDON_ALERT");
+    command.env_remove("HASH_GORDON_ALERT").env_remove("HASH_GORDON_URGENT");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
@@ -78,7 +89,7 @@ mod tests {
     #[test]
     fn linux_is_told_through_notify_send_without_markup() {
         let said = said(&notifier(false, "<b>&x"));
-        assert_eq!(said, "notify-send|--urgency=critical|--|Hash Gordon| b  x");
+        assert_eq!(said, "notify-send|--urgency=normal|--|Hash Gordon| b  x");
     }
 
     #[test]
@@ -90,6 +101,15 @@ mod tests {
         );
         assert!(said.contains("$env:HASH_GORDON_ALERT") && said.ends_with("|';evil"), "{said}");
         assert_eq!(said.matches("evil").count(), 1, "{said}");
+    }
+
+    #[test]
+    fn only_trouble_is_urgent() {
+        for trouble in ["FAILED a", "MALWARE a", "ERROR a"] {
+            assert!(said(&notifier(false, trouble)).contains("=critical"), "{trouble}");
+            assert!(said(&notifier(true, trouble)).ends_with("|1"), "{trouble}");
+        }
+        assert!(!said(&notifier(true, "VERIFIED a")).ends_with("|1"));
     }
 
     #[test]

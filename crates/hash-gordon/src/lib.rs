@@ -1,15 +1,19 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
+mod after;
+mod antivirus;
 mod args;
 mod attend;
 mod autostart;
 mod browser;
 mod clock;
 mod desktop;
+mod emblem;
 mod entry;
 mod files;
 mod gather;
+mod icons;
 mod lanes;
 mod native;
 mod online;
@@ -28,12 +32,14 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
-use args::{Command, USAGE};
-use hash_gordon_core::Platform;
+use args::{Command, Setup, USAGE};
+use hash_gordon_core::{Platform, Then};
 use watch_args::Autostart;
 
+pub use antivirus::{Scan, antivirus};
 pub use attend::{Desk, Event, Hooks, attend};
 pub use desktop::{alert, open, quiet};
+pub use icons::file_icons;
 pub use native::converse;
 pub use request::{Left, Outcome, Request, verify};
 
@@ -58,6 +64,10 @@ pub struct Outside<'a> {
     pub pause: &'a dyn Fn(Duration) -> bool,
     #[doc = include_str!("../docs/api/outside_program.md")]
     pub program: &'a Path,
+    #[doc = include_str!("../docs/api/outside_scan.md")]
+    pub scan: &'a dyn Fn(&Path) -> Scan,
+    #[doc = include_str!("../docs/api/outside_icons.md")]
+    pub icons: &'a dyn Fn(bool) -> Result<String, String>,
 }
 
 #[doc = include_str!("../docs/api/run.md")]
@@ -76,7 +86,8 @@ impl<'a> Outside<'a> {
     #[must_use]
     pub fn system(program: &'a Path) -> Self {
         let (env, fetch, alert) = (&system_env, &online::web, &desktop::alert);
-        Self { env, fetch, alert, pause: &clock::pause, program }
+        let (pause, scan, icons) = (&clock::pause, &antivirus::antivirus, &icons::file_icons);
+        Self { env, fetch, alert, pause, program, scan, icons }
     }
 }
 
@@ -86,14 +97,25 @@ pub fn host(args: &[OsString], program: &Path) -> Report {
     run(args, &Outside::system(program))
 }
 
+fn usage() -> Report {
+    Report { code: 0, text: USAGE.to_owned() }
+}
+
 fn dispatch(command: Command, outside: &Outside<'_>) -> Result<Report, String> {
     match command {
-        Command::Help => Ok(Report { code: 0, text: USAGE.to_owned() }),
-        Command::Verify(wanted) => verified(&wanted, outside),
+        Command::Help => Ok(usage()),
+        Command::Verify(wanted, then) => verified(&wanted, then, outside),
         Command::Watch(wanted) => watch::watch(&wanted, outside),
-        Command::Autostart(wanted) => started(wanted, outside),
         Command::Detect => Ok(found(outside)),
-        Command::Browser(install) => browsed(install, outside),
+        Command::Setup(wanted) => set_up(wanted, outside),
+    }
+}
+
+fn set_up(wanted: Setup, outside: &Outside<'_>) -> Result<Report, String> {
+    match wanted {
+        Setup::Autostart(wanted) => started(wanted, outside),
+        Setup::Browser(install) => browsed(install, outside),
+        Setup::Icons(install) => iconed(install, outside),
     }
 }
 
@@ -108,8 +130,27 @@ fn browsed(install: bool, outside: &Outside<'_>) -> Result<Report, String> {
     if install { browser::install(outside) } else { browser::remove(outside.env) }
 }
 
-fn verified(wanted: &Request, outside: &Outside<'_>) -> Result<Report, String> {
-    verify(wanted, outside.env, outside.fetch).map(|outcome| report::report(&outcome))
+fn iconed(install: bool, outside: &Outside<'_>) -> Result<Report, String> {
+    (outside.icons)(install).map(|text| Report { code: 0, text })
+}
+
+fn verified(wanted: &Request, then: Then, outside: &Outside<'_>) -> Result<Report, String> {
+    let outcome = verify(wanted, outside.env, outside.fetch)?;
+    Ok(followed(outside, (&wanted.file, &outcome), then))
+}
+
+fn followed(outside: &Outside<'_>, checked: after::Checked<'_>, then: Then) -> Report {
+    let said = after::after(outside, checked, then);
+    reported(report::report(checked.1), said, checked.1.sources.len())
+}
+
+fn reported(mut report: Report, said: after::Said, already: usize) -> Report {
+    report.text.extend(said.details.into_iter().skip(already));
+    if said.alarm && report.code != 1 {
+        report.code = 1;
+        report.text = format!("{}{}: {}\n", report.text, said.word, said.reason);
+    }
+    report
 }
 
 fn started(wanted: Autostart, outside: &Outside<'_>) -> Result<Report, String> {

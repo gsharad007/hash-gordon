@@ -189,6 +189,7 @@ mod browser;
 mod desk;
 mod menu;
 mod page;
+mod records;
 mod sources;
 mod watching;
 mod web;

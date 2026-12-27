@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::Algorithm;
 
 #[doc = include_str!("../docs/api/is_signature.md")]
@@ -21,4 +23,21 @@ fn names_an_algorithm(ending: &str) -> bool {
 fn shared(lower: &str) -> bool {
     let bare = lower.strip_suffix(".txt").unwrap_or(lower);
     bare.ends_with("sums") || bare.ends_with("checksums")
+}
+
+fn signs(candidate: &str, name: &str) -> bool {
+    let ending = candidate.strip_prefix(name).and_then(|rest| rest.strip_prefix('.'));
+    ending.is_some_and(|ending| SIGNATURE_ENDINGS.contains(&ending))
+}
+
+#[doc = include_str!("../docs/api/describes.md")]
+#[must_use]
+pub fn describes<'a>(candidate: &str, names: &'a BTreeSet<String>) -> BTreeSet<&'a str> {
+    let about = |of: &str| {
+        let covered = |name: &&String| *name != of && (lists(of, name) || signs(of, name));
+        names.iter().filter(covered).map(String::as_str).collect::<Vec<&'a str>>()
+    };
+    let near = about(candidate);
+    let far: Vec<&str> = near.iter().flat_map(|name| about(name)).collect();
+    near.into_iter().chain(far).filter(|name| *name != candidate).collect()
 }

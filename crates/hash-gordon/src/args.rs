@@ -3,6 +3,8 @@ use std::mem::replace;
 use std::path::PathBuf;
 use std::slice::Iter;
 
+use hash_gordon_core::Then;
+
 use crate::Request;
 use crate::watch_args::{Autostart, Watching, autostart, watching};
 
@@ -12,6 +14,7 @@ usage: hash-gordon verify <file> [options]
         hash-gordon autostart on [watch options] | off
         hash-gordon detect
         hash-gordon browser install | remove
+        hash-gordon icons install | remove
 watch options: --folder <dir> (repeatable), --detect, --online, --key <pubkey>, --history <path>,
     --interval <seconds>, --settle <seconds>, --once
 verify options:
@@ -24,6 +27,8 @@ verify options:
     --name <name>       look up and remember the file under this name
     --history <path>    where to keep the history
     --accept-change     remember new bytes under a name seen before, and log that
+    --record            write what was found to a record file beside the file
+    --scan              have the antivirus scan the file
 exit status: 0 verified by signature, 1 failed or flagged as malicious,
 2 not verified, 3 error
 ";
@@ -31,14 +36,20 @@ exit status: 0 verified by signature, 1 failed or flagged as malicious,
 #[derive(Debug)]
 pub(crate) enum Command {
     Help,
-    Verify(Box<Request>),
+    Verify(Box<Request>, Then),
     Watch(Box<Watching>),
-    Autostart(Autostart),
     Detect,
-    Browser(bool),
+    Setup(Setup),
 }
 
-const UNKNOWN: &str = "expected: verify, watch, autostart, detect or browser (see --help)";
+#[derive(Debug)]
+pub(crate) enum Setup {
+    Autostart(Autostart),
+    Browser(bool),
+    Icons(bool),
+}
+
+const UNKNOWN: &str = "expected: verify, watch, autostart, detect, browser or icons (see --help)";
 
 pub(crate) fn parse(args: &[OsString]) -> Result<Command, String> {
     let (first, rest) = args.split_first().ok_or_else(|| UNKNOWN.to_owned())?;
@@ -51,27 +62,40 @@ pub(crate) fn parse(args: &[OsString]) -> Result<Command, String> {
 
 fn command(first: &str, rest: &[OsString]) -> Option<Result<Command, String>> {
     match first {
-        "verify" => Some(verify(rest).map(|wanted| Command::Verify(Box::new(wanted)))),
+        "verify" => Some(verifying(rest)),
         "watch" => Some(watching(rest).map(|wanted| Command::Watch(Box::new(wanted)))),
-        "autostart" => Some(autostart(rest).map(Command::Autostart)),
+        "autostart" => Some(autostart(rest).map(Setup::Autostart).map(set_up)),
         _ => extra(first, rest),
     }
+}
+
+const fn set_up(wanted: Setup) -> Command {
+    Command::Setup(wanted)
 }
 
 fn extra(first: &str, rest: &[OsString]) -> Option<Result<Command, String>> {
     match first {
         "detect" if rest.is_empty() => Some(Ok(Command::Detect)),
-        "browser" => Some(browser(rest)),
+        "browser" => Some(installing(first, rest).map(Setup::Browser).map(set_up)),
+        "icons" => Some(installing(first, rest).map(Setup::Icons).map(set_up)),
         _ => None,
     }
 }
 
-fn browser(args: &[OsString]) -> Result<Command, String> {
+fn installing(what: &str, args: &[OsString]) -> Result<bool, String> {
     match args {
-        [one] if one == "install" => Ok(Command::Browser(true)),
-        [one] if one == "remove" => Ok(Command::Browser(false)),
-        _ => Err("expected: browser install, or browser remove".to_owned()),
+        [one] if one == "install" => Ok(true),
+        [one] if one == "remove" => Ok(false),
+        _ => Err(format!("expected: {what} install, or {what} remove")),
     }
+}
+
+fn verifying(args: &[OsString]) -> Result<Command, String> {
+    let has = |flag: &str| args.iter().any(|arg| arg == flag);
+    let then = Then { record: has("--record"), scan: has("--scan"), passes: false };
+    let rest = args.iter().filter(|arg| *arg != "--record" && *arg != "--scan");
+    let rest: Vec<OsString> = rest.cloned().collect();
+    verify(&rest).map(|wanted| Command::Verify(Box::new(wanted), then))
 }
 
 fn verify(args: &[OsString]) -> Result<Request, String> {

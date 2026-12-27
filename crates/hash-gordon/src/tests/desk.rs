@@ -113,6 +113,8 @@ fn settings_damaged_while_watching_are_told_once() {
         alert: &|text| alerts.borrow_mut().push(text.to_owned()),
         pause: &pause,
         program: std::path::Path::new("w"),
+        scan: &|_| crate::Scan::Absent,
+        icons: &|_| Ok(String::new()),
     };
     assert_eq!(crate::run(&args, &outside).code, 1, "attention");
     assert_eq!(alerts.borrow().len(), 1, "{:?}", alerts.borrow());

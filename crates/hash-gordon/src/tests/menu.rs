@@ -35,6 +35,8 @@ fn attended(folder: &Folder, send: impl FnOnce(Sender<Event>)) -> Attended {
         alert: &|_| {},
         pause: &|_| false,
         program: &desk.program,
+        scan: &|_| crate::Scan::Absent,
+        icons: &|_| Ok(String::new()),
     };
     let hooks = Hooks {
         open: &|target| opened.borrow_mut().push(target.to_owned()),

@@ -76,11 +76,41 @@ that changes each start. It sets the folders, a publisher's key, the times, and:
 It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden and partly
 downloaded files alone. A folder watched for the first time has all its files checked. Each result
 is one line of `watch.tsv` beside the history. A failed check, a malware indication or a file it
-could not check raises a desktop notification.
+could not check raises an urgent desktop notification, and a pass an ordinary one.
 
 On Linux the icon needs a tray that shows `StatusNotifierItem`s; GNOME needs the `AppIndicator`
 extension. Without a window system to look at, `hash-gordon watch` does the same in a terminal and
 `hash-gordon-watch` in the background.
+
+## What is left beside each download
+
+The background app and the extension write one record file next to each download, named for the
+answer: `app.iso.hg-verified`, `.hg-matched` (also for `CORROBORATED`), `.hg-unverified` or
+`.hg-failed`. It holds the time, what each source and the antivirus said, and every hash in the
+`SHA256 (app.iso) = ...` form that checksum tools read. `verify` writes one with `--record`.
+
+```bash
+target/release/hash-gordon icons install
+```
+
+gives each kind its own icon in the file manager, for your user only; the background app does this
+when it starts. On Linux the download also gets an emblem where the file manager reads them
+(`gio`, as in Nemo and Caja). Windows shows the icon on the record file, not on the download itself:
+that needs a shell extension, which there is not.
+
+A record is a note, not proof. Whoever can write the folder can write one, so a record that came
+with a download is worth nothing until the watcher has replaced it.
+
+With scanning on, each download is also given to Microsoft Defender on Windows, or to `clamdscan`
+or `clamscan` where installed. A file the antivirus does not pass is `MALWARE`, whatever its hashes
+say. Defender is asked only to report: what it does about a threat is still up to its real-time
+protection. Scanning with `clamscan` takes many seconds a file.
+
+A checksum list or signature that arrives for a download is used to check it again, and gets no
+record of its own.
+
+The settings page turns records, scanning and notices of passes on or off. All three start on. When
+many downloads pass at once you get one notice with their number.
 
 ## LibreWolf and Firefox extension
 

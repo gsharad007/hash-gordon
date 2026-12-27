@@ -176,6 +176,5 @@ pub fn attend(
     let attendant = Attendant { desk, events, env: outside.env, open, changed };
     let pause = |how_long| attendant.wait(how_long);
     let args: Vec<OsString> = std::iter::once("watch".into()).chain(args.to_vec()).collect();
-    let Outside { env, fetch, alert, program, .. } = *outside;
-    run(&args, &Outside { env, fetch, alert, pause: &pause, program })
+    run(&args, &Outside { pause: &pause, ..*outside })
 }

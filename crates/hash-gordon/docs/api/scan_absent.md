@@ -1,0 +1,1 @@
+No scanner is installed.

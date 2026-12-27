@@ -41,7 +41,7 @@ impl Page<'_> {
     }
 
     fn form(&self) -> String {
-        let parts = [self.places(), self.switches(), self.numbers()];
+        let parts = [self.places(), self.switches(), self.results(), self.numbers()];
         let button = "<button>Save</button></form>";
         format!("<form method=\"post\">{}{button}", parts.concat())
     }
@@ -64,6 +64,14 @@ impl Page<'_> {
         let paused = tick("paused", settings.paused, "Paused");
         let start = tick("autostart", self.autostart, "Start when I log in");
         [detect, online, paused, start].concat()
+    }
+
+    fn results(&self) -> String {
+        let settings = self.settings.then;
+        let record = tick("record", settings.record, "Keep a record file beside each download");
+        let scan = tick("scan", settings.scan, "Have the antivirus scan each download");
+        let passes = tick("passes", settings.passes, "Notify when a download passes too");
+        [record, scan, passes].concat()
     }
 
     fn numbers(&self) -> String {

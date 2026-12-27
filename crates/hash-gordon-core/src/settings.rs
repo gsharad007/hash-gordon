@@ -17,13 +17,27 @@ pub struct Settings {
     pub interval: u64,
     #[doc = include_str!("../docs/api/settings_settle.md")]
     pub settle: u64,
+    #[doc = include_str!("../docs/api/settings_then.md")]
+    pub then: Then,
+}
+
+#[doc = include_str!("../docs/api/then.md")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Then {
+    #[doc = include_str!("../docs/api/settings_record.md")]
+    pub record: bool,
+    #[doc = include_str!("../docs/api/settings_scan.md")]
+    pub scan: bool,
+    #[doc = include_str!("../docs/api/settings_passes.md")]
+    pub passes: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         let (folders, key) = (Vec::new(), None);
         let (detect, online, paused) = (false, false, false);
-        Self { folders, detect, online, paused, key, interval: 5, settle: 30 }
+        let then = Then { record: true, scan: true, passes: true };
+        Self { folders, detect, online, paused, key, interval: 5, settle: 30, then }
     }
 }
 
@@ -50,8 +64,10 @@ impl Settings {
     }
 
     fn switches(&self) -> Map<String, Value> {
-        let named = [("detect", self.detect), ("online", self.online), ("paused", self.paused)];
-        named.into_iter().map(|(name, on)| (name.to_owned(), Value::Bool(on))).collect()
+        let asked = [("detect", self.detect), ("online", self.online), ("paused", self.paused)];
+        let Then { record, scan, passes } = self.then;
+        let done = [("record", record), ("scan", scan), ("passes", passes)];
+        asked.into_iter().chain(done).map(|(name, on)| (name.to_owned(), Value::Bool(on))).collect()
     }
 
     fn set(&mut self, name: &str, value: &Value) -> Option<()> {
@@ -78,10 +94,19 @@ impl Settings {
             "detect" => &mut self.detect,
             "online" => &mut self.online,
             "paused" => &mut self.paused,
-            _ => return None,
+            _ => self.after(name)?,
         };
         *slot = value.as_bool()?;
         Some(())
+    }
+
+    fn after(&mut self, name: &str) -> Option<&mut bool> {
+        match name {
+            "record" => Some(&mut self.then.record),
+            "scan" => Some(&mut self.then.scan),
+            "passes" => Some(&mut self.then.passes),
+            _ => None,
+        }
     }
 }
 

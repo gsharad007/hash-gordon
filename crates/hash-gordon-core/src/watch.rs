@@ -58,6 +58,12 @@ impl Tracker {
         }
     }
 
+    #[doc = include_str!("../docs/api/tracker_checked.md")]
+    #[must_use]
+    pub fn checked(&self, path: &str) -> Option<&Stamp> {
+        self.done.get(path)
+    }
+
     #[doc = include_str!("../docs/api/tracker_observe.md")]
     pub fn observe(&mut self, moment: Moment, found: Vec<Stamp>) -> Vec<Stamp> {
         let mut before = std::mem::take(&mut self.waiting);

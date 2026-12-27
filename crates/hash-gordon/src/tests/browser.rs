@@ -11,7 +11,7 @@ use super::desk::command;
 #[cfg(unix)]
 use super::desk::made;
 use super::desk::{env, put, quoted};
-use super::watching::downloads;
+use super::watching::{downloads, still};
 use crate::{Outside, converse};
 
 fn message(json: &str) -> Vec<u8> {
@@ -20,13 +20,8 @@ fn message(json: &str) -> Vec<u8> {
 }
 
 fn talk(folder: &Folder, input: &[u8]) -> Vec<String> {
-    let outside = Outside {
-        env: &env(folder),
-        fetch: &|_| Ok(None),
-        alert: &|_| {},
-        pause: &|_| false,
-        program: std::path::Path::new("h"),
-    };
+    let env = env(folder);
+    let outside = still(&env);
     let mut output = Vec::new();
     converse(&mut &input[..], &mut output, &outside).expect("talked");
     let mut answers = Vec::new();
@@ -80,13 +75,7 @@ fn an_online_setting_sends_the_address_the_download_came_from() {
         Ok(None)
     };
     let env = env(&folder);
-    let outside = Outside {
-        env: &env,
-        fetch: &fetch,
-        alert: &|_| {},
-        pause: &|_| false,
-        program: std::path::Path::new("h"),
-    };
+    let outside = Outside { fetch: &fetch, ..still(&env) };
     converse(&mut &message(&text)[..], &mut Vec::new(), &outside).expect("talked");
     let asked = asked.lock().expect("read").join(" ");
     assert!(asked.contains("circl") && asked.contains("left-pad"), "{asked}");
@@ -102,13 +91,7 @@ fn the_browser_helper_is_registered_and_removed() {
     put(&folder, "bin/hash-gordon-host", "");
     let program = PathBuf::from(folder.path("bin/hash-gordon-tray"));
     let env = env(&folder);
-    let outside = Outside {
-        env: &env,
-        fetch: &|_| Ok(None),
-        alert: &|_| {},
-        pause: &|_| false,
-        program: &program,
-    };
+    let outside = Outside { program: &program, ..still(&env) };
     let args: Vec<OsString> = ["browser", "install"].iter().map(OsString::from).collect();
     assert_eq!(crate::run(&args, &outside).code, 0, "installed");
     let places = [".librewolf", ".mozilla"].map(|browser| {

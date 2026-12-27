@@ -8,6 +8,9 @@
   only after `hash-gordon autostart on`. `hash-gordon watch` does the same in a terminal.
 - `hash-gordon-tray`: the same with a taskbar icon, a menu and a local settings page.
 - Hashing uses every core on one read of the file, and the sources are asked at the same time.
+- A record file beside each download, with every hash, every source and the verdict, its own icon
+  in the file manager, a notification for passes and failures, and an antivirus scan. `verify`
+  takes `--record` and `--scan`.
 - Finding where download apps save, with `--detect` or the setting, and `hash-gordon detect`.
 - A LibreWolf and Firefox extension, registered with `hash-gordon browser install`.
 - The whole check is a library call, `hash_gordon::verify`.
