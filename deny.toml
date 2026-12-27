@@ -30,6 +30,10 @@ private = { ignore = true }
 
 [bans]
 multiple-versions = "deny"
+skip = [
+  { crate = "windows-link@0.101.0", reason = "zbus names it for Windows, but only the Linux tray uses zbus, so it is never built" },
+  { crate = "windows-sys@0.101.0", reason = "zbus names it for Windows, but only the Linux tray uses zbus, so it is never built" },
+]
 wildcards = "deny"
 allow-wildcard-paths = true
 

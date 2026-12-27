@@ -798,10 +798,14 @@ criteria = "safe-to-deploy"
 
 [[exemptions.windows-link]]
 version = "0.101.0"
-criteria = "safe-to-run"
+criteria = "safe-to-deploy"
 
 [[exemptions.windows-sys]]
 version = "0.61.2"
+criteria = "safe-to-deploy"
+
+[[exemptions.windows-sys]]
+version = "0.101.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.winnow]]
@@ -825,7 +829,7 @@ version = "0.8.4"
 criteria = "safe-to-run"
 
 [[exemptions.zbus]]
-version = "6.7.0"
+version = "6.9.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus_macros]]
