@@ -27,26 +27,5 @@ fn attribute(file: &Path) -> Option<String> {
 }
 
 #[cfg(test)]
-#[cfg(unix)]
 #[cfg(not(miri))]
-mod tests {
-    use std::fs;
-
-    use super::{attribute, zone_stream};
-
-    #[test]
-    fn each_systems_mark_of_where_a_file_came_from_is_read() {
-        let folder = tempfile::tempdir().expect("a folder");
-        let file = folder.path().join("a");
-        fs::write(&file, "x").expect("written");
-        assert_eq!((attribute(&file), zone_stream(&file)), (None, None));
-        let address = "https://example.org/a";
-        xattr::set(&file, "user.xdg.origin.url", address.as_bytes()).expect("marked");
-        assert_eq!(attribute(&file).as_deref(), Some(address));
-        let zone = format!("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={address}\r\n");
-        fs::write(folder.path().join("a:Zone.Identifier"), zone).expect("written");
-        assert_eq!(zone_stream(&file).as_deref(), Some(address));
-        xattr::set(&file, "user.xdg.origin.url", b"file:///etc/passwd").expect("marked");
-        assert_eq!(attribute(&file), None, "not from the web");
-    }
-}
+mod tests;
