@@ -134,7 +134,37 @@ target/release/hash-gordon browser install
 
 Then open `about:debugging`, choose "This LibreWolf", "Load Temporary Add-on" and pick
 `extension/manifest.json`. A temporary add-on is gone when the browser closes: keeping it needs a
-signed package, which there is not yet. `hash-gordon browser remove` unregisters the helper.
+signed package: see below. `hash-gordon browser remove` unregisters the helper.
+
+### Signing the extension
+
+Firefox installs for good only what Mozilla has signed. Signing it as "unlisted" gives you a file
+for your own installs, with no store page. It takes Node.js and a free account.
+
+1. Sign in at <https://addons.mozilla.org/developers/> and accept the agreement.
+2. Make a key at <https://addons.mozilla.org/developers/addon/api/key/>. It shows a "JWT issuer" and
+   a "JWT secret". Treat both as passwords: do not put them in a file, an issue or a chat.
+3. Run, with the two values in the environment (`read -rs` keeps them out of the shell history):
+
+   ```bash
+   read -rs WEB_EXT_API_KEY && read -rs WEB_EXT_API_SECRET && export WEB_EXT_API_KEY WEB_EXT_API_SECRET
+   scripts/sign-extension.sh
+   ```
+
+4. In the browser open `about:addons`, choose the gear, "Install Add-on From File", and pick the
+   `.xpi` in `dist/`.
+5. Register the helper once: `target/release/hash-gordon browser install`.
+
+The id `hash-gordon@hash-gordon` becomes yours on first signing; if someone else holds it, change it
+in `extension/manifest.json` and in `crates/hash-gordon-core/src/native.rs`. Each new signing needs a
+higher `version` in the manifest. The manifest declares `browsingActivity`, because the extension
+passes each download's address to the helper.
+
+The same can run on GitHub: add the two values as the repository secrets `AMO_API_KEY` and
+`AMO_API_SECRET`, then run the "Sign the extension" workflow and download its result. GitHub offers
+the run button only once the workflow is on the default branch.
+
+The programs themselves are not code-signed, so Windows may warn before first running them.
 
 What none of this does:
 

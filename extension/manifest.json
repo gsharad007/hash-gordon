@@ -4,7 +4,11 @@
   "version": "0.0.1",
   "description": "Checks each finished download with the Hash Gordon program on this computer.",
   "browser_specific_settings": {
-    "gecko": { "id": "hash-gordon@hash-gordon", "strict_min_version": "115.0" }
+    "gecko": {
+      "id": "hash-gordon@hash-gordon",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["browsingActivity"] }
+    }
   },
   "permissions": ["downloads", "nativeMessaging", "notifications", "storage"],
   "icons": { "48": "icon.svg" },

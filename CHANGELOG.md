@@ -16,6 +16,8 @@
 - With `--online`, deps.dev and Software Heritage are asked about the file's SHA-256 too.
 - The verdict rules are stated and proved in Lean (`proofs/`), and the code is checked against that
   model on every small case.
+- `scripts/sign-extension.sh` and a workflow to have Mozilla sign the extension, which now needs
+  Firefox 140.
 - Finding where download apps save, with `--detect` or the setting, and `hash-gordon detect`.
 - A LibreWolf and Firefox extension, registered with `hash-gordon browser install`.
 - The whole check is a library call, `hash_gordon::verify`.
