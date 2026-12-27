@@ -10,7 +10,7 @@ use crate::{Outside, Report, run};
 pub(super) fn ran(
     args: &[OsString],
     env: &dyn Fn(&str) -> Option<OsString>,
-    fetch: &dyn Fn(&str) -> Result<Option<String>, String>,
+    fetch: &(dyn Fn(&str) -> Result<Option<String>, String> + Sync),
 ) -> Report {
     let outside = Outside {
         env,

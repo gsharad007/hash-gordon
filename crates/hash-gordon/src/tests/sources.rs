@@ -1,21 +1,21 @@
-use std::cell::RefCell;
 use std::ffi::OsString;
 use std::fs;
+use std::sync::Mutex;
 
 use super::{ABC, Desk, fixture, ran};
 use crate::Report;
 
 fn asking(desk: &Desk, more: &[&str], page: &str) -> (Report, Vec<String>) {
-    let asked = RefCell::new(Vec::new());
+    let asked = Mutex::new(Vec::new());
     let (file, history) = (desk.path("abc"), desk.path("history.tsv"));
     let args = [&["verify", &file, "--history", &history], more].concat();
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let report = ran(&args, &|_| None, &|url| {
-        asked.borrow_mut().push(url.to_owned());
+        asked.lock().expect("noted").push(url.to_owned());
         let answered = url.ends_with("/SHA256SUMS") && !page.is_empty();
         Ok(answered.then(|| page.to_owned()))
     });
-    (report, asked.into_inner())
+    (report, asked.into_inner().expect("read"))
 }
 
 #[test]

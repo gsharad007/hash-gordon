@@ -55,7 +55,7 @@ pub fn hash_gordon::Outcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::
 pub struct hash_gordon::Outside<'a>
 pub hash_gordon::Outside::alert: &'a dyn core::ops::function::Fn(&str)
 pub hash_gordon::Outside::env: &'a dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>
-pub hash_gordon::Outside::fetch: &'a dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>
+pub hash_gordon::Outside::fetch: &'a (dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String> + core::marker::Sync)
 pub hash_gordon::Outside::pause: &'a dyn core::ops::function::Fn(core::time::Duration) -> bool
 pub hash_gordon::Outside::program: &'a std::path::Path
 impl<'a> hash_gordon::Outside<'a>
@@ -88,4 +88,4 @@ pub fn hash_gordon::host(&[std::ffi::os_str::OsString], &std::path::Path) -> has
 pub fn hash_gordon::open(&str)
 pub fn hash_gordon::quiet(&mut std::process::Command) -> &mut std::process::Command
 pub fn hash_gordon::run(&[std::ffi::os_str::OsString], &hash_gordon::Outside<'_>) -> hash_gordon::Report
-pub fn hash_gordon::verify(&hash_gordon::Request, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>, &dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>) -> core::result::Result<hash_gordon::Outcome, alloc::string::String>
+pub fn hash_gordon::verify(&hash_gordon::Request, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>, &(dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String> + core::marker::Sync)) -> core::result::Result<hash_gordon::Outcome, alloc::string::String>

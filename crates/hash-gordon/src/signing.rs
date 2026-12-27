@@ -1,12 +1,12 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use hash_gordon_core::{Fingerprint, Hasher, SIGNATURE_ENDINGS, Signed};
+use hash_gordon_core::{Fingerprint, SIGNATURE_ENDINGS, Signed};
 
 use crate::Request;
-use crate::files;
 use crate::gather::List;
 use crate::signature::Signer;
+use crate::{files, lanes};
 
 pub(crate) struct Checked {
     pub(crate) file: Fingerprint,
@@ -100,8 +100,7 @@ fn check_lists(signing: &Signing, lists: &mut [List]) -> Result<bool, String> {
 fn read_file(path: &Path, signer: Option<&Signer>) -> Result<(Fingerprint, Signed), String> {
     let Some(signer) = signer else { return Ok((files::fingerprint(path)?, Signed::Nothing)) };
     let mut file: Box<dyn Read> = Box::new(files::open(path)?);
-    let mut hasher = Hasher::default();
-    let good = signer.check(&mut file, &mut |piece| hasher.update(piece))?;
-    let covered = if good { Signed::File } else { Signed::Wrong };
-    Ok((hasher.finish(), covered))
+    let (good, print) = lanes::hashed(|each| signer.check(&mut file, each));
+    let covered = if good? { Signed::File } else { Signed::Wrong };
+    Ok((print, covered))
 }

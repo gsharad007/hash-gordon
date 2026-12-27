@@ -273,6 +273,7 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Digest
 pub struct hash_gordon_core::Fingerprint(_)
 impl hash_gordon_core::Fingerprint
 pub fn hash_gordon_core::Fingerprint::hex(&self, hash_gordon_core::Algorithm) -> alloc::string::String
+pub fn hash_gordon_core::Fingerprint::join(impl core::iter::traits::collect::IntoIterator<Item = Self>) -> Self
 pub fn hash_gordon_core::Fingerprint::matched(&self, &hash_gordon_core::Digest) -> core::option::Option<hash_gordon_core::Algorithm>
 impl core::clone::Clone for hash_gordon_core::Fingerprint
 pub fn hash_gordon_core::Fingerprint::clone(&self) -> Self
@@ -285,6 +286,7 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Fingerprint
 pub struct hash_gordon_core::Hasher
 impl hash_gordon_core::Hasher
 pub fn hash_gordon_core::Hasher::finish(self) -> hash_gordon_core::Fingerprint
+pub fn hash_gordon_core::Hasher::split(self, usize) -> alloc::vec::Vec<Self>
 pub fn hash_gordon_core::Hasher::update(&mut self, &[u8])
 impl core::clone::Clone for hash_gordon_core::Hasher
 pub fn hash_gordon_core::Hasher::clone(&self) -> Self

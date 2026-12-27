@@ -3,15 +3,15 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write as _};
 use std::path::{Path, PathBuf};
 
-use hash_gordon_core::{Algorithm, Claim, Fingerprint, Hasher, History, Name, Verdict};
+use hash_gordon_core::{Algorithm, Claim, Fingerprint, History, Name, Verdict};
 
-use crate::clock;
+use crate::{clock, lanes};
 
 pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
     let mut file = open(path)?;
-    let mut hasher = Hasher::default();
-    pieces(&mut file, &mut |piece| hasher.update(piece)).map_err(|error| told(path, &error))?;
-    Ok(hasher.finish())
+    let (read, print) = lanes::hashed(|each| pieces(&mut file, each));
+    read.map_err(|error| told(path, &error))?;
+    Ok(print)
 }
 
 pub(crate) fn open(path: &Path) -> Result<File, String> {
@@ -19,7 +19,7 @@ pub(crate) fn open(path: &Path) -> Result<File, String> {
 }
 
 pub(crate) fn pieces(from: &mut dyn Read, each: &mut dyn FnMut(&[u8])) -> io::Result<()> {
-    let mut piece = vec![0; 64 * 1024];
+    let mut piece = vec![0; 1 << 20];
     while let read @ 1.. = from.read(&mut piece)? {
         each(piece.get(..read).unwrap_or_default());
     }

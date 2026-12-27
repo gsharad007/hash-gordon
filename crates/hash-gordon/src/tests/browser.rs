@@ -1,9 +1,9 @@
-use std::cell::RefCell;
 #[cfg(unix)]
 use std::ffi::OsString;
 use std::fs;
 #[cfg(unix)]
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use super::Desk as Folder;
 #[cfg(unix)]
@@ -71,12 +71,12 @@ fn an_oversized_or_cut_off_message_ends_the_talk() {
 fn an_online_setting_sends_the_address_the_download_came_from() {
     let folder = downloads();
     put(&folder, "data/hash-gordon/settings.json", "{\"online\":true}");
-    let asked = RefCell::new(Vec::new());
+    let asked = Mutex::new(Vec::new());
     let file = quoted(&folder.path("in/app"));
     let url = "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz";
     let text = format!("{{\"type\":\"verify\",\"file\":\"{file}\",\"url\":\"{url}\"}}");
     let fetch = |address: &str| {
-        asked.borrow_mut().push(address.to_owned());
+        asked.lock().expect("noted").push(address.to_owned());
         Ok(None)
     };
     let env = env(&folder);
@@ -88,7 +88,7 @@ fn an_online_setting_sends_the_address_the_download_came_from() {
         program: std::path::Path::new("h"),
     };
     converse(&mut &message(&text)[..], &mut Vec::new(), &outside).expect("talked");
-    let asked = asked.borrow().join(" ");
+    let asked = asked.lock().expect("read").join(" ");
     assert!(asked.contains("circl") && asked.contains("left-pad"), "{asked}");
 }
 

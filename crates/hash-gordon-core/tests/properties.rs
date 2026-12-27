@@ -21,6 +21,17 @@ proptest! {
     }
 
     #[test]
+    fn sharing_the_work_out_does_not_change_it(bytes: Vec<u8>, parts in 0..12_usize) {
+        let shares = Hasher::default().split(parts);
+        prop_assert!(shares.len() == parts.clamp(1, 9));
+        let done = shares.into_iter().map(|mut share| {
+            share.update(&bytes);
+            share.finish()
+        });
+        prop_assert_eq!(hash_gordon_core::Fingerprint::join(done), print(&[&bytes]));
+    }
+
+    #[test]
     fn no_text_makes_a_parser_panic(text in ".*", name in ".*") {
         let _list = listed(&text, &name);
         let _history = History::parse(&text);

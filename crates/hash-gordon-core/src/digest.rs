@@ -1,12 +1,7 @@
 use std::collections::BTreeMap;
 
-use blake2::Blake2b512;
-use md5::Md5;
-use sha1::Sha1;
-use sha2::{Digest as _, Sha256, Sha384, Sha512};
-use sha3::{Sha3_256, Sha3_512};
-
 use crate::Algorithm;
+use crate::lanes::{LANES, Start, State};
 
 #[doc = include_str!("../docs/api/digest.md")]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,6 +56,12 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 pub struct Fingerprint(BTreeMap<Algorithm, Vec<u8>>);
 
 impl Fingerprint {
+    #[doc = include_str!("../docs/api/fingerprint_join.md")]
+    #[must_use]
+    pub fn join(parts: impl IntoIterator<Item = Self>) -> Self {
+        Self(parts.into_iter().flat_map(|part| part.0).collect())
+    }
+
     #[doc = include_str!("../docs/api/fingerprint_hex.md")]
     #[must_use]
     pub fn hex(&self, algorithm: Algorithm) -> String {
@@ -81,92 +82,71 @@ impl Fingerprint {
 }
 
 #[doc = include_str!("../docs/api/hasher.md")]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Hasher {
-    two: Two,
-    three: Three,
-    rest: Rest,
+    lanes: Vec<Lane>,
 }
 
-#[derive(Clone, Debug, Default)]
-struct Two {
-    sha256: Sha256,
-    sha384: Sha384,
-    sha512: Sha512,
+// WHY: one algorithm's state each, so that they can be shared out between threads
+#[derive(Debug)]
+struct Lane {
+    algorithm: Algorithm,
+    cost: u32,
+    state: Box<dyn State>,
 }
 
-#[derive(Clone, Debug, Default)]
-struct Three {
-    short: Sha3_256,
-    long: Sha3_512,
-}
-
-#[derive(Clone, Debug, Default)]
-struct Rest {
-    blake2b: Blake2b512,
-    blake3: Box<blake3::Hasher>,
-    sha1: Sha1,
-    md5: Md5,
+impl Clone for Lane {
+    fn clone(&self) -> Self {
+        Self { state: self.state.copy(), ..*self }
+    }
 }
 
 type Value = (Algorithm, Vec<u8>);
 
+impl Default for Hasher {
+    fn default() -> Self {
+        let lane = |(algorithm, cost, start): Start| Lane { algorithm, cost, state: start() };
+        Self { lanes: LANES.into_iter().map(lane).collect() }
+    }
+}
+
 impl Hasher {
     #[doc = include_str!("../docs/api/hasher_update.md")]
     pub fn update(&mut self, piece: &[u8]) {
-        self.two.update(piece);
-        self.three.short.update(piece);
-        self.three.long.update(piece);
-        self.rest.update(piece);
+        for lane in &mut self.lanes {
+            lane.state.feed(piece);
+        }
+    }
+
+    #[doc = include_str!("../docs/api/hasher_split.md")]
+    #[must_use]
+    pub fn split(mut self, parts: usize) -> Vec<Self> {
+        self.lanes.sort_by_key(|lane| std::cmp::Reverse(lane.cost));
+        let count = parts.clamp(1, self.lanes.len().max(1));
+        let mut shares: Vec<Self> = (0..count).map(|_| Self { lanes: Vec::new() }).collect();
+        self.lanes.into_iter().for_each(|lane| lightest(&mut shares, lane));
+        shares
     }
 
     #[doc = include_str!("../docs/api/hasher_finish.md")]
     #[must_use]
     pub fn finish(self) -> Fingerprint {
-        let values = self.two.finish().into_iter().chain(self.three.finish());
-        Fingerprint(values.chain(self.rest.finish()).collect())
+        Fingerprint(self.lanes.into_iter().map(Lane::finish).collect())
+    }
+
+    fn cost(&self) -> u32 {
+        self.lanes.iter().map(|lane| lane.cost).sum()
     }
 }
 
-impl Two {
-    fn update(&mut self, piece: &[u8]) {
-        self.sha256.update(piece);
-        self.sha384.update(piece);
-        self.sha512.update(piece);
-    }
-
-    fn finish(self) -> [Value; 3] {
-        [
-            (Algorithm::Sha256, self.sha256.finalize().to_vec()),
-            (Algorithm::Sha384, self.sha384.finalize().to_vec()),
-            (Algorithm::Sha512, self.sha512.finalize().to_vec()),
-        ]
+fn lightest(shares: &mut [Hasher], lane: Lane) {
+    if let Some(share) = shares.iter_mut().min_by_key(|share| share.cost()) {
+        share.lanes.push(lane);
     }
 }
 
-impl Three {
-    fn finish(self) -> [Value; 2] {
-        [
-            (Algorithm::Sha3x256, self.short.finalize().to_vec()),
-            (Algorithm::Sha3x512, self.long.finalize().to_vec()),
-        ]
-    }
-}
-
-impl Rest {
-    fn update(&mut self, piece: &[u8]) {
-        self.blake2b.update(piece);
-        self.blake3.update(piece);
-        self.sha1.update(piece);
-        self.md5.update(piece);
-    }
-
-    fn finish(self) -> [Value; 4] {
-        [
-            (Algorithm::Blake2b, self.blake2b.finalize().to_vec()),
-            (Algorithm::Blake3, self.blake3.finalize().as_bytes().to_vec()),
-            (Algorithm::Sha1, self.sha1.finalize().to_vec()),
-            (Algorithm::Md5, self.md5.finalize().to_vec()),
-        ]
+impl Lane {
+    fn finish(self) -> Value {
+        (self.algorithm, self.state.done())
     }
 }

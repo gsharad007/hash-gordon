@@ -1,6 +1,7 @@
 use std::net::{IpAddr, ToSocketAddrs as _};
 use std::path::Path;
 use std::process::{Command, Output};
+use std::thread::{self, ScopedJoinHandle};
 
 use hash_gordon_core::{Fingerprint, Found, Query, Source, Target, public, queries};
 
@@ -19,7 +20,7 @@ pub(crate) enum Page {
 pub(crate) type LookUp<'a> = &'a dyn Fn(&Target) -> Result<Vec<IpAddr>, String>;
 type Get<'a> = &'a dyn Fn(&str, &str) -> Result<Page, String>;
 
-pub(crate) type Fetch<'a> = &'a dyn Fn(&str) -> Result<Option<String>, String>;
+pub(crate) type Fetch<'a> = &'a (dyn Fn(&str) -> Result<Option<String>, String> + Sync);
 
 pub(crate) fn permitted(wanted: &Request) -> Result<(), String> {
     let Some(url) = wanted.url.as_deref() else { return Ok(()) };
@@ -34,7 +35,24 @@ fn plain(url: &Path) -> Result<(), String> {
 
 pub(crate) fn ask(url: Option<&Path>, file: &Fingerprint, fetch: Fetch<'_>) -> Vec<Source> {
     let url = url.and_then(Path::to_str);
-    queries(url, file).iter().map(|query| answered(query, fetch)).collect()
+    together(&queries(url, file), fetch)
+}
+
+// WHY: each source is a different server, so waiting for one would only delay the rest
+fn together(queries: &[Query], fetch: Fetch<'_>) -> Vec<Source> {
+    thread::scope(|scope| {
+        let asked = queries.iter().map(|query| scope.spawn(move || answered(query, fetch)));
+        all(asked.collect())
+    })
+}
+
+// WHY: all are started before any is waited for, which one lazy chain would not do
+fn all(asked: Vec<ScopedJoinHandle<'_, Source>>) -> Vec<Source> {
+    asked.into_iter().map(finished).collect()
+}
+
+fn finished(asked: ScopedJoinHandle<'_, Source>) -> Source {
+    asked.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 fn answered(query: &Query, fetch: Fetch<'_>) -> Source {
@@ -120,3 +138,7 @@ fn page(said: &str) -> Result<Page, String> {
 fn redirects(status: &str, next: &str) -> bool {
     matches!(status, "301" | "302" | "303" | "307" | "308") && !next.is_empty()
 }
+
+#[cfg(test)]
+#[cfg(not(miri))]
+mod tests;

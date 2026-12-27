@@ -82,7 +82,7 @@ impl Outcome {
 pub fn verify(
     request: &Request,
     env: &dyn Fn(&str) -> Option<OsString>,
-    fetch: &dyn Fn(&str) -> Result<Option<String>, String>,
+    fetch: &(dyn Fn(&str) -> Result<Option<String>, String> + Sync),
 ) -> Result<Outcome, String> {
     let place = files::history_place(request.history.as_deref(), env)?;
     let seen = gather::gather(request, fetch)?;

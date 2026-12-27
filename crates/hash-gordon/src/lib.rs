@@ -10,6 +10,7 @@ mod desktop;
 mod entry;
 mod files;
 mod gather;
+mod lanes;
 mod native;
 mod online;
 mod places;
@@ -50,7 +51,7 @@ pub struct Outside<'a> {
     #[doc = include_str!("../docs/api/outside_env.md")]
     pub env: &'a dyn Fn(&str) -> Option<OsString>,
     #[doc = include_str!("../docs/api/outside_fetch.md")]
-    pub fetch: &'a dyn Fn(&str) -> Result<Option<String>, String>,
+    pub fetch: &'a (dyn Fn(&str) -> Result<Option<String>, String> + Sync),
     #[doc = include_str!("../docs/api/outside_alert.md")]
     pub alert: &'a dyn Fn(&str),
     #[doc = include_str!("../docs/api/outside_pause.md")]
