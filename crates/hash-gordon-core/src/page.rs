@@ -77,7 +77,8 @@ impl Page<'_> {
     fn numbers(&self) -> String {
         let interval = number("interval", self.settings.interval, "Seconds between looks");
         let settle = number("settle", self.settings.settle, "Seconds a file must be unchanged");
-        [interval, settle].concat()
+        let depth = number("depth", self.settings.depth, "Levels of subfolders to look into");
+        [interval, settle, depth].concat()
     }
 
     fn folders(&self) -> String {

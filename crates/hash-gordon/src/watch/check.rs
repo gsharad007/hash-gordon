@@ -5,7 +5,7 @@ use hash_gordon_core::{Algorithm, Record, Stamp};
 
 use super::{Watch, folder};
 use crate::after::after;
-use crate::{Outcome, Report, Request, clock, files, verify};
+use crate::{Outcome, Report, Request, clock, files, origin, verify};
 
 struct Notice {
     text: String,
@@ -71,15 +71,22 @@ impl Watch<'_> {
     }
 
     fn request(&self, stamp: &Stamp) -> Request {
-        Request {
-            file: PathBuf::from(&stamp.path),
-            history: Some(self.history.clone()),
-            online: self.settings.online,
-            key: self.settings.key.as_ref().map(PathBuf::from),
-            signature_optional: true,
-            ..Request::default()
-        }
+        let online = self.settings.online;
+        let url = asked_address(&stamp.path).filter(|_| online);
+        let file = PathBuf::from(&stamp.path);
+        Request { file, url, online, ..self.asked() }
     }
+
+    // WHY: a download without a signature of its own is no error to the watcher
+    fn asked(&self) -> Request {
+        let key = self.settings.key.as_ref().map(PathBuf::from);
+        let history = Some(self.history.clone());
+        Request { history, key, signature_optional: true, ..Request::default() }
+    }
+}
+
+fn asked_address(path: &str) -> Option<PathBuf> {
+    origin::of(Path::new(path)).map(PathBuf::from)
 }
 
 fn record((word, sha256): (&str, String), stamp: Stamp) -> Record {

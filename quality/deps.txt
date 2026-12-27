@@ -48,6 +48,7 @@ hash-gordon	typenum
 hash-gordon	unicode-ident
 hash-gordon	windows-link
 hash-gordon	windows-sys
+hash-gordon	xattr
 hash-gordon	zmij
 hash-gordon-core	arrayvec
 hash-gordon-core	base64
@@ -174,6 +175,7 @@ hash-gordon-tray	wasm-bindgen-shared
 hash-gordon-tray	windows-link
 hash-gordon-tray	windows-sys
 hash-gordon-tray	winnow
+hash-gordon-tray	xattr
 hash-gordon-tray	zbus
 hash-gordon-tray	zbus_macros
 hash-gordon-tray	zbus_utils

@@ -12,6 +12,7 @@ pub(crate) struct Watching {
     pub(crate) once: bool,
     pub(crate) interval: Option<u64>,
     pub(crate) settle: Option<u64>,
+    pub(crate) depth: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -66,6 +67,7 @@ impl Watching {
         let slot = match option {
             "--interval" => &mut self.interval,
             "--settle" => &mut self.settle,
+            "--depth" => &mut self.depth,
             _ => return Err(format!("unknown option {option}")),
         };
         *slot = Some(seconds(option, value)?);
@@ -79,5 +81,5 @@ fn value<'a>(option: &str, rest: Rest<'_, 'a>) -> Result<&'a OsString, String> {
 
 fn seconds(option: &str, value: &OsString) -> Result<u64, String> {
     let read = value.to_str().and_then(|value| value.parse().ok());
-    read.ok_or_else(|| format!("{option} wants a number of seconds"))
+    read.ok_or_else(|| format!("{option} wants a number"))
 }

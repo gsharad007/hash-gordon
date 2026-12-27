@@ -14,6 +14,7 @@ pub(super) fn chosen() -> Settings {
         key: Some("/k.pub".to_owned()),
         interval: 9,
         settle: 0,
+        depth: 3,
         then: Then { record: false, scan: true, passes: false },
     }
 }

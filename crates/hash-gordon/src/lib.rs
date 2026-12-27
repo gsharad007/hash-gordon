@@ -17,6 +17,7 @@ mod icons;
 mod lanes;
 mod native;
 mod online;
+mod origin;
 mod places;
 mod plan;
 mod registry;

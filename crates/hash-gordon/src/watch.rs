@@ -136,7 +136,8 @@ impl Watch<'_> {
 
     fn ready(&mut self) -> Vec<Stamp> {
         let places = places(&self.settings, self.outside.env);
-        let found = places.iter().flat_map(|(_, folder)| folder::scan(folder)).collect();
+        let folders = places.iter().map(|(_, folder)| folder.as_path());
+        let found = folder::all(folders, self.settings.depth);
         let moment = Moment { now: clock::seconds(), settle: self.settings.settle };
         self.tracker.observe(moment, found)
     }

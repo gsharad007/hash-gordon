@@ -17,6 +17,8 @@ pub struct Settings {
     pub interval: u64,
     #[doc = include_str!("../docs/api/settings_settle.md")]
     pub settle: u64,
+    #[doc = include_str!("../docs/api/settings_depth.md")]
+    pub depth: u64,
     #[doc = include_str!("../docs/api/settings_then.md")]
     pub then: Then,
 }
@@ -37,7 +39,8 @@ impl Default for Settings {
         let (folders, key) = (Vec::new(), None);
         let (detect, online, paused) = (false, false, false);
         let then = Then { record: true, scan: true, passes: true };
-        Self { folders, detect, online, paused, key, interval: 5, settle: 30, then }
+        let (interval, settle, depth) = (5, 30, 8);
+        Self { folders, detect, online, paused, key, interval, settle, depth, then }
     }
 }
 
@@ -60,6 +63,7 @@ impl Settings {
         fields.insert("key".to_owned(), json!(self.key));
         fields.insert("interval".to_owned(), json!(self.interval));
         fields.insert("settle".to_owned(), json!(self.settle));
+        fields.insert("depth".to_owned(), json!(self.depth));
         format!("{:#}\n", Value::Object(fields))
     }
 
@@ -75,10 +79,14 @@ impl Settings {
             "folders" => self.folders = texts(value)?,
             "key" => return self.keyed(value),
             "interval" => self.interval = value.as_u64().filter(|&seconds| seconds > 0)?,
-            "settle" => self.settle = value.as_u64()?,
+            "settle" | "depth" => *self.count(name) = value.as_u64()?,
             _ => return self.switch(name, value),
         }
         Some(())
+    }
+
+    const fn count(&mut self, name: &str) -> &mut u64 {
+        if name.len() == 5 { &mut self.depth } else { &mut self.settle }
     }
 
     fn keyed(&mut self, value: &Value) -> Option<()> {

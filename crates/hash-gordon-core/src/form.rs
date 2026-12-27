@@ -60,10 +60,14 @@ impl Submitted {
             "folders" => self.settings.folders = lines(value),
             "key" => self.settings.key = lines(value).into_iter().next(),
             "interval" => self.settings.interval = value.parse().ok().filter(|&one| one > 0)?,
-            "settle" => self.settings.settle = value.parse().ok()?,
+            "settle" | "depth" => *self.count(name) = value.parse().ok()?,
             _ => return self.tick(name),
         }
         Some(())
+    }
+
+    const fn count(&mut self, name: &str) -> &mut u64 {
+        if name.len() == 5 { &mut self.settings.depth } else { &mut self.settings.settle }
     }
 
     fn tick(&mut self, name: &str) -> Option<()> {

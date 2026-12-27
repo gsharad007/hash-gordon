@@ -16,7 +16,7 @@ usage: hash-gordon verify <file> [options]
         hash-gordon browser install | remove
         hash-gordon icons install | remove
 watch options: --folder <dir> (repeatable), --detect, --online, --key <pubkey>, --history <path>,
-    --interval <seconds>, --settle <seconds>, --once
+    --interval <seconds>, --settle <seconds>, --depth <levels of subfolders>, --once
 verify options:
     --checksums <list>  compare with this checksum list too, besides those beside the file
     --expect <hex>      compare with this hash

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::{
     Algorithm, Hasher, Mark, Note, Origin, Proof, Verdict, Why, dated, describes, ico, is_record,
-    listed, mime_package, svg,
+    listed, may_describe, mime_package, shown_address, svg, zone_address,
 };
 
 #[test]
@@ -86,5 +86,28 @@ fn every_mark_has_its_own_icon() {
     for mark in Mark::ALL {
         let key = mark.key();
         assert!(package.contains(&format!("<glob pattern=\"*.hg-{key}\"/>")), "{package}");
+    }
+}
+
+#[test]
+fn a_download_mark_gives_its_web_address_without_secrets() {
+    let zone = "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.org/a\r\n";
+    assert_eq!(zone_address(zone), Some("https://example.org/a"));
+    for none in ["", "HostUrl=about:internet", "ReferrerUrl=https://x.org/"] {
+        assert_eq!(zone_address(none), None, "{none}");
+    }
+    let secret = "https://me:pw@example.org/a/b?token=1#part";
+    assert_eq!(shown_address(secret), "https://example.org/a/b");
+    assert_eq!(shown_address("http://x.org"), "http://x.org");
+    assert_eq!(shown_address("odd?x"), "odd");
+}
+
+#[test]
+fn only_names_that_could_be_lists_or_signatures_are_looked_into() {
+    for name in ["a.sha256", "SHA256SUMS", "checksums.txt", "a.md5sum", "a.asc", "a.zip.minisig"] {
+        assert!(may_describe(name), "{name}");
+    }
+    for name in ["a.iso", "notes.txt", "setup.exe", "sha256"] {
+        assert!(!may_describe(name), "{name}");
     }
 }

@@ -41,3 +41,11 @@ pub fn describes<'a>(candidate: &str, names: &'a BTreeSet<String>) -> BTreeSet<&
     let far: Vec<&str> = near.iter().flat_map(|name| about(name)).collect();
     near.into_iter().chain(far).filter(|name| *name != candidate).collect()
 }
+
+#[doc = include_str!("../docs/api/may_describe.md")]
+#[must_use]
+pub fn may_describe(name: &str) -> bool {
+    let ending = name.strip_suffix(".txt").unwrap_or(name).rsplit_once('.').map(|(_, end)| end);
+    let signature = name.rsplit_once('.').is_some_and(|(_, end)| SIGNATURE_ENDINGS.contains(&end));
+    signature || ending.is_some_and(names_an_algorithm) || shared(&name.to_ascii_lowercase())
+}

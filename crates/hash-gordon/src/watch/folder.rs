@@ -1,9 +1,11 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, DirEntry};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use hash_gordon_core::{Name, SIGNATURE_ENDINGS, Stamp, describes, is_record, listed, unfinished};
+use hash_gordon_core::{
+    Name, SIGNATURE_ENDINGS, Stamp, describes, is_record, listed, may_describe, unfinished,
+};
 
 const LARGEST_LIST: u64 = 1 << 20;
 
@@ -17,11 +19,31 @@ fn names(entries: &[DirEntry]) -> BTreeSet<String> {
     entries.iter().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect()
 }
 
-pub(super) fn scan(folder: &Path) -> Vec<Stamp> {
+// WHY: watched folders may hold one another, and a file seen twice would never be still
+pub(super) fn all<'a>(folders: impl Iterator<Item = &'a Path>, depth: u64) -> Vec<Stamp> {
+    let found = folders.flat_map(|folder| scan(folder, depth));
+    let once: BTreeMap<String, Stamp> = found.map(|stamp| (stamp.path.clone(), stamp)).collect();
+    once.into_values().collect()
+}
+
+fn scan(folder: &Path, depth: u64) -> Vec<Stamp> {
     let entries = entries(folder);
     let names = names(&entries);
-    let finished = |entry: &&DirEntry| !unfinished(&entry.file_name().to_string_lossy(), &names);
-    entries.iter().filter(finished).filter_map(stamp).collect()
+    let wanted = finished(&entries, &names);
+    let files = wanted.iter().copied().filter_map(stamp);
+    files.chain(below(&wanted, depth)).collect()
+}
+
+fn finished<'a>(entries: &'a [DirEntry], names: &BTreeSet<String>) -> Vec<&'a DirEntry> {
+    let done = |entry: &&DirEntry| !unfinished(&entry.file_name().to_string_lossy(), names);
+    entries.iter().filter(done).collect()
+}
+
+// WHY: the entry's own type is used, so that a link cannot lead the walk away or in circles
+fn below(entries: &[&DirEntry], depth: u64) -> Vec<Stamp> {
+    let Some(deeper) = depth.checked_sub(1) else { return Vec::new() };
+    let folders = entries.iter().filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()));
+    folders.flat_map(|entry| scan(&entry.path(), deeper)).collect()
 }
 
 fn stamp(entry: &DirEntry) -> Option<Stamp> {
@@ -33,13 +55,15 @@ fn stamp(entry: &DirEntry) -> Option<Stamp> {
 
 // WHY: a checksum list or signature is evidence about other downloads rather than one to check
 pub(super) fn covered(path: &Path) -> Vec<String> {
-    let (Some(folder), Some(own)) = (path.parent(), path.file_name().and_then(|own| own.to_str()))
-    else {
-        return Vec::new();
-    };
+    let Some((folder, own)) = listing(path) else { return Vec::new() };
     let names = names(&entries(folder));
     let near = describes(own, &names).into_iter().filter(|other| speaks(path, own, other));
     near.map(|other| folder.join(other).to_string_lossy().into_owned()).collect()
+}
+
+fn listing(path: &Path) -> Option<(&Path, &str)> {
+    let own = path.file_name()?.to_str().filter(|own| may_describe(own))?;
+    Some((path.parent()?, own))
 }
 
 fn speaks(path: &Path, own: &str, other: &str) -> bool {

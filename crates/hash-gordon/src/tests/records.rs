@@ -131,3 +131,46 @@ fn icons_are_installed_and_removed_on_request() {
     }
     assert_eq!(heard(&["icons"], &Scan::Absent).report.code, 3);
 }
+
+#[test]
+fn subfolders_are_watched_as_deep_as_set_and_hidden_ones_left_alone() {
+    let desk = downloads();
+    for folder in ["in/one/two", "in/.hidden", "in/half.part"] {
+        fs::create_dir_all(desk.path(folder)).expect("folders");
+        fs::write(desk.path(&format!("{folder}/file")), "x").expect("written");
+    }
+    let text = watched(&desk, &Scan::Absent).report.text;
+    assert_eq!(text.lines().count(), 2, "app and one/two/file: {text}");
+    assert!(Path::new(&desk.path("in/one/two/file.hg-unverified")).is_file());
+    fs::write(desk.path("in/one/two/new"), "y").expect("written");
+    let (folder, history) = (desk.path("in"), desk.path("history.tsv"));
+    let shallow = ["watch", "--folder", &folder, "--history", &history, "--settle", "0", "--once"];
+    let seen = heard(&[&shallow[..], &["--depth", "1"]].concat(), &Scan::Absent);
+    assert_eq!(seen.report.text, "", "too deep");
+}
+
+#[test]
+fn a_folder_watched_twice_still_has_its_files_checked() {
+    let desk = downloads();
+    fs::create_dir(desk.path("in/sub")).expect("a folder");
+    fs::write(desk.path("in/sub/file"), "x").expect("written");
+    let (folder, sub, history) = (desk.path("in"), desk.path("in/sub"), desk.path("h.tsv"));
+    let args = ["watch", "--folder", &folder, "--folder", &sub, "--history", &history];
+    let text = heard(&[&args[..], &["--settle", "0", "--once"]].concat(), &Scan::Absent);
+    assert_eq!(text.report.text.lines().count(), 2, "{}", text.report.text);
+}
+
+#[cfg(unix)]
+#[test]
+fn where_a_download_came_from_is_noted_and_asked_only_online() {
+    let desk = downloads();
+    let address = "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz?t=secret";
+    xattr::set(desk.path("in/app"), "user.xdg.origin.url", address.as_bytes()).expect("marked");
+    watched(&desk, &Scan::Absent);
+    let record = read(&desk, "in/app.hg-unverified");
+    assert!(
+        record.contains("# downloaded from https://registry.npmjs.org/left-pad/-/"),
+        "{record}"
+    );
+    assert!(!record.contains("secret") && !record.contains("npm:"), "{record}");
+}

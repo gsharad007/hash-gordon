@@ -2,9 +2,9 @@ use std::fs::{self, File};
 use std::io::{self, Write as _};
 use std::path::Path;
 
-use hash_gordon_core::{Mark, Note, Then};
+use hash_gordon_core::{Mark, Note, Then, shown_address};
 
-use crate::{Outcome, Outside, Scan, clock, emblem, report};
+use crate::{Outcome, Outside, Scan, clock, emblem, origin, report};
 
 pub(crate) struct Said {
     pub(crate) word: &'static str,
@@ -41,10 +41,17 @@ impl Said {
     }
 }
 
+fn noted(file: &Path, outcome: &Outcome) -> Said {
+    let mut said = said(outcome);
+    let line = |address: String| format!("downloaded from {}\n", shown_address(&address));
+    said.details.extend(origin::of(file).map(line));
+    said
+}
+
 pub(crate) type Checked<'a> = (&'a Path, &'a Outcome);
 
 pub(crate) fn after(outside: &Outside<'_>, (file, outcome): Checked<'_>, then: Then) -> Said {
-    let mut said = said(outcome);
+    let mut said = noted(file, outcome);
     if then.scan {
         said.scanned((outside.scan)(file));
     }

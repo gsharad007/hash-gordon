@@ -44,7 +44,8 @@ fn paths(wanted: &Watching) -> Result<Vec<String>, String> {
 }
 
 fn times(wanted: &Watching) -> Vec<String> {
-    let given = [("--interval", wanted.interval), ("--settle", wanted.settle)];
+    let (interval, settle) = (("--interval", wanted.interval), ("--settle", wanted.settle));
+    let given = [interval, settle, ("--depth", wanted.depth)];
     let pair = |(option, time): (&str, Option<u64>)| {
         time.map(|time| [option.to_owned(), time.to_string()])
     };

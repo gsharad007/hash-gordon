@@ -41,5 +41,6 @@ fn overridden(wanted: &Watching, mut settings: Settings) -> Settings {
     settings.key = key.or(settings.key);
     settings.interval = wanted.interval.unwrap_or(settings.interval);
     settings.settle = wanted.settle.unwrap_or(settings.settle);
+    settings.depth = wanted.depth.unwrap_or(settings.depth);
     settings
 }

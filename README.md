@@ -74,7 +74,14 @@ that changes each start. It sets the folders, a publisher's key, the times, and:
 - **Ask CIRCL online**: sends each download's SHA-256. Off unless you turn it on.
 
 It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden and partly
-downloaded files alone. A folder watched for the first time has all its files checked. Each result
+downloaded files alone. Subfolders are looked into eight levels down (the setting, or `--depth`; 0
+for none), following no links. A folder watched for the first time has all its files checked, so an
+unpacked archive under `Downloads` gets a record beside each of its files: set the depth to 0 or
+turn records off if that is in the way.
+
+Where Windows or the browser marked a file with the address it came from (the `Zone.Identifier`
+stream, or the `user.xdg.origin.url` attribute that Chrome sets), the record shows it without its
+query, and with online asking on that server is asked about the file. Each result
 is one line of `watch.tsv` beside the history. A failed check, a malware indication or a file it
 could not check raises an urgent desktop notification, and a pass an ordinary one.
 
@@ -128,9 +135,11 @@ signed package, which there is not yet. `hash-gordon browser remove` unregisters
 What none of this does:
 
 - Nothing is held back: you can open a download before it has been checked.
-- Folders are not searched below their first level.
 - A change that keeps both size and modification time goes unnoticed by the watcher.
-- Only the extension knows where a file came from.
+- It does not sit inside the system's own download checks. On Windows that takes a COM library
+  registered with the antivirus interfaces, on Linux a service with root rights. The watcher sees a
+  file after it is written, wherever in a watched folder that happens.
+- A file that neither the system nor the browser marked has no known address.
 - There is no macOS startup entry. The Windows icon, startup entry, notification and browser
   registration are not tested on a real desktop.
 - A browser installed as a Flatpak or Snap cannot start the helper.

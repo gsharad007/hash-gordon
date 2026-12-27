@@ -11,6 +11,8 @@
 - A record file beside each download, with every hash, every source and the verdict, its own icon
   in the file manager, a notification for passes and failures, and an antivirus scan. `verify`
   takes `--record` and `--scan`.
+- Subfolders are watched too, and the address a download was marked with is noted and, when online,
+  asked.
 - Finding where download apps save, with `--detect` or the setting, and `hash-gordon detect`.
 - A LibreWolf and Firefox extension, registered with `hash-gordon browser install`.
 - The whole check is a library call, `hash_gordon::verify`.
