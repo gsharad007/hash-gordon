@@ -1,0 +1,3 @@
+#!/bin/sh
+# usage: stands in for reg and notes what it was asked, beside itself
+printf '%s\n' "$*" >> "$0.ran"

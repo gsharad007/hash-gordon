@@ -7,8 +7,8 @@ use super::Desk;
 use super::watching::downloads;
 use crate::{Outside, Report, Scan, run};
 
-struct Seen {
-    report: Report,
+pub(super) struct Seen {
+    pub(super) report: Report,
     alerts: Vec<String>,
     scanned: usize,
     icons: Vec<bool>,
@@ -37,7 +37,7 @@ fn heard(args: &[&str], scan: &Scan) -> Seen {
     Seen { report, alerts: alerts.into_inner(), scanned, icons }
 }
 
-fn watched(desk: &Desk, scan: &Scan) -> Seen {
+pub(super) fn watched(desk: &Desk, scan: &Scan) -> Seen {
     let (folder, history) = (desk.path("in"), desk.path("history.tsv"));
     let args = ["watch", "--folder", &folder, "--history", &history, "--settle", "0", "--once"];
     heard(&args, scan)

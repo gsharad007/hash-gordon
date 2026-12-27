@@ -12,7 +12,14 @@ type Share<'s> = (SyncSender<Piece>, ScopedJoinHandle<'s, Fingerprint>);
 
 pub(crate) fn hashed<T>(drive: impl FnOnce(&mut dyn FnMut(&[u8])) -> T) -> (T, Fingerprint) {
     let cores = thread::available_parallelism().map_or(1, usize::from);
-    if cores > 1 { shared(cores, drive) } else { inline(drive) }
+    match split_over(cores) {
+        Some(parts) => shared(parts, drive),
+        None => inline(drive),
+    }
+}
+
+fn split_over(cores: usize) -> Option<usize> {
+    (cores > 1).then_some(cores)
 }
 
 // WHY: with one core a second thread only adds a copy of every piece
@@ -59,7 +66,12 @@ fn finished(worker: ScopedJoinHandle<'_, Fingerprint>) -> Fingerprint {
 mod tests {
     use hash_gordon_core::Hasher;
 
-    use super::{inline, shared};
+    use super::{inline, shared, split_over};
+
+    #[test]
+    fn only_more_than_one_core_is_split_over() {
+        assert_eq!([1, 2, 8].map(split_over), [None, Some(2), Some(8)]);
+    }
 
     #[test]
     fn any_number_of_shares_gives_the_same_fingerprint() {

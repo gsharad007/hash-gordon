@@ -54,3 +54,35 @@ fn opening_runs_the_users_program() {
         assert_eq!(opened_by_a_copy_of_this_test().unwrap_or_default(), "the-page\n");
     }
 }
+
+fn with_stand_ins(args: &[&str], folder: &std::path::Path) -> io::Result<(String, String)> {
+    let fakes = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/programs");
+    let ran = folder.join("ran");
+    let done = Command::new(env!("CARGO_BIN_EXE_hash-gordon"))
+        .args(args)
+        .env_clear()
+        .env("PATH", [fakes, "/usr/bin", "/bin"].join(":"))
+        .env("HOME", folder)
+        .env("HASH_GORDON_RAN", &ran)
+        .output()?;
+    let said = String::from_utf8_lossy(&done.stdout).into_owned();
+    Ok((said, fs::read_to_string(ran).unwrap_or_default()))
+}
+
+#[test]
+fn installing_icons_tells_the_desktop_to_look_again() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let (said, ran) = with_stand_ins(&["icons", "install"], folder.path()).expect("run");
+    assert!(said.contains("record file icons installed: "), "{said}");
+    assert!(ran.contains("update-mime-database ") && ran.contains("gtk-update-icon-cache "));
+}
+
+#[test]
+fn a_record_puts_an_emblem_on_its_download() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let file = folder.path().join("app");
+    fs::write(&file, "abc").expect("written");
+    let file = file.to_string_lossy();
+    let (_, ran) = with_stand_ins(&["verify", &file, "--record"], folder.path()).expect("run");
+    assert!(ran.contains(&format!("gio set -t unset {file} metadata::emblems")), "{ran}");
+}

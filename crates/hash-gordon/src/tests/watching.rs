@@ -87,7 +87,11 @@ fn a_download_is_recorded_once_across_restarts() {
     let session = Session { desk: &desk, rounds: 9 };
     let first = session.watch(&["--once"]);
     assert_eq!((first.report.code, first.pauses), (0, vec![5]), "{}", first.report.text);
-    assert!(first.alerts.iter().all(|one| one.starts_with("UNVERIFIED ")), "{:?}", first.alerts);
+    assert!(
+        matches!(&*first.alerts, [one] if one.starts_with("UNVERIFIED ")),
+        "{:?}",
+        first.alerts
+    );
     assert!(Path::new(&desk.path("in/app.hg-unverified")).is_file(), "a record beside it");
     assert_eq!(session.watch(&["--once"]).report.text, "", "already dealt with");
     assert_eq!(log(&desk).lines().count(), 1, "one line");

@@ -150,6 +150,8 @@ fn checksum_lists_are_known_by_name() {
 #[cfg(test)]
 mod desk;
 #[cfg(test)]
+mod drawn;
+#[cfg(test)]
 mod judging;
 #[cfg(test)]
 mod marks;

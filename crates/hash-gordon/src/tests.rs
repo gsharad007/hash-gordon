@@ -190,6 +190,7 @@ mod codes;
 mod desk;
 mod menu;
 mod page;
+mod rechecks;
 mod records;
 mod sources;
 mod watching;

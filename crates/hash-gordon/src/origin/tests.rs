@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
@@ -15,16 +15,18 @@ fn download() -> (TempDir, PathBuf) {
 }
 
 // WHY: NTFS takes this name as a stream of the file, and elsewhere it is a file of its own
-fn zoned(folder: &TempDir) {
+fn zoned(file: &Path) {
     let zone = format!("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={ADDRESS}\r\n");
-    fs::write(folder.path().join("a:Zone.Identifier"), zone).expect("marked");
+    let mut stream = file.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    fs::write(stream, zone).expect("marked");
 }
 
 #[test]
 fn the_mark_windows_puts_on_a_download_is_read() {
-    let (folder, file) = download();
+    let (_folder, file) = download();
     assert_eq!(zone_stream(&file), None);
-    zoned(&folder);
+    zoned(&file);
     assert_eq!(zone_stream(&file).as_deref(), Some(ADDRESS));
 }
 

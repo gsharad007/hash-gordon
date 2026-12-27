@@ -48,6 +48,8 @@ fn the_log_reads_back_and_errors_are_not_dealt_with() {
     assert_eq!(Record::read(&good.line()), Some(good.clone()), "reads back");
     let log = [good.line(), failed.line(), "half".to_owned()].concat();
     let mut tracker = Tracker::read(&log).expect("readable");
+    assert_eq!(tracker.checked("a\tb"), Some(&good.stamp), "kept");
+    assert_eq!(tracker.checked("c"), None, "an error is not dealt with");
     let both = [good.stamp, failed.stamp.clone()];
     tracker.observe(at(100), both.to_vec());
     assert_eq!(tracker.observe(at(110), both.to_vec()), [failed.stamp], "only the error again");

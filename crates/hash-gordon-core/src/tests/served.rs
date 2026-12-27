@@ -11,6 +11,14 @@ fn a_form_decodes_and_fills_the_settings() {
     assert!(!read.settings.online && !read.settings.paused, "not ticked");
     let all = Submitted::read("online=on&paused=on&key=%2Fk").expect("well formed");
     assert!(all.settings.online && all.settings.paused && !all.autostart, "ticked");
+    let then = |body: &str| {
+        let then = Submitted::read(body).expect("well formed").settings.then;
+        [then.record, then.scan, then.passes]
+    };
+    assert_eq!(then(""), [false; 3]);
+    assert_eq!(then("record=on"), [true, false, false]);
+    assert_eq!(then("scan=on"), [false, true, false]);
+    assert_eq!(then("passes=on"), [false, false, true]);
     assert_eq!(all.settings.key.as_deref(), Some("/k"));
     for bad in ["x=1", "interval=0", "interval=a", "settle=-1", "key=%", "key=%z1", "key=%ff"] {
         assert_eq!(Submitted::read(bad), None, "{bad}");
@@ -51,6 +59,9 @@ fn the_page_shows_what_it_is_given_and_nothing_runs() {
         "name=\"online\"> ",
         "name=\"paused\" checked",
         "name=\"autostart\" checked",
+        "name=\"record\"> ",
+        "name=\"scan\" checked",
+        "name=\"passes\"> ",
         "value=\"9\"",
         "value=\"0\"",
         "value=\"/k.pub\"",

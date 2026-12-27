@@ -15,15 +15,12 @@ fn zone_stream(file: &Path) -> Option<String> {
     zone_address(&zone).map(str::to_owned)
 }
 
-#[cfg(not(unix))]
-const fn attribute(_: &Path) -> Option<String> {
-    None
-}
-
-#[cfg(unix)]
 fn attribute(file: &Path) -> Option<String> {
-    let value = xattr::get(file, "user.xdg.origin.url").ok().flatten()?;
-    String::from_utf8(value).ok().filter(|address| hash_gordon_core::web_address(address))
+    #[cfg(unix)]
+    let value = xattr::get(file, "user.xdg.origin.url").ok().flatten();
+    #[cfg(not(unix))]
+    let value = file.to_str().and(None::<Vec<u8>>);
+    String::from_utf8(value?).ok().filter(|address| hash_gordon_core::web_address(address))
 }
 
 #[cfg(test)]

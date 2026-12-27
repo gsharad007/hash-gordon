@@ -63,7 +63,7 @@ pub(crate) fn after(outside: &Outside<'_>, (file, outcome): Checked<'_>, then: T
 
 fn recorded(file: &Path, outcome: &Outcome, said: &mut Said) {
     match written(file, &text(file, outcome, said), said.mark) {
-        Ok(()) => emblem::set(file, said.mark),
+        Ok(()) => emblem::set(Path::new("gio"), file, said.mark),
         Err(error) => said.details.push(format!("record not written: {error}\n")),
     }
 }

@@ -33,3 +33,15 @@ fn windows_gets_icon_files_and_associations() {
     windows_icons(&env, bad, false).expect("removing keys that are not there is no error");
     assert!(!icon.exists());
 }
+
+#[test]
+fn removing_deletes_both_keys_of_every_mark() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let env = home(folder.path());
+    let reg = folder.path().join("reg");
+    let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/programs/reg");
+    std::os::unix::fs::symlink(fake, &reg).expect("linked");
+    windows_icons(&env, &reg, false).expect("removed");
+    let said = std::fs::read_to_string(folder.path().join("reg.ran")).expect("run");
+    assert_eq!(said.lines().filter(|line| line.starts_with("delete HKCU")).count(), 8, "{said}");
+}
