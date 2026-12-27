@@ -1,0 +1,6 @@
+name = "hash_gordon"
+defaultTargets = ["HashGordon"]
+
+[[lean_lib]]
+name = "HashGordon"
+srcDir = "proofs"

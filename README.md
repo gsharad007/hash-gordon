@@ -148,6 +148,22 @@ What none of this does:
   registration are not tested on a real desktop.
 - A browser installed as a Flatpak or Snap cannot start the helper.
 
+## Proofs
+
+`proofs/` states the verdict rules in Lean 4 and proves, among others, that a source with another
+hash always fails the file, that nothing is `VERIFIED` without a signature, that MD5 and SHA-1 and
+the hash databases alone never corroborate, that the order of sources does not matter and that exit
+status 0 means verified and not flagged. A test runs the Rust code on every case with up to two
+sources and compares each answer with the model's, so the two cannot drift apart unnoticed there.
+
+The proofs are about those rules. They say nothing about reading files, parsing lists, hashing,
+signature checking or the network: tests, fuzzing and the other checks are what cover those.
+
+```bash
+scripts/setup-lean.sh
+scripts/check/lean.sh
+```
+
 ## License
 
 [Hash Gordon No-AI License 1.0](LICENSE): MIT terms plus a ban on AI training and AI access.

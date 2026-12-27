@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: source scripts/lib.sh (tracked lists files git sees that exist; need fails when a tool is missing; held_public says whether the repo is public; default_base names the default branch; as_owner runs git as the repo owner; retry runs a download again after a pause, three tries in all; toolchain installs a Rust toolchain so, or with --pinned the one rust-toolchain.toml pins, removing a half-installed one between tries)
 set -euo pipefail
-for bin in .tools/bin .tools/Scripts quality/node/node_modules/.bin; do
+for bin in .tools/bin .tools/lean/bin .tools/Scripts quality/node/node_modules/.bin; do
   [ ! -d "$bin" ] || PATH="$PWD/$bin:$PATH"
 done
 tracked() {

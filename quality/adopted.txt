@@ -1,5 +1,10 @@
 from	d248b585d23f0df0d9f14df987364f4c167778ec2dfdf4d05328e7bf46a737f1	d248b58
 take	.
+take	quality/lean-axioms.txt
+take	quality/theorems.txt
+take	scripts/check/lean.sh
+take	scripts/lean_axioms.py
+take	scripts/test_lean_axioms.py
 file	4834874824bf9078008e9d19c790406d5ccdc79678734598f0c95ac6f94e0376	.cargo/mutants.toml
 file	02d50ee0609fcd5143007175329394b271bc548670cfc9926cbddf80edbb5790	.clang-format
 file	99e874e737b710e72ca60d0673f6941643aaca767971950251e9258ed5a2c6da	.clang-tidy

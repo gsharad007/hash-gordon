@@ -8,7 +8,7 @@ trap 'rm -rf "$scratch"' EXIT
 export CARGO_TARGET_DIR=$scratch/target
 # WHY: CI colours cargo output, so a check that reads it must work coloured on a laptop too
 export CARGO_TERM_COLOR=always
-export PATH="$root/.tools/bin:$root/quality/node/node_modules/.bin:$PATH"
+export PATH="$root/.tools/bin:$root/.tools/lean/bin:$root/quality/node/node_modules/.bin:$PATH"
 copy() {
   local into=$1
   shift

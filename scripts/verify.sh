@@ -7,7 +7,7 @@ source scripts/lib.sh
 group=${1:-full}
 base=${2:-$(default_base)}
 fast="fmt ascii markers comments prose logging modes shell python actions sizes skips spaces wiring pr secrets private code-only spelling toml markdown yaml editorconfig complexity dupes patterns semgrep deviations pins changelog"
-full="$fast selftest features toolchain msrv levels unsafe clippy purity test doc fuzz coverage ratchet machete deny audit vet semver snapshots miri loom mutants"
+full="$fast selftest features toolchain msrv levels unsafe clippy purity test doc fuzz coverage ratchet machete deny audit vet semver snapshots miri loom lean mutants"
 deep="fuzz mutants kani reproducible hardening scorecard"
 case "$group" in
   fast) checks=$fast ;;

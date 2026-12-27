@@ -186,6 +186,7 @@ fn a_damaged_key_or_signature_is_an_error_that_says_which() {
 #[cfg(unix)]
 mod autostart;
 mod browser;
+mod codes;
 mod desk;
 mod menu;
 mod page;

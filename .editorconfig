@@ -8,7 +8,7 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
-[{*.{sh,yml,yaml,json,toml,md,feature},.clang-format,.clang-tidy}]
+[{*.{sh,yml,yaml,json,toml,md,feature,lean},.clang-format,.clang-tidy}]
 indent_size = 2
 
 [{.githooks/*,go.mod,go.sum}]
@@ -21,6 +21,9 @@ indent_size = 4
 tab_width = 4
 
 [*.md]
+indent_size = unset
+
+[lake-manifest.json]
 indent_size = unset
 
 [LICENSE]
