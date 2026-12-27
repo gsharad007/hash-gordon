@@ -58,9 +58,12 @@ fn opening_runs_the_users_program() {
 fn with_stand_ins(args: &[&str], folder: &std::path::Path) -> io::Result<(String, String)> {
     let fakes = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/programs");
     let ran = folder.join("ran");
-    let done = Command::new(env!("CARGO_BIN_EXE_hash-gordon"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_hash-gordon"));
+    for set in ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"] {
+        command.env_remove(set);
+    }
+    let done = command
         .args(args)
-        .env_clear()
         .env("PATH", [fakes, "/usr/bin", "/bin"].join(":"))
         .env("HOME", folder)
         .env("HASH_GORDON_RAN", &ran)
