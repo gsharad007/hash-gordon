@@ -16,7 +16,7 @@ pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
 }
 
 pub(crate) fn open(path: &Path) -> Result<File, String> {
-    File::open(path).map_err(|error| told(path, &error))
+    held::regular(path).and_then(File::open).map_err(|error| told(path, &error))
 }
 
 pub(crate) fn pieces(from: &mut dyn Read, each: &mut dyn FnMut(&[u8])) -> io::Result<()> {

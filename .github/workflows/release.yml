@@ -19,6 +19,7 @@ env:
 jobs:
   kind:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
     steps:
@@ -29,6 +30,7 @@ jobs:
   extension:
     if: github.ref_type == 'tag' || inputs.sign
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -51,6 +53,7 @@ jobs:
           - { os: linux, runner: ubuntu-24.04, exe: "" }
           - { os: windows, runner: windows-latest, exe: ".exe" }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -91,6 +94,7 @@ jobs:
     if: always() && github.ref_type == 'tag' && needs.kind.result == 'success' && (needs.package.result == 'success' || needs.kind.outputs.kind == 'source')
     needs: [kind, package]
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
     env:

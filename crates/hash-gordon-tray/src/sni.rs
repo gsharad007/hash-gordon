@@ -93,12 +93,12 @@ fn picture(paused: bool) -> ksni::Icon {
     ksni::Icon { width: SIDE, height: SIDE, data: rows.flatten().collect() }
 }
 
-pub(crate) fn show(desk: &Desk, events: Sender<Event>) -> Option<Refresh> {
+pub(crate) fn show(desk: &Desk, events: Sender<Event>) -> Result<Refresh, ksni::Error> {
     let autostart = desk.autostarts(&|name| std::env::var_os(name));
     let icon = Icon { events, paused: desk.paused(), autostart };
-    let handle = icon.spawn().ok()?;
+    let handle = icon.spawn()?;
     let desk = desk.clone();
-    Some(Box::new(move || refresh(&handle, &desk)))
+    Ok(Box::new(move || refresh(&handle, &desk)))
 }
 
 fn refresh(handle: &Handle<Icon>, desk: &Desk) {

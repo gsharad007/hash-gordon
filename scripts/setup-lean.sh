@@ -10,7 +10,7 @@ grep -qx "leanprover/lean4:v$version" lean-toolchain || { echo "lean-toolchain a
 [ ! -x .tools/lean/bin/lake ] || { echo "Lean is installed"; exit 0; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-retry curl --fail --silent --show-error --location --output "$work/lean.tar.zst" \
+retry curl --fail --silent --show-error --location --connect-timeout 30 --max-time 900 --output "$work/lean.tar.zst" \
     "https://github.com/leanprover/lean4/releases/download/v$version/lean-$version-linux.tar.zst"
 echo "$sha256  $work/lean.tar.zst" | sha256sum --check --quiet
 mkdir -p .tools/lean

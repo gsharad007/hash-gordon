@@ -71,6 +71,7 @@ fn found_list(path: PathBuf) -> Option<List> {
 
 fn beside(file: &Path) -> Vec<PathBuf> {
     let Some(name) = file.file_name().and_then(OsStr::to_str) else { return Vec::new() };
+    // WHY: a folder that cannot be listed has no lists to offer, and the file is still checked
     let entries = fs::read_dir(folder_of(file)).into_iter().flatten().flatten();
     let mut found: Vec<PathBuf> = entries
         .filter(|entry| entry.file_name().to_str().is_some_and(|other| lists(other, name)))

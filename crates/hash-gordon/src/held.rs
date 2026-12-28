@@ -19,10 +19,13 @@ pub(crate) fn text(path: &Path, most: u64) -> io::Result<String> {
     String::from_utf8(all).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
-// WHY: a pipe or a device beside a download would keep its reader waiting for ever
+// WHY: a pipe or a device would keep its reader waiting for ever
+pub(crate) fn regular(path: &Path) -> io::Result<&Path> {
+    let file = fs::metadata(path)?.is_file();
+    let other = || io::Error::new(io::ErrorKind::InvalidInput, "not a regular file");
+    file.then_some(path).ok_or_else(other)
+}
+
 pub(crate) fn beside(path: &Path) -> io::Result<Vec<u8>> {
-    if !fs::metadata(path)?.is_file() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    bytes(path, LARGEST_LIST)
+    bytes(regular(path)?, LARGEST_LIST)
 }

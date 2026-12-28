@@ -95,7 +95,8 @@ could not check raises an urgent desktop notification, and a pass an ordinary on
 
 On Linux the icon needs a tray that shows `StatusNotifierItem`s; GNOME needs the `AppIndicator`
 extension. Without a window system to look at, `hash-gordon watch` does the same in a terminal and
-`hash-gordon-watch` in the background.
+`hash-gordon-watch` in the background. Where the tray finds nowhere to
+put its icon, a notification says so and the watching goes on.
 
 ## What is left beside each download
 

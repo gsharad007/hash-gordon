@@ -61,3 +61,25 @@ fn a_form_that_is_not_understood_or_damaged_settings_are_said() {
     fs::write(history.with_file_name("settings.json"), "junk").expect("written");
     assert!(asked(&host, "GET", "").contains("not understood"), "said");
 }
+
+#[test]
+fn a_form_over_the_limit_is_refused_and_not_saved_cut_short() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let (host, history) = served(folder.path());
+    let mut stream = TcpStream::connect(&host).expect("connected");
+    let head = format!("POST /s HTTP/1.1\r\nHost: {host}\r\nContent-Length: 70000");
+    write!(stream, "{head}\r\n\r\n").expect("asked");
+    let mut said = String::new();
+    stream.read_to_string(&mut said).expect("answered");
+    assert!(said.contains(">Not saved.<"), "{said}");
+    assert!(!history.with_file_name("settings.json").exists(), "nothing written");
+}
+
+#[test]
+fn a_form_of_exactly_the_limit_is_saved() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let (host, history) = served(folder.path());
+    let body = format!("folders=/{}", "a".repeat((64 << 10) - 9));
+    assert!(asked(&host, "POST", &body).contains(">Saved.<"), "whole");
+    assert_eq!(plan::load(&history).expect("saved").folders.len(), 1);
+}

@@ -27,9 +27,9 @@ pub(crate) struct Site {
 }
 
 pub(crate) fn serve(listener: &TcpListener, site: &Site) {
-    for stream in listener.incoming().flatten() {
-        // WHY: a browser that hangs up is nothing to stop for
-        drop(site.answer(&stream));
+    for stream in listener.incoming() {
+        // WHY: a connection that fails, or a browser that hangs up, is nothing to stop for
+        drop(stream.and_then(|stream| site.answer(&stream)));
     }
 }
 
@@ -52,9 +52,7 @@ impl Site {
     }
 
     fn submitted(&self, reader: &mut dyn BufRead, length: usize) -> io::Result<&'static str> {
-        let mut body = vec![0; length.min(LARGEST_BODY)];
-        reader.read_exact(&mut body)?;
-        let form = String::from_utf8(body).ok().and_then(|body| Submitted::read(&body));
+        let form = sent(reader, length)?.and_then(|body| Submitted::read(&body));
         let saved = form.map(|form| self.apply(&form));
         Ok(match saved {
             Some(Ok(())) => "Saved.",
@@ -95,6 +93,16 @@ impl Site {
         let autostart = autostart::enabled(&*self.env);
         Page { settings, watched: &watched, recent: &recent, autostart, said }.html()
     }
+}
+
+// WHY: a form over the limit is refused whole, never saved cut short
+fn sent(reader: &mut dyn BufRead, length: usize) -> io::Result<Option<String>> {
+    if length > LARGEST_BODY {
+        return Ok(None);
+    }
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body)?;
+    Ok(String::from_utf8(body).ok())
 }
 
 fn recent(log: &std::path::Path) -> Vec<String> {

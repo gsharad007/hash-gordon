@@ -11,6 +11,7 @@ use crate::held;
 
 // WHY: our own records are never checked, and never believed
 fn entries(folder: &Path) -> Vec<DirEntry> {
+    // WHY: what cannot be listed or has just gone is passed over, and looked at again next time
     let all = fs::read_dir(folder).into_iter().flatten().flatten();
     all.filter(|entry| !is_record(&entry.file_name().to_string_lossy())).collect()
 }

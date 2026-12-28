@@ -18,7 +18,7 @@ export function emitter() {
     return { addListener, fire };
 }
 
-function local(stored) {
+export function local(stored) {
     return {
         get: async (name) => (name in stored ? { [name]: structuredClone(stored[name]) } : {}),
         set: async (values) => Object.assign(stored, structuredClone(values)),
