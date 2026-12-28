@@ -1,5 +1,7 @@
 use std::process::{Command, Stdio};
 
+use crate::waits::{self, QUICK};
+
 const SHOW: &str = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; \
         $n = New-Object System.Windows.Forms.NotifyIcon; \
         $i, $t = if ($env:HASH_GORDON_URGENT) { 'Warning', 'Warning' } \
@@ -17,7 +19,10 @@ pub fn alert(text: &str) {
 }
 
 fn shown(mut command: Command) -> std::io::Result<()> {
-    if cfg!(windows) { command.spawn().map(drop) } else { command.status().map(drop) }
+    if cfg!(windows) {
+        return command.spawn().map(drop);
+    }
+    waits::status(&mut command, QUICK).map(drop)
 }
 
 fn notifier(windows: bool, text: &str) -> Command {
@@ -60,7 +65,14 @@ pub fn quiet(command: &mut Command) -> &mut Command {
 
 #[doc = include_str!("../docs/api/open.md")]
 pub fn open(target: &str) {
-    drop(opener(cfg!(windows), target).spawn());
+    started(opener(cfg!(windows), target), &alert);
+}
+
+fn started(mut command: Command, told: &dyn Fn(&str)) {
+    if let Err(error) = command.spawn() {
+        let program = command.get_program().display();
+        told(&format!("ERROR: {program} could not be run: {error}"));
+    }
 }
 
 fn opener(windows: bool, target: &str) -> Command {
@@ -76,7 +88,7 @@ fn opener(windows: bool, target: &str) -> Command {
 mod tests {
     use std::process::Command;
 
-    use super::{notifier, opener};
+    use super::{notifier, opener, started};
 
     fn said(command: &Command) -> String {
         let args = command.get_args().map(|arg| arg.to_string_lossy().into_owned());
@@ -110,6 +122,15 @@ mod tests {
             assert!(said(&notifier(true, trouble)).ends_with("|1"), "{trouble}");
         }
         assert!(!said(&notifier(true, "VERIFIED a")).ends_with("|1"));
+    }
+
+    #[test]
+    fn a_program_that_cannot_be_run_is_told() {
+        let told = std::cell::RefCell::new(String::new());
+        let heard = |text: &str| told.borrow_mut().push_str(text);
+        started(Command::new("/nonexistent/opener"), &heard);
+        let told = told.borrow();
+        assert!(told.starts_with("ERROR: /nonexistent/opener could not be run"), "{told}");
     }
 
     #[test]

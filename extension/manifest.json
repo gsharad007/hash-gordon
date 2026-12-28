@@ -28,6 +28,7 @@
       "engine.js",
       "helper.js",
       "folder.js",
+      "stream.js",
       "again.js",
       "background.js"
     ]

@@ -5,11 +5,10 @@ use std::path::{Path, PathBuf};
 use hash_gordon_core::{Claim, Digest, Fingerprint, Found, Name, Origin, Source, listed, lists};
 
 use crate::files;
+use crate::held;
 use crate::online::{self, Fetch};
 use crate::signing;
 use crate::{Left, Request};
-
-const LARGEST_LIST: u64 = 1 << 20;
 
 pub(crate) struct Gathered {
     pub(crate) claim: Claim,
@@ -64,9 +63,9 @@ fn asked_list(path: &Path) -> Result<List, String> {
     Ok(List { path: path.to_owned(), bytes: files::bytes(path)?, asked: true, signed: false })
 }
 
+// WHY: a list that was only found beside the file is passed over when it cannot be one
 fn found_list(path: PathBuf) -> Option<List> {
-    let small = fs::metadata(&path).is_ok_and(|data| data.is_file() && data.len() <= LARGEST_LIST);
-    let bytes = small.then(|| fs::read(&path).ok()).flatten()?;
+    let bytes = held::beside(&path).ok()?;
     Some(List { path, bytes, asked: false, signed: false })
 }
 

@@ -1,7 +1,9 @@
 "use strict";
 
-async function showMode() {
-    document.getElementById("mode").textContent = await modeText();
+async function held(entry) {
+    const background = await browser.runtime.getBackgroundPage();
+    browser.runtime.connect();
+    background?.keepFolder(entry);
 }
 
 async function dropped(event) {
@@ -9,9 +11,7 @@ async function dropped(event) {
     const item = event.dataTransfer.items[0];
     const entry = item && item.webkitGetAsEntry();
     if (entry && entry.isDirectory) {
-        const background = await browser.runtime.getBackgroundPage();
-        browser.runtime.connect();
-        background.keepFolder(entry);
+        await held(entry);
     }
     await showMode();
 }

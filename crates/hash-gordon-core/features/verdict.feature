@@ -23,6 +23,13 @@ Feature: Judging a download
     When it is judged
     Then the verdict is unverified, unchanged since it was last seen
 
+  Scenario: A changed file that is accepted starts afresh
+    Given a download holding "ming"
+    And it was seen before holding "gordon"
+    And that change is accepted
+    When it is judged
+    Then the verdict is unverified, seen for the first time
+
   Scenario: A changed file fails even when its checksum list agrees
     Given a download holding "ming"
     And a checksum list naming the same bytes

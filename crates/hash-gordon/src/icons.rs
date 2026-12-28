@@ -6,6 +6,7 @@ use std::process::{Command, Stdio};
 use hash_gordon_core::{Mark, ico, mime_name, mime_package, svg};
 
 use crate::desktop::quiet;
+use crate::waits::{self, QUICK};
 use crate::{files, registry};
 
 type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
@@ -45,7 +46,7 @@ fn refreshed(data: &Path) {
     for (program, folder) in [types, icons] {
         let mut command = Command::new(program);
         command.arg(folder).stdout(Stdio::null()).stderr(Stdio::null());
-        drop(quiet(&mut command).status());
+        drop(waits::status(quiet(&mut command), QUICK));
     }
 }
 

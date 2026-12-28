@@ -107,6 +107,7 @@ struct Attendant<'a> {
     desk: &'a Desk,
     events: &'a Receiver<Event>,
     env: &'a dyn Fn(&str) -> Option<OsString>,
+    alert: &'a dyn Fn(&str),
     open: &'a dyn Fn(&str),
     changed: &'a dyn Fn(),
 }
@@ -130,8 +131,8 @@ impl Attendant<'_> {
         match event {
             Event::Settings => (self.open)(&self.desk.page),
             Event::Log => (self.open)(&self.log()),
-            Event::Pause => self.flip_pause(),
-            Event::Autostart => self.flip_autostart(),
+            Event::Pause => self.told(self.flip_pause()),
+            Event::Autostart => self.told(self.flip_autostart()),
             Event::Scan | Event::Quit => {}
         }
     }
@@ -140,20 +141,25 @@ impl Attendant<'_> {
         self.desk.history.with_file_name("watch.tsv").display().to_string()
     }
 
-    fn flip_pause(&self) {
-        let Ok(mut settings) = plan::load(&self.desk.history) else { return };
-        settings.paused = !settings.paused;
-        drop(plan::save(&self.desk.history, &settings));
+    // WHY: a choice from the menu has nowhere else to say that it did not take
+    fn told(&self, done: Result<(), String>) {
+        if let Err(why) = done {
+            (self.alert)(&format!("ERROR: {why}"));
+        }
     }
 
-    fn flip_autostart(&self) {
+    fn flip_pause(&self) -> Result<(), String> {
+        let mut settings = plan::load(&self.desk.history)?;
+        settings.paused = !settings.paused;
+        plan::save(&self.desk.history, &settings)
+    }
+
+    fn flip_autostart(&self) -> Result<(), String> {
         if autostart::enabled(self.env) {
-            drop(autostart::disable(self.env));
-        } else {
-            let words = [&self.desk.program, Path::new("--history"), &self.desk.history];
-            let words = words.map(|word| word.display().to_string());
-            drop(autostart::enable(&words, self.env));
+            return autostart::disable(self.env).map(drop);
         }
+        let words = [&self.desk.program, Path::new("--history"), &self.desk.history];
+        autostart::enable(&words.map(|word| word.display().to_string()), self.env).map(drop)
     }
 }
 
@@ -173,7 +179,8 @@ pub fn attend(
     (outside, hooks): (&Outside<'_>, &Hooks<'_>),
 ) -> Report {
     let Hooks { open, changed } = *hooks;
-    let attendant = Attendant { desk, events, env: outside.env, open, changed };
+    let (env, alert) = (outside.env, outside.alert);
+    let attendant = Attendant { desk, events, env, alert, open, changed };
     let pause = |how_long| attendant.wait(how_long);
     let args: Vec<OsString> = std::iter::once("watch".into()).chain(args.to_vec()).collect();
     run(&args, &Outside { pause: &pause, ..*outside })

@@ -49,7 +49,11 @@ What it does not do:
   where you got the key: a key from the server that served the file proves nothing.
 - A signature proves who signed, not that this is the release you asked for.
 - Sigstore and Windows Authenticode signatures are not read, and no key is remembered for you.
-- `gpgv` is run without a time limit. OpenPGP checks are not tested on Windows.
+- OpenPGP checks are not tested on Windows.
+
+Nothing is waited for or read without limit: a program it runs is stopped after 30 seconds (an
+antivirus scan after ten minutes), a list or signature over 16 MiB is refused and so is a history
+over 64 MiB.
 
 Every file name is remembered with its SHA-256, so the same name with new bytes fails until you pass
 `--accept-change`, which is logged beside the history. `--help` lists the options.
@@ -146,6 +150,10 @@ The extension checks each finished download the first way it can:
    The server is asked twice. A link that works only once still downloads, unchecked, and so does a
    form submission. "Save Link As" is not covered. It can be turned off on the setup page.
 
+Without the app, a file that differs from what its name held before is marked `FAILED`, and the
+extension's window has a button to accept the change. What a private window downloads is checked
+but neither listed nor remembered.
+
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.
 It asks nothing online until you turn that on. To try it from a clone:
 
@@ -200,7 +208,7 @@ What none of this does:
   file after it is written, wherever in a watched folder that happens.
 - A file that neither the system nor the browser marked has no known address.
 - There is no macOS startup entry. The Windows icon, startup entry, notification and browser
-  registration are not tested on a real desktop.
+  registration are not tested on a real desktop, and the installer only under Wine.
 - A browser installed as a Flatpak or Snap cannot start the helper.
 
 ## Proofs

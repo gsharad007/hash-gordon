@@ -13,6 +13,7 @@ mod emblem;
 mod entry;
 mod files;
 mod gather;
+mod held;
 mod icons;
 mod lanes;
 mod native;
@@ -26,6 +27,7 @@ mod request;
 mod signature;
 mod signing;
 mod site;
+mod waits;
 mod watch;
 mod watch_args;
 

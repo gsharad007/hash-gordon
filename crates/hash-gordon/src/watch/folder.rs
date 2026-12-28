@@ -7,7 +7,7 @@ use hash_gordon_core::{
     Name, SIGNATURE_ENDINGS, Stamp, describes, is_record, listed, may_describe, unfinished,
 };
 
-const LARGEST_LIST: u64 = 1 << 20;
+use crate::held;
 
 // WHY: our own records are never checked, and never believed
 fn entries(folder: &Path) -> Vec<DirEntry> {
@@ -72,8 +72,8 @@ fn speaks(path: &Path, own: &str, other: &str) -> bool {
 }
 
 fn named(list: &Path, other: &str) -> bool {
-    let small = fs::metadata(list).is_ok_and(|data| data.len() <= LARGEST_LIST);
-    let text = small.then(|| fs::read_to_string(list).ok()).flatten();
+    // WHY: a list that cannot be read names nothing, and the download is waited for no longer
+    let text = held::beside(list).ok().and_then(|bytes| String::from_utf8(bytes).ok());
     let found = text.zip(Name::new(other)).map(|(text, name)| listed(&text, name.text()));
     found.is_some_and(|found| found.is_ok_and(|found| !found.is_empty()))
 }

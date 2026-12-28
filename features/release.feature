@@ -31,3 +31,19 @@ Feature: Releasing a version other repos can pin
     When the copy releases 0.2.0
     Then its Cargo.toml sets the workspace version to 0.2.0 and keeps the dependency at 1.0
     And scripts/workspace.py version says 0.2.0 in the copy
+
+  Scenario: Packaging lists a checksum for every file it made, and for no other
+    Given a copy of this repo with a built program
+    When the copy packages it for linux
+    Then its checksums match the files made: .tar.gz
+    When the copy packages it for windows
+    Then its checksums match the files made: -setup.exe and .zip
+
+  Scenario: Installing on Linux starts it at login unless asked not to, and only for a folder it can name
+    Given a package for Linux
+    When it is installed under a home named plain
+    Then it starts at login
+    When it is installed under a home named quiet with --no-start
+    Then it does not start at login
+    When it is installed under a home named cash$
+    Then it does not start at login

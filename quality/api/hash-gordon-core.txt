@@ -309,9 +309,9 @@ pub struct hash_gordon_core::Hashed
 impl hash_gordon_core::Hashed
 pub fn hash_gordon_core::Hashed::answered(&mut self, usize, core::result::Result<core::option::Option<&str>, &str>)
 pub fn hash_gordon_core::Hashed::ask(&mut self, core::option::Option<&str>) -> &[hash_gordon_core::Query]
-pub fn hash_gordon_core::Hashed::judge(self, hash_gordon_core::Name, &mut hash_gordon_core::History) -> hash_gordon_core::Answer
-pub fn hash_gordon_core::Hashed::listed(&mut self, &str, &[u8], &hash_gordon_core::Name)
-pub const fn hash_gordon_core::Hashed::new(hash_gordon_core::Fingerprint) -> Self
+pub fn hash_gordon_core::Hashed::judge(self, &mut hash_gordon_core::History) -> hash_gordon_core::Answer
+pub fn hash_gordon_core::Hashed::listed(&mut self, &str, &[u8])
+pub const fn hash_gordon_core::Hashed::new(hash_gordon_core::Fingerprint, hash_gordon_core::Name) -> Self
 impl core::fmt::Debug for hash_gordon_core::Hashed
 pub fn hash_gordon_core::Hashed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct hash_gordon_core::Hasher
@@ -343,6 +343,7 @@ pub fn hash_gordon_core::Head::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::StructuralPartialEq for hash_gordon_core::Head
 pub struct hash_gordon_core::History(_)
 impl hash_gordon_core::History
+pub fn hash_gordon_core::History::forget(&mut self, &hash_gordon_core::Name)
 pub fn hash_gordon_core::History::judge(&self, &hash_gordon_core::Claim, &hash_gordon_core::Fingerprint) -> hash_gordon_core::Verdict
 pub fn hash_gordon_core::History::parse(&str) -> core::result::Result<Self, hash_gordon_core::BadLine>
 pub fn hash_gordon_core::History::remember(&mut self, hash_gordon_core::Name, &hash_gordon_core::Fingerprint)
@@ -539,6 +540,7 @@ impl core::default::Default for hash_gordon_core::Tracker
 pub fn hash_gordon_core::Tracker::default() -> Self
 impl core::fmt::Debug for hash_gordon_core::Tracker
 pub fn hash_gordon_core::Tracker::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const hash_gordon_core::CHANGED_HERE: &str
 pub const hash_gordon_core::EXTENSION_ID: &str
 pub const hash_gordon_core::KNOWN_FOLDERS: [(&str, &str); 3]
 pub const hash_gordon_core::NATIVE_NAME: &str

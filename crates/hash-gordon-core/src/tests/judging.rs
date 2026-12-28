@@ -28,6 +28,13 @@ fn said(sources: Vec<Source>) -> Verdict {
 }
 
 #[test]
+fn a_forgotten_name_is_new_again() {
+    let mut history = holding_abc();
+    history.forget(&name("abc"));
+    assert_eq!(history, History::default());
+}
+
+#[test]
 fn a_new_name_is_unverified_unless_something_speaks_for_it() {
     let new = History::default();
     let first = Verdict::Unverified(Why::FirstSeen);

@@ -19,6 +19,7 @@ fn desk_of(folder: &Folder) -> Desk {
 
 struct Attended {
     opened: Vec<String>,
+    alerts: Vec<String>,
     changes: usize,
     report: Report,
 }
@@ -28,11 +29,12 @@ fn attended(folder: &Folder, send: impl FnOnce(Sender<Event>)) -> Attended {
     send(events);
     let desk = desk_of(folder);
     let (opened, changes) = (RefCell::new(Vec::new()), RefCell::new(0));
+    let alerts = RefCell::new(Vec::new());
     let env = env(folder);
     let outside = Outside {
         env: &env,
         fetch: &|_| Ok(None),
-        alert: &|_| {},
+        alert: &|text| alerts.borrow_mut().push(text.to_owned()),
         pause: &|_| false,
         program: &desk.program,
         scan: &|_| crate::Scan::Absent,
@@ -47,7 +49,8 @@ fn attended(folder: &Folder, send: impl FnOnce(Sender<Event>)) -> Attended {
     let args = ["--folder", &chosen, "--history", &history, "--settle", "0", "--interval", "0"];
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let report = attend((&desk, &heard), &args, (&outside, &hooks));
-    Attended { opened: opened.into_inner(), changes: changes.into_inner(), report }
+    let (opened, alerts) = (opened.into_inner(), alerts.into_inner());
+    Attended { opened, alerts, changes: changes.into_inner(), report }
 }
 
 #[cfg(unix)]
@@ -79,6 +82,20 @@ fn menu_events_open_pause_and_switch_starting_at_login() {
     assert_eq!(again.changes, 2, "then the channel closed, which ends it");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_menu_choice_that_does_not_take_is_told() {
+    let folder = downloads();
+    fs::write(folder.path("config"), "a file where a folder has to go").expect("written");
+    let done = attended(&folder, |events| {
+        for one in [Event::Autostart, Event::Quit] {
+            events.send(one).expect("sent");
+        }
+    });
+    let told = |one: &&String| one.starts_with("ERROR: ") && one.contains("autostart");
+    assert_eq!(done.alerts.iter().filter(told).count(), 1, "{:?}", done.alerts);
+}
+
 #[test]
 fn it_looks_again_when_nothing_is_heard() {
     let folder = downloads();
@@ -90,6 +107,7 @@ fn it_looks_again_when_nothing_is_heard() {
     });
     assert_eq!(done.report.text.matches("UNVERIFIED").count(), 1, "{}", done.report.text);
     assert_eq!((done.opened.len(), done.changes), (0, 0), "quit opens and changes nothing");
+    assert!(!done.alerts.iter().any(|one| one.starts_with("ERROR")), "{:?}", done.alerts);
 }
 
 #[test]

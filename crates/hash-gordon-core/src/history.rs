@@ -91,6 +91,11 @@ impl History {
         past.map(|past| hex(past))
     }
 
+    #[doc = include_str!("../docs/api/history_forget.md")]
+    pub fn forget(&mut self, name: &Name) {
+        self.0.remove(name);
+    }
+
     #[doc = include_str!("../docs/api/history_remember.md")]
     pub fn remember(&mut self, name: Name, file: &Fingerprint) {
         self.0.insert(name, file.value(Algorithm::Sha256).to_vec());

@@ -7,3 +7,7 @@ async function modeText() {
     }
     return background.modeNow();
 }
+
+async function showMode() {
+    document.getElementById("mode").textContent = await modeText();
+}

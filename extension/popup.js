@@ -6,14 +6,40 @@ function line(tag, text) {
     return element;
 }
 
+function acceptButton({ file }) {
+    const button = line("button", "Accept this change");
+    button.addEventListener("click", async () => {
+        button.disabled = true;
+        button.textContent = await accepted(file);
+    });
+    return button;
+}
+
+async function accepted(file) {
+    try {
+        const background = await browser.runtime.getBackgroundPage();
+        await background.acceptChange(file);
+        return "Accepted: download it again";
+    } catch (error) {
+        return `Could not accept: ${error.message}`;
+    }
+}
+
+function said(answer) {
+    const sum = answer.sha256 ? [`SHA-256 ${answer.sha256}`] : [];
+    const lines = [...answer.sources.map((source) => source.trim()), ...sum];
+    return lines.map((text) => line("small", text));
+}
+
+function offered(answer) {
+    return answer.changed && answer.word === "FAILED" ? [acceptButton(answer)] : [];
+}
+
 function entry(answer) {
     const item = document.createElement("li");
     item.className = answer.alarm ? "alarm" : "";
     item.append(line("strong", answer.word), ` ${answer.file}`, line("small", answer.reason));
-    item.append(...answer.sources.map((source) => line("small", source.trim())));
-    if (answer.sha256) {
-        item.append(line("small", `SHA-256 ${answer.sha256}`));
-    }
+    item.append(...said(answer), ...offered(answer));
     return item;
 }
 
@@ -22,10 +48,6 @@ async function fill() {
     document.getElementById("empty").hidden = recent.length > 0;
     document.getElementById("recent").append(...recent.map(entry));
     await browser.browserAction.setBadgeText({ text: "" });
-}
-
-async function showMode() {
-    document.getElementById("mode").textContent = await modeText();
 }
 
 document.getElementById("setup").addEventListener("click", async () => {

@@ -21,6 +21,11 @@ function canTakeOver() {
     return again.wanted && engine.ready && !helper.present && !folder.entry;
 }
 
+// WHY: restarts are told apart by address alone, so only one of an address can be under way
+function isRestarting(url) {
+    return again.addresses.has(url) || again.started.has(url);
+}
+
 function header(details, name) {
     const found = details.responseHeaders.find((one) => one.name.toLowerCase() === name);
     return found ? found.value : "";
@@ -31,58 +36,51 @@ function isSaved(details) {
     return disposition.startsWith("attachment") || SAVED.test(header(details, "content-type"));
 }
 
-function hashStream(details) {
-    const filter = browser.webRequest.filterResponseData(details.requestId);
-    const check = new wasm_bindgen.Check();
-    let bytes = 0;
-    const hashing = new Promise((done, failed) => {
-        filter.ondata = (event) => {
-            const piece = new Uint8Array(event.data);
-            bytes += piece.length;
-            check.update(piece);
-            filter.write(event.data);
-        };
-        filter.onstop = () => {
-            filter.close();
-            done({ check, bytes });
-        };
-        filter.onerror = () => failed(new Error(filter.error));
-    });
-    hashing.catch(() => {});
-    return hashing;
-}
-
 function isRedirect(details) {
     return details.statusCode >= 300 && details.statusCode < 400;
 }
 
 function ownRequest(details) {
-    const answered = again.addresses.get(details.url);
-    if (details.tabId === -1 && answered) {
+    const awaited = again.addresses.get(details.url);
+    if (details.tabId === -1 && awaited) {
         again.addresses.delete(details.url);
-        again.waiting.set(details.requestId, answered);
+        again.waiting.set(details.requestId, awaited);
         again.started.set(details.url, { hashing: hashStream(details) });
     }
 }
 
-function ownAnswer(details, good) {
-    const answered = again.waiting.get(details.requestId);
-    again.waiting.delete(details.requestId);
-    if (answered) {
-        answered(good);
-    }
-    return answered && !good ? { cancel: true } : {};
+// WHY: a 200 can be a page that says no, which must not take the place of the file
+function isSameFile(first, second) {
+    const named = ["content-type", "content-length"];
+    const alike = named.every((name) => header(first, name) === header(second, name));
+    return second.statusCode === 200 && isSaved(second) && alike;
 }
 
-function secondAnswer(url) {
+function claimed(requestId) {
+    const awaited = again.waiting.get(requestId);
+    again.waiting.delete(requestId);
+    return awaited;
+}
+
+function ownAnswer(details) {
+    const awaited = claimed(details.requestId);
+    if (!awaited) {
+        return {};
+    }
+    const good = isSameFile(awaited.first, details);
+    awaited.answered(good);
+    return good ? {} : { cancel: true };
+}
+
+function secondAnswer(first) {
     return new Promise((answered) => {
-        again.addresses.set(url, answered);
+        again.addresses.set(first.url, { first, answered });
         setTimeout(answered, WAIT, false);
     });
 }
 
 async function restart(details) {
-    const good = secondAnswer(details.url);
+    const good = secondAnswer(details);
     const options = { url: details.url, incognito: details.incognito === true };
     if (details.cookieStoreId) {
         options.cookieStoreId = details.cookieStoreId;
@@ -98,6 +96,7 @@ async function giveUp(url, id) {
     again.started.delete(id);
     again.refused.add(url);
     if (id !== undefined) {
+        // WHY: it may have ended or been removed by now, which is what is wanted
         await browser.downloads.cancel(id).catch(() => {});
         await browser.downloads.erase({ id }).catch(() => {});
     }
@@ -113,28 +112,31 @@ async function insteadOf(details) {
     return {};
 }
 
+function isWanted(details, method) {
+    return method === "GET" && details.statusCode === 200 && isSaved(details);
+}
+
 function takeOver(details) {
     const method = again.methods.get(details.requestId);
     again.methods.delete(details.requestId);
-    if (method !== "GET" || details.statusCode !== 200 || !isSaved(details) || !canTakeOver()) {
-        return {};
+    const free = isWanted(details, method) && canTakeOver() && !isRestarting(details.url);
+    return free ? insteadOf(details) : {};
+}
+
+async function judgedSum(item, { check, bytes }) {
+    if (bytes !== item.fileSize) {
+        return trouble(item.filename, "what was hashed is not as long as what was saved");
     }
-    return insteadOf(details);
+    check.finish(baseName(item.filename));
+    return judged(check, item);
 }
 
 async function checkRestarted(item, url) {
     const { hashing } = again.started.get(url) || {};
     again.started.delete(url);
     again.started.delete(item.id);
-    if (!hashing) {
-        return trouble(item.filename, "its bytes were not seen");
-    }
-    const { check, bytes } = await hashing;
-    if (bytes !== item.fileSize) {
-        return trouble(item.filename, "what was hashed is not as long as what was saved");
-    }
-    check.finish(baseName(item.filename));
-    return judged(check, item);
+    const unseen = () => trouble(item.filename, "its bytes were not seen");
+    return hashing ? judgedSum(item, await hashing) : unseen();
 }
 
 browser.webRequest.onBeforeRequest.addListener(
@@ -154,15 +156,15 @@ browser.webRequest.onHeadersReceived.addListener(takeOver, { urls: WEB, types: P
 ]);
 
 browser.webRequest.onHeadersReceived.addListener(
-    (details) => (isRedirect(details) ? {} : ownAnswer(details, details.statusCode === 200)),
+    (details) => (isRedirect(details) ? {} : ownAnswer(details)),
     { urls: WEB },
-    ["blocking"],
+    ["blocking", "responseHeaders"],
 );
 
 browser.webRequest.onErrorOccurred.addListener(
     (details) => {
         again.methods.delete(details.requestId);
-        ownAnswer(details, false);
+        claimed(details.requestId)?.answered(false);
     },
     { urls: WEB },
 );

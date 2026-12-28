@@ -47,6 +47,8 @@ jobs:
       - run: scripts/check/sizes.sh
       - run: scripts/check/skips.sh
       - run: scripts/check/spaces.sh
+      - run: scripts/check/javascript.sh
+      - run: scripts/check/examples.sh
       - run: scripts/check/wiring.sh
       - run: scripts/check/secrets.sh
       - run: scripts/check/private.sh

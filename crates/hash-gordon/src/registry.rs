@@ -4,6 +4,7 @@ use std::process::Command;
 use hash_gordon_core::run_value;
 
 use crate::desktop::quiet;
+use crate::waits::{self, QUICK};
 
 const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -30,7 +31,7 @@ pub(crate) fn enabled(reg: &Path) -> bool {
 
 pub(crate) fn ran(reg: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = Command::new(reg);
-    let done = quiet(&mut command).args(args).output();
+    let done = waits::output(quiet(&mut command).args(args), QUICK);
     let done = done.map_err(|error| format!("reg could not be run: {error}"))?;
     done.status.success().then(|| KEY.to_owned()).ok_or_else(|| "reg failed".to_owned())
 }

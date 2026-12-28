@@ -1,8 +1,8 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
-use hash_gordon_core::{Answer, Hashed, Hasher, History, Name, lists};
-use serde_json::{Value, json};
+use hash_gordon_core::{Answer, CHANGED_HERE, Hashed, Hasher, History, Name, lists};
+use serde_json::Value;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 #[doc = include_str!("../docs/check.md")]
@@ -71,16 +71,29 @@ impl Check {
     #[doc = include_str!("../docs/judge.md")]
     pub fn judge(self, history: &str) -> Result<String, String> {
         let hashed = self.hashed.ok_or("the file was not hashed, or has no usable name")?;
-        let mut history = History::parse(history)
-            .map_err(|bad| format!("line {} of the history is damaged", bad.0))?;
+        let mut history = read(history)?;
         let answer = hashed.judge(&mut history);
         Ok(judged(&answer, &history))
     }
 }
 
+fn read(history: &str) -> Result<History, String> {
+    History::parse(history).map_err(|bad| format!("line {} of the history is damaged", bad.0))
+}
+
 fn judged(answer: &Answer, history: &History) -> String {
-    let answer: Value = serde_json::from_str(&answer.to_json()).unwrap_or_default();
-    json!({ "answer": answer, "history": history.to_text() }).to_string()
+    let (changed, kept) = (answer.reason == CHANGED_HERE, Value::from(history.to_text()));
+    format!(r#"{{"answer":{},"history":{kept},"changed":{changed}}}"#, answer.to_json())
+}
+
+#[doc = include_str!("../docs/forgotten.md")]
+#[wasm_bindgen]
+pub fn forgotten(history: &str, name: &str) -> Result<String, String> {
+    let mut history = read(history)?;
+    if let Some(name) = Name::new(name) {
+        history.forget(&name);
+    }
+    Ok(history.to_text())
 }
 
 #[doc = include_str!("../docs/describes.md")]

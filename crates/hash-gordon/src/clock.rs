@@ -1,9 +1,21 @@
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub(crate) fn seconds() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| since.as_secs())
+}
+
+pub(crate) struct Deadline(Instant);
+
+impl Deadline {
+    pub(crate) fn after(limit: Duration) -> Self {
+        Self(Instant::now() + limit)
+    }
+
+    pub(crate) fn passed(&self) -> bool {
+        Instant::now() >= self.0
+    }
 }
 
 #[doc = include_str!("../docs/api/pause.md")]
@@ -16,6 +28,12 @@ pub(crate) fn pause(how_long: Duration) -> bool {
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_deadline_passes_when_its_time_is_up_and_not_before() {
+        assert!(super::Deadline::after(Duration::ZERO).passed());
+        assert!(!super::Deadline::after(Duration::from_secs(60)).passed());
+    }
 
     #[test]
     #[cfg_attr(miri, ignore)]

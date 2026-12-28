@@ -1,5 +1,9 @@
 use crate::{Fault, Fingerprint, Origin, Proof, Source, Standing, Verdict, Why};
 
+#[doc = include_str!("../docs/api/changed_here.md")]
+pub const CHANGED_HERE: &str =
+    "changed since it was last seen (accept the change if you expected that)";
+
 #[doc = include_str!("../docs/api/source_line.md")]
 #[must_use]
 pub fn source_line(source: &Source, file: &Fingerprint) -> String {
@@ -34,6 +38,12 @@ pub const fn described(verdict: Verdict) -> (&'static str, &'static str) {
         Verdict::Failed(fault) => ("FAILED", failed(fault)),
         Verdict::Unverified(why) => ("UNVERIFIED", unverified(why)),
     }
+}
+
+// WHY: a browser has no --accept-change to offer
+pub(crate) fn described_here(verdict: Verdict) -> (&'static str, &'static str) {
+    let (word, reason) = described(verdict);
+    (word, if verdict == Verdict::Failed(Fault::Changed) { CHANGED_HERE } else { reason })
 }
 
 const fn matched(origin: Origin) -> &'static str {

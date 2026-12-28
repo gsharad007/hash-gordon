@@ -4,9 +4,9 @@ impl hash_gordon_web::Check
 pub fn hash_gordon_web::Check::absent(&mut self, usize)
 pub fn hash_gordon_web::Check::answered(&mut self, usize, &str)
 pub fn hash_gordon_web::Check::ask(&mut self, &str) -> alloc::string::String
-pub fn hash_gordon_web::Check::finish(&mut self)
-pub fn hash_gordon_web::Check::judge(self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
-pub fn hash_gordon_web::Check::listed(&mut self, &str, &[u8], &str)
+pub fn hash_gordon_web::Check::finish(&mut self, &str)
+pub fn hash_gordon_web::Check::judge(self, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn hash_gordon_web::Check::listed(&mut self, &str, &[u8])
 pub fn hash_gordon_web::Check::new() -> Self
 pub fn hash_gordon_web::Check::unanswered(&mut self, usize, &str)
 pub fn hash_gordon_web::Check::update(&mut self, &[u8])
@@ -61,3 +61,4 @@ pub fn hash_gordon_web::Check::describe_vector()
 impl wasm_bindgen::exported_class::ExportedClass for hash_gordon_web::Check
 pub fn hash_gordon_web::Check::js_class() -> wasm_bindgen::JsValue
 pub fn hash_gordon_web::describes(&str, &str) -> bool
+pub fn hash_gordon_web::forgotten(&str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>

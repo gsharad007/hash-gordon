@@ -1,4 +1,4 @@
-use crate::{Hashed, Hasher, History, Name};
+use crate::{CHANGED_HERE, Hashed, Hasher, History, Name};
 
 const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -19,6 +19,14 @@ fn a_first_sight_is_unverified_and_then_remembered() {
     assert_eq!((answer.word.as_str(), answer.alarm), ("UNVERIFIED", false));
     assert_eq!((answer.file.as_str(), answer.sha256.as_str()), ("a.bin", ABC));
     assert!(answer.sources.is_empty() && history.to_text().contains(ABC));
+}
+
+#[test]
+fn a_change_is_reported_without_a_flag_a_browser_lacks() {
+    let mut history = History::parse(&format!("{}\ta.bin\n", "0".repeat(64))).expect("parsed");
+    let answer = hashed().judge(&mut history);
+    assert_eq!((answer.word.as_str(), answer.reason.as_str()), ("FAILED", CHANGED_HERE));
+    assert!(!CHANGED_HERE.contains("--"), "{CHANGED_HERE}");
 }
 
 #[test]

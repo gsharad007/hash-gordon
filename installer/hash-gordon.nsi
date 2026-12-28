@@ -12,6 +12,12 @@ RequestExecutionLevel user
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\HashGordon"
 
+; WHY: a program that is running cannot be replaced or removed
+!macro STOP_RUNNING
+    nsExec::Exec 'taskkill /f /im hash-gordon-tray.exe'
+    nsExec::Exec 'taskkill /f /im hash-gordon-watch.exe'
+!macroend
+
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -20,7 +26,7 @@ RequestExecutionLevel user
 
 Section "Hash Gordon" SEC_APP
     SectionIn RO
-    nsExec::Exec 'taskkill /f /im hash-gordon-tray.exe'
+    !insertmacro STOP_RUNNING
     SetOutPath "$INSTDIR"
     File "${BIN}\hash-gordon.exe"
     File "${BIN}\hash-gordon-host.exe"
@@ -28,7 +34,11 @@ Section "Hash Gordon" SEC_APP
     File "${BIN}\hash-gordon-tray.exe"
     File "..\LICENSE"
     File "..\README.md"
-    ExecWait '"$INSTDIR\hash-gordon.exe" browser install'
+    ExecWait '"$INSTDIR\hash-gordon.exe" browser install' $0
+    ${If} $0 <> 0
+        MessageBox MB_OK "The browser was not told of the app. Run: hash-gordon browser install" /SD IDOK
+        SetErrorLevel 2
+    ${EndIf}
     WriteUninstaller "$INSTDIR\uninstall.exe"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Hash Gordon"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
@@ -78,7 +88,7 @@ Function .onInit
 FunctionEnd
 
 Section "Uninstall"
-    nsExec::Exec 'taskkill /f /im hash-gordon-tray.exe'
+    !insertmacro STOP_RUNNING
     ExecWait '"$INSTDIR\hash-gordon.exe" browser remove'
     DeleteRegValue HKCU "${RUN}" "hash-gordon"
     DeleteRegKey HKCU "${UNINSTALL}"

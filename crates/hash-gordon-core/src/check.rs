@@ -1,4 +1,5 @@
-use crate::{Algorithm, described, flagged, listed, queries, source_line};
+use crate::said::described_here;
+use crate::{Algorithm, flagged, listed, queries, source_line};
 use crate::{
     Answer, Claim, Fingerprint, Found, History, Name, Origin, Query, Signed, Source, Verdict,
 };
@@ -58,7 +59,7 @@ impl Hashed {
 
 fn told(claim: &Claim, file: &Fingerprint, verdict: Verdict) -> Answer {
     let harmful = flagged(&claim.sources);
-    let (word, reason) = described(verdict);
+    let (word, reason) = described_here(verdict);
     let word = if harmful { "MALWARE" } else { word }.to_owned();
     let sources = claim.sources.iter().map(|source| source_line(source, file)).collect();
     let (name, sha256) = (claim.name.text().to_owned(), file.hex(Algorithm::Sha256));

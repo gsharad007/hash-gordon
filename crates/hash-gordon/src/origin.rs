@@ -1,7 +1,10 @@
-use std::fs;
 use std::path::Path;
 
 use hash_gordon_core::zone_address;
+
+use crate::held;
+
+const LARGEST_ZONE: u64 = 64 << 10;
 
 // WHY: browsers leave this mark on a download, as a named stream on NTFS and an attribute elsewhere
 pub(crate) fn of(file: &Path) -> Option<String> {
@@ -11,7 +14,8 @@ pub(crate) fn of(file: &Path) -> Option<String> {
 fn zone_stream(file: &Path) -> Option<String> {
     let mut stream = file.as_os_str().to_owned();
     stream.push(":Zone.Identifier");
-    let zone = fs::read_to_string(stream).ok()?;
+    // WHY: a mark that cannot be read tells nothing of where the file came from
+    let zone = held::text(Path::new(&stream), LARGEST_ZONE).ok()?;
     zone_address(&zone).map(str::to_owned)
 }
 

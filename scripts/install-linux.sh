@@ -28,7 +28,11 @@ for program in "${programs[@]}"; do
   ln -sf "$lib/$program" "$links/$program"
 done
 "$lib/hash-gordon" browser install
-if [ "$start" = yes ]; then
+# WHY: a desktop entry gives these characters a meaning, so such a folder cannot be written in one
+unsafe='["\\$`%[:cntrl:]]'
+if [ "$start" = yes ] && [[ $lib =~ $unsafe ]]; then
+  echo "it does not start at login: the folder $lib holds a character a login entry cannot"
+elif [ "$start" = yes ]; then
   mkdir -p "$(dirname "$entry")"
   printf '[Desktop Entry]\nType=Application\nName=Hash Gordon\nExec="%s"\nTerminal=false\n' "$lib/hash-gordon-tray" > "$entry"
   echo "it starts in the taskbar at your next login; start it now with: hash-gordon-tray"

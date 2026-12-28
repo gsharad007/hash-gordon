@@ -3,59 +3,81 @@
 const KEPT = 30;
 const PROBE_EVERY = 30000;
 
-async function keep(answer) {
+let listed = Promise.resolve();
+
+async function prepend(answer) {
     const { recent = [] } = await browser.storage.local.get("recent");
     await browser.storage.local.set({ recent: [answer, ...recent].slice(0, KEPT) });
 }
 
-async function show(answer) {
-    await keep(answer);
-    if (answer.alarm) {
-        await browser.browserAction.setBadgeBackgroundColor({ color: "#c00" });
-        await browser.browserAction.setBadgeText({ text: "!" });
+// WHY: the list is read and written whole, so two answers at once would lose one
+function keep(answer) {
+    const kept = listed.then(() => prepend(answer));
+    listed = kept.catch(() => {});
+    return kept;
+}
+
+async function raiseBadge() {
+    await browser.browserAction.setBadgeBackgroundColor({ color: "#c00" });
+    await browser.browserAction.setBadgeText({ text: "!" });
+}
+
+function notice(answer) {
+    const title = `${answer.word}: ${baseName(answer.file)}`;
+    return { type: "basic", iconUrl: "icon.svg", title, message: answer.reason };
+}
+
+async function show(answer, { incognito }) {
+    if (!incognito) {
+        await keep(answer);
     }
-    await browser.notifications.create({
-        type: "basic",
-        iconUrl: "icon.svg",
-        title: `${answer.word}: ${baseName(answer.file)}`,
-        message: answer.reason,
-    });
+    if (answer.alarm) {
+        await raiseBadge();
+    }
+    await browser.notifications.create(notice(answer));
 }
 
 function notChecked(item) {
     const reason = again.refused.delete(item.url)
         ? "not checked: the server would not send it a second time"
-        : "not checked: open Hash Gordon to install the app or drop your download folder";
-    return { file: item.filename, word: "UNCHECKED", reason, sha256: "", sources: [] };
+        : "not checked in this mode: install the app or drop your download folder";
+    return unchecked(item.filename, reason);
 }
 
-async function answerFor(item) {
-    const url = again.started.get(item.id);
-    if (url) {
-        return checkRestarted(item, url);
-    }
+async function answerElsewhere(item) {
     if (await probeHelper()) {
         return askHelper(item);
     }
-    if (folder.entry) {
-        return checkFromFolder(item);
-    }
-    return notChecked(item);
+    return folder.entry ? checkFromFolder(item) : notChecked(item);
+}
+
+function answerFor(item) {
+    const url = again.started.get(item.id);
+    return url ? checkRestarted(item, url) : answerElsewhere(item);
 }
 
 async function check(id) {
     const [item] = await browser.downloads.search({ id });
     if (item) {
         const answer = await answerFor(item).catch((error) => trouble(item.filename, error.message));
-        await show(answer);
+        await show(answer, item);
     }
 }
 
+function forgetRestart(id) {
+    const url = again.started.get(id);
+    again.started.delete(url);
+    return again.started.delete(id);
+}
+
 async function lost(id) {
-    if (again.started.delete(id)) {
-        const [item] = await browser.downloads.search({ id });
-        const file = item ? item.filename : "the download";
-        await show(trouble(file, "the second download stopped part way: download it again"));
+    if (!forgetRestart(id)) {
+        return;
+    }
+    const [item] = await browser.downloads.search({ id });
+    if (item && item.error !== "USER_CANCELED") {
+        const reason = "the second download stopped part way: download it again";
+        await show(trouble(item.filename, reason), item);
     }
 }
 
@@ -83,17 +105,18 @@ async function start() {
 
 start();
 
-window.modeNow = async () => {
-    if (await probeHelper()) {
-        return "Downloads are checked by the installed app.";
-    }
+function fallbackMode() {
     if (folder.entry) {
         return `Downloads are checked from your folder "${folder.entry.name}".`;
     }
     return again.wanted
         ? "Downloads are checked by downloading each one a second time."
         : "Downloads are not being checked.";
-};
+}
+
+window.modeNow = async () =>
+    (await probeHelper()) ? "Downloads are checked by the installed app." : fallbackMode();
 window.keepFolder = (entry) => {
     folder.entry = entry;
 };
+window.acceptChange = (file) => acceptChange(baseName(file));

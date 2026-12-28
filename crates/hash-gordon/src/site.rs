@@ -98,7 +98,10 @@ impl Site {
 }
 
 fn recent(log: &std::path::Path) -> Vec<String> {
-    let text = files::text_or_empty(log).unwrap_or_default();
+    files::text_or_empty(log).map_or_else(|why| vec![format!("ERROR: {why}")], |text| lines(&text))
+}
+
+fn lines(text: &str) -> Vec<String> {
     let lines = text.split_inclusive('\n').rev().filter_map(Record::read).take(RECENT);
     lines.map(|record| format!("{:<13}{}", record.word, record.stamp.path)).collect()
 }

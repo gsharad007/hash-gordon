@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::{Check, describes};
+use crate::{Check, describes, forgotten};
 
 const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -63,6 +63,17 @@ fn a_bad_name_or_history_is_refused() {
     assert!(unnamed.judge("").is_err(), "no name");
     let damaged = abc().judge("nonsense\n");
     assert_eq!(damaged, Err("line 1 of the history is damaged".to_owned()));
+}
+
+#[test]
+fn a_changed_file_is_marked_and_can_be_forgotten() {
+    let old = format!("{}\ta.bin\n", "0".repeat(64));
+    let said: Value = serde_json::from_str(&abc().judge(&old).expect("judged")).expect("JSON");
+    assert_eq!((&said["changed"], &said["answer"]["word"]), (&true.into(), &"FAILED".into()));
+    assert_eq!(forgotten(&old, "a.bin"), Ok(String::new()));
+    assert_eq!(forgotten(&old, ""), Ok(old.clone()), "no name, nothing forgotten");
+    assert!(forgotten("nonsense\n", "a.bin").is_err(), "damaged");
+    assert_eq!(judged(abc())["changed"], false);
 }
 
 #[test]

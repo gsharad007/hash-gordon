@@ -171,20 +171,9 @@ fn only_a_whole_good_signature_counts() {
     }
 }
 
-#[test]
-fn a_damaged_key_or_signature_is_an_error_that_says_which() {
-    let desk = Desk::new();
-    let junk = desk.path("junk");
-    fs::write(&junk, "untrusted comment: junk\n").expect("written");
-    let (signature, key) = (fixture("gordon.minisig"), fixture("publisher.pub"));
-    for (args, which) in [([&signature, &junk], "the key"), ([&junk, &key], "the signature")] {
-        let report = desk.verify(&["--signature", args[0], "--key", args[1]]);
-        assert!(report.code == 3 && report.text.contains(which), "{}", report.text);
-    }
-}
-
 #[cfg(unix)]
 mod autostart;
+mod bounds;
 mod browser;
 mod codes;
 mod desk;

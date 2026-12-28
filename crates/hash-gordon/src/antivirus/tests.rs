@@ -1,7 +1,8 @@
 use std::ffi::OsString;
+use std::io::ErrorKind;
 use std::path::Path;
 
-use super::{Scan, Scanner, judged, ran, scanners};
+use super::{Scan, Scanner, came_to, judged, ran, scanners};
 
 fn program(program: &str) -> Scanner {
     Scanner { name: "av", program: program.into(), args: &[], flagged: 1 }
@@ -16,6 +17,13 @@ fn the_exit_status_says_what_was_found() {
     assert_eq!(ran(&program("/nonexistent/av"), file), None, "not installed");
     assert_eq!(judged(&program("x"), Some(2)), Scan::Failed(av()), "an error");
     assert_eq!(judged(&program("x"), None), Scan::Failed(av()), "killed");
+}
+
+#[test]
+fn a_scan_that_never_ends_is_a_failed_one_and_not_a_missing_scanner() {
+    let ended = |kind: ErrorKind| came_to(&program("av"), Err(kind.into()));
+    assert_eq!(ended(ErrorKind::TimedOut), Some(Scan::Failed("av".to_owned())));
+    assert_eq!(ended(ErrorKind::NotFound), None);
 }
 
 #[test]

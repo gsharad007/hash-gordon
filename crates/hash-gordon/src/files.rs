@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Algorithm, Claim, Fingerprint, History, Name, Verdict};
 
+use crate::held::{self, LARGEST_GIVEN, LARGEST_KEPT};
 use crate::{clock, lanes};
 
 pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
@@ -27,7 +28,7 @@ pub(crate) fn pieces(from: &mut dyn Read, each: &mut dyn FnMut(&[u8])) -> io::Re
 }
 
 pub(crate) fn bytes(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|error| told(path, &error))
+    held::bytes(path, LARGEST_GIVEN).map_err(|error| told(path, &error))
 }
 
 fn told(path: &Path, error: &io::Error) -> String {
@@ -121,7 +122,7 @@ fn appended(place: &Path, line: &str) -> io::Result<()> {
 }
 
 pub(crate) fn text_or_empty(place: &Path) -> Result<String, String> {
-    match fs::read_to_string(place) {
+    match held::text(place, LARGEST_KEPT) {
         Ok(text) => Ok(text),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
         Err(error) => Err(told(place, &error)),
