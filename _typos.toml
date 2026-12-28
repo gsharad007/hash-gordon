@@ -1,0 +1,9 @@
+[files]
+extend-exclude = ["quality/planted.txt", "quality/go/go.sum", "*.svg", "supply-chain/"]
+
+[default.extend-words]
+alls = "alls"
+ba = "ba"
+CPY = "CPY"
+UE = "UE"
+wrk = "wrk"

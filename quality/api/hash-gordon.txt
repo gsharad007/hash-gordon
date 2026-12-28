@@ -1,0 +1,108 @@
+pub mod hash_gordon
+pub enum hash_gordon::Event
+pub hash_gordon::Event::Autostart
+pub hash_gordon::Event::Log
+pub hash_gordon::Event::Pause
+pub hash_gordon::Event::Quit
+pub hash_gordon::Event::Scan
+pub hash_gordon::Event::Settings
+impl hash_gordon::Event
+pub fn hash_gordon::Event::parse(&str) -> core::option::Option<Self>
+impl core::clone::Clone for hash_gordon::Event
+pub fn hash_gordon::Event::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon::Event
+impl core::cmp::PartialEq for hash_gordon::Event
+pub fn hash_gordon::Event::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon::Event
+pub fn hash_gordon::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon::Event
+impl core::marker::StructuralPartialEq for hash_gordon::Event
+pub enum hash_gordon::Scan
+pub hash_gordon::Scan::Absent
+pub hash_gordon::Scan::Failed(alloc::string::String)
+pub hash_gordon::Scan::Flagged(alloc::string::String)
+pub hash_gordon::Scan::Passed(alloc::string::String)
+impl core::clone::Clone for hash_gordon::Scan
+pub fn hash_gordon::Scan::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon::Scan
+impl core::cmp::PartialEq for hash_gordon::Scan
+pub fn hash_gordon::Scan::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon::Scan
+pub fn hash_gordon::Scan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon::Scan
+pub struct hash_gordon::Desk
+pub hash_gordon::Desk::history: std::path::PathBuf
+pub hash_gordon::Desk::page: alloc::string::String
+pub hash_gordon::Desk::program: std::path::PathBuf
+impl hash_gordon::Desk
+pub fn hash_gordon::Desk::autostarts(&self, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>) -> bool
+pub fn hash_gordon::Desk::open(&[std::ffi::os_str::OsString], &std::path::Path) -> core::result::Result<Self, alloc::string::String>
+pub fn hash_gordon::Desk::paused(&self) -> bool
+impl core::clone::Clone for hash_gordon::Desk
+pub fn hash_gordon::Desk::clone(&self) -> Self
+impl core::fmt::Debug for hash_gordon::Desk
+pub fn hash_gordon::Desk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct hash_gordon::Hooks<'a>
+pub hash_gordon::Hooks::changed: &'a dyn core::ops::function::Fn()
+pub hash_gordon::Hooks::open: &'a dyn core::ops::function::Fn(&str)
+pub struct hash_gordon::Left
+pub hash_gordon::Left::online: bool
+pub hash_gordon::Left::signature: bool
+impl core::clone::Clone for hash_gordon::Left
+pub fn hash_gordon::Left::clone(&self) -> Self
+impl core::fmt::Debug for hash_gordon::Left
+pub fn hash_gordon::Left::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon::Left
+pub struct hash_gordon::Outcome
+pub hash_gordon::Outcome::file: hash_gordon_core::digest::Fingerprint
+pub hash_gordon::Outcome::left: hash_gordon::Left
+pub hash_gordon::Outcome::name: alloc::string::String
+pub hash_gordon::Outcome::replaced: core::option::Option<alloc::string::String>
+pub hash_gordon::Outcome::sources: alloc::vec::Vec<hash_gordon_core::evidence::Source>
+pub hash_gordon::Outcome::verdict: hash_gordon_core::verdict::Verdict
+impl hash_gordon::Outcome
+pub fn hash_gordon::Outcome::code(&self) -> u8
+pub fn hash_gordon::Outcome::flagged(&self) -> bool
+impl core::fmt::Debug for hash_gordon::Outcome
+pub fn hash_gordon::Outcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct hash_gordon::Outside<'a>
+pub hash_gordon::Outside::alert: &'a dyn core::ops::function::Fn(&str)
+pub hash_gordon::Outside::env: &'a dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>
+pub hash_gordon::Outside::fetch: &'a (dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String> + core::marker::Sync)
+pub hash_gordon::Outside::icons: &'a dyn core::ops::function::Fn(bool) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub hash_gordon::Outside::pause: &'a dyn core::ops::function::Fn(core::time::Duration) -> bool
+pub hash_gordon::Outside::program: &'a std::path::Path
+pub hash_gordon::Outside::scan: &'a dyn core::ops::function::Fn(&std::path::Path) -> hash_gordon::Scan
+impl<'a> hash_gordon::Outside<'a>
+pub fn hash_gordon::Outside<'a>::system(&'a std::path::Path) -> Self
+pub struct hash_gordon::Report
+pub hash_gordon::Report::code: u8
+pub hash_gordon::Report::text: alloc::string::String
+impl core::fmt::Debug for hash_gordon::Report
+pub fn hash_gordon::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct hash_gordon::Request
+pub hash_gordon::Request::accept_change: bool
+pub hash_gordon::Request::checksums: core::option::Option<std::path::PathBuf>
+pub hash_gordon::Request::expect: core::option::Option<std::path::PathBuf>
+pub hash_gordon::Request::file: std::path::PathBuf
+pub hash_gordon::Request::history: core::option::Option<std::path::PathBuf>
+pub hash_gordon::Request::key: core::option::Option<std::path::PathBuf>
+pub hash_gordon::Request::name: core::option::Option<std::path::PathBuf>
+pub hash_gordon::Request::online: bool
+pub hash_gordon::Request::signature: core::option::Option<std::path::PathBuf>
+pub hash_gordon::Request::signature_optional: bool
+pub hash_gordon::Request::url: core::option::Option<std::path::PathBuf>
+impl core::default::Default for hash_gordon::Request
+pub fn hash_gordon::Request::default() -> Self
+impl core::fmt::Debug for hash_gordon::Request
+pub fn hash_gordon::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn hash_gordon::alert(&str)
+pub fn hash_gordon::antivirus(&std::path::Path) -> hash_gordon::Scan
+pub fn hash_gordon::attend((&hash_gordon::Desk, &std::sync::mpsc::Receiver<hash_gordon::Event>), &[std::ffi::os_str::OsString], (&hash_gordon::Outside<'_>, &hash_gordon::Hooks<'_>)) -> hash_gordon::Report
+pub fn hash_gordon::converse(&mut dyn alloc::io::read::Read, &mut dyn core::io::write::Write, &hash_gordon::Outside<'_>) -> core::io::error::Result<()>
+pub fn hash_gordon::file_icons(bool) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn hash_gordon::host(&[std::ffi::os_str::OsString], &std::path::Path) -> hash_gordon::Report
+pub fn hash_gordon::open(&str)
+pub fn hash_gordon::quiet(&mut std::process::Command) -> &mut std::process::Command
+pub fn hash_gordon::run(&[std::ffi::os_str::OsString], &hash_gordon::Outside<'_>) -> hash_gordon::Report
+pub fn hash_gordon::verify(&hash_gordon::Request, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>, &(dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String> + core::marker::Sync)) -> core::result::Result<hash_gordon::Outcome, alloc::string::String>

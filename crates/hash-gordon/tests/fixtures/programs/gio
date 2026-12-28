@@ -1,0 +1,3 @@
+#!/bin/sh
+# usage: stands in for gio and notes what it was asked
+printf '%s\n' "gio $*" >> "$HASH_GORDON_RAN"

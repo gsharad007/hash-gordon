@@ -1,3 +1,203 @@
-Hash Gordon — Defender of Binary Integrity
+# Hash Gordon - Defender of Binary Integrity
 
 Never trust. Independently verify.
+
+## Use
+
+```bash
+cargo build --release
+target/release/hash-gordon verify app.iso --online --url https://example.org/app.iso
+target/release/hash-gordon verify app.iso --expect <hash-from-somewhere-else>
+target/release/hash-gordon verify app.iso --key publisher.asc
+```
+
+Each run computes SHA-256, SHA-512, SHA-384, SHA3-256, SHA3-512, BLAKE2b, BLAKE3, SHA-1 and MD5,
+then compares them with every source it has:
+
+- checksum lists beside the file, such as `SHA256SUMS` or `app.iso.sha512`;
+- `--checksums` and `--expect`;
+- with `--key`, the Minisign or detached OpenPGP signatures beside the file and the lists;
+- with `--online`, the CIRCL hashlookup database of known files, deps.dev's index of package files
+  and the Software Heritage archive;
+- with `--online` and `--url`, the download's own server: the PyPI, npm, crates.io or GitHub release
+  record, or the checksum lists beside the address.
+
+Any source that gives a different hash fails the file. Only a signature verifies it:
+
+| Answer | Meaning | Exit |
+| --- | --- | --- |
+| `VERIFIED` | Signed by the key you gave | 0 |
+| `CORROBORATED` | What you brought and the download agree, unsigned | 2 |
+| `MATCHES` | One unsigned source agrees, or a database or archive knows the file | 2 |
+| `UNVERIFIED` | Nothing confirms it | 2 |
+| `FAILED` | A hash, a signature or the history disagrees | 1 |
+
+A file that CIRCL knows as malicious gets a separate `MALWARE INDICATOR` line and exit 1, whatever
+the answer. An error exits 3. MD5 and SHA-1 can fail a file but never confirm one.
+
+Nothing is sent anywhere without `--online`. With it, CIRCL, deps.dev and Software Heritage get the
+file's SHA-256 and, with
+`--url`, the download's server is asked about the file. Servers are reached with `curl` over HTTPS,
+at public internet addresses only, and OpenPGP needs GnuPG. An address with a user name or password
+is refused. Behind a proxy it is the proxy that resolves names, so the address rule is only as good
+as the proxy's.
+
+What it does not do:
+
+- No source covers every file. Silence from one says nothing either way.
+- Agreement is not proof of who published a file. Only a signature is, and only as far as you trust
+  where you got the key: a key from the server that served the file proves nothing.
+- A signature proves who signed, not that this is the release you asked for.
+- Sigstore and Windows Authenticode signatures are not read, and no key is remembered for you.
+- `gpgv` is run without a time limit. OpenPGP checks are not tested on Windows.
+
+Every file name is remembered with its SHA-256, so the same name with new bytes fails until you pass
+`--accept-change`, which is logged beside the history. `--help` lists the options.
+
+## The background app
+
+`hash-gordon-tray` sits in the taskbar, checks new downloads and is not a service: it runs as you,
+and only when you start it or turn it on for your logins. Keep the programs built by
+`cargo build --release` together and where they are.
+
+```bash
+target/release/hash-gordon autostart on
+target/release/hash-gordon-tray
+```
+
+Its menu opens the settings page and the log, scans now, pauses, turns starting at login on or off
+and quits. The settings page is served to your own computer only, at an address holding a secret
+that changes each start. It sets the folders, a publisher's key, the times, and:
+
+- **Also watch where download apps save**: looks each time for the folders set in the desktop,
+  LibreWolf, Firefox, Chrome, Chromium, Brave, Edge, Vivaldi, qBittorrent, Transmission and aria2
+  settings, and the Telegram, JDownloader and Steam folders under `Downloads`.
+  `hash-gordon detect` lists what it finds.
+- **Ask online**: sends each download's SHA-256 to the three above, and asks the server it came
+  from. Off unless you turn it on. Software Heritage answers about 120 anonymous questions an hour,
+  and shows as unavailable past that.
+
+It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden and partly
+downloaded files alone. Subfolders are looked into eight levels down (the setting, or `--depth`; 0
+for none), following no links. A folder watched for the first time has all its files checked, so an
+unpacked archive under `Downloads` gets a record beside each of its files: set the depth to 0 or
+turn records off if that is in the way.
+
+Where Windows or the browser marked a file with the address it came from (the `Zone.Identifier`
+stream, or the `user.xdg.origin.url` attribute that Chrome sets), the record shows it without its
+query, and with online asking on that server is asked about the file. Each result
+is one line of `watch.tsv` beside the history. A failed check, a malware indication or a file it
+could not check raises an urgent desktop notification, and a pass an ordinary one.
+
+On Linux the icon needs a tray that shows `StatusNotifierItem`s; GNOME needs the `AppIndicator`
+extension. Without a window system to look at, `hash-gordon watch` does the same in a terminal and
+`hash-gordon-watch` in the background.
+
+## What is left beside each download
+
+The background app and the extension write one record file next to each download, named for the
+answer: `app.iso.hg-verified`, `.hg-matched` (also for `CORROBORATED`), `.hg-unverified` or
+`.hg-failed`. It holds the time, what each source and the antivirus said, and every hash in the
+`SHA256 (app.iso) = ...` form that checksum tools read. `verify` writes one with `--record`.
+
+```bash
+target/release/hash-gordon icons install
+```
+
+gives each kind its own icon in the file manager, for your user only; the background app does this
+when it starts. On Linux the download also gets an emblem where the file manager reads them
+(`gio`, as in Nemo and Caja). Windows shows the icon on the record file, not on the download itself:
+that needs a shell extension, which there is not.
+
+A record is a note, not proof. Whoever can write the folder can write one, so a record that came
+with a download is worth nothing until the watcher has replaced it.
+
+With scanning on, each download is also given to Microsoft Defender on Windows, or to `clamdscan`
+or `clamscan` where installed. A file the antivirus does not pass is `MALWARE`, whatever its hashes
+say. Defender is asked only to report: what it does about a threat is still up to its real-time
+protection. Scanning with `clamscan` takes many seconds a file.
+
+A checksum list or signature that arrives for a download is used to check it again, and gets no
+record of its own.
+
+The settings page turns records, scanning and notices of passes on or off. All three start on. When
+many downloads pass at once you get one notice with their number.
+
+## LibreWolf and Firefox extension
+
+The extension in [`extension/`](extension) checks each finished download through the programs on
+this computer, and can ask the server it came from when online asking is on.
+
+```bash
+target/release/hash-gordon browser install
+```
+
+Then open `about:debugging`, choose "This LibreWolf", "Load Temporary Add-on" and pick
+`extension/manifest.json`. A temporary add-on is gone when the browser closes: keeping it needs a
+signed package: see below. `hash-gordon browser remove` unregisters the helper.
+
+### Signing the extension
+
+Firefox installs for good only what Mozilla has signed. Signing it as "unlisted" gives you a file
+for your own installs, with no store page. It takes Node.js and a free account.
+
+1. Sign in at <https://addons.mozilla.org/developers/> and accept the agreement.
+2. Make a key at <https://addons.mozilla.org/developers/addon/api/key/>. It shows a "JWT issuer" and
+   a "JWT secret". Treat both as passwords: do not put them in a file, an issue or a chat.
+3. Run, with the two values in the environment (`read -rs` keeps them out of the shell history):
+
+   ```bash
+   read -rs WEB_EXT_API_KEY && read -rs WEB_EXT_API_SECRET && export WEB_EXT_API_KEY WEB_EXT_API_SECRET
+   scripts/sign-extension.sh
+   ```
+
+4. In the browser open `about:addons`, choose the gear, "Install Add-on From File", and pick the
+   `.xpi` in `dist/`.
+5. Register the helper once: `target/release/hash-gordon browser install`.
+
+The id `hash-gordon@hash-gordon` becomes yours on first signing; if someone else holds it, change it
+in `extension/manifest.json` and in `crates/hash-gordon-core/src/native.rs`. Each new signing needs a
+higher `version` in the manifest. The manifest declares `browsingActivity`, because the extension
+passes each download's address to the helper.
+
+The same can run on GitHub: add the two values as the repository secrets `AMO_API_KEY` and
+`AMO_API_SECRET`, then run the "Sign the extension" workflow and download its result. GitHub offers
+the run button only once the workflow is on the default branch.
+
+The programs themselves are not code-signed, so Windows may warn before first running them.
+
+What none of this does:
+
+- Nothing is held back: you can open a download before it has been checked.
+- A change that keeps both size and modification time goes unnoticed by the watcher.
+- It does not sit inside the system's own download checks. On Windows that takes a COM library
+  registered with the antivirus interfaces, on Linux a service with root rights. The watcher sees a
+  file after it is written, wherever in a watched folder that happens.
+- A file that neither the system nor the browser marked has no known address.
+- There is no macOS startup entry. The Windows icon, startup entry, notification and browser
+  registration are not tested on a real desktop.
+- A browser installed as a Flatpak or Snap cannot start the helper.
+
+## Proofs
+
+`proofs/` states the verdict rules in Lean 4 and proves, among others, that a source with another
+hash always fails the file, that nothing is `VERIFIED` without a signature, that MD5 and SHA-1 and
+the hash databases alone never corroborate, that the order of sources does not matter and that exit
+status 0 means verified and not flagged. A test runs the Rust code on every case with up to two
+sources and compares each answer with the model's, so the two cannot drift apart unnoticed there.
+
+The proofs are about those rules. They say nothing about reading files, parsing lists, hashing,
+signature checking or the network: tests, fuzzing and the other checks are what cover those.
+
+```bash
+scripts/setup-lean.sh
+scripts/check/lean.sh
+```
+
+## License
+
+[Hash Gordon No-AI License 1.0](LICENSE): MIT terms plus a ban on AI training and AI access.
+The source is available, but this is not an open source license as the OSI defines it.
+
+By contributing, you license your contribution under the same terms and give the copyright holder
+written permission to waive condition 2 for it.

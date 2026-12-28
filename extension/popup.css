@@ -1,0 +1,29 @@
+body {
+    font: message-box;
+    width: 26rem;
+    margin: 0.8rem;
+}
+
+h1 {
+    font-size: 1.1rem;
+}
+
+ul {
+    list-style: none;
+    padding: 0;
+}
+
+li {
+    border-top: 1px solid #8884;
+    padding: 0.4rem 0;
+    overflow-wrap: anywhere;
+}
+
+li.alarm strong {
+    color: #c00;
+}
+
+small {
+    display: block;
+    opacity: 0.75;
+}

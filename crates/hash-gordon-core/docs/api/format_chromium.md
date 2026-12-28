@@ -1,0 +1,1 @@
+A Chromium family `Preferences`.

@@ -1,0 +1,79 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, DirEntry};
+use std::path::Path;
+use std::time::UNIX_EPOCH;
+
+use hash_gordon_core::{
+    Name, SIGNATURE_ENDINGS, Stamp, describes, is_record, listed, may_describe, unfinished,
+};
+
+const LARGEST_LIST: u64 = 1 << 20;
+
+// WHY: our own records are never checked, and never believed
+fn entries(folder: &Path) -> Vec<DirEntry> {
+    let all = fs::read_dir(folder).into_iter().flatten().flatten();
+    all.filter(|entry| !is_record(&entry.file_name().to_string_lossy())).collect()
+}
+
+fn names(entries: &[DirEntry]) -> BTreeSet<String> {
+    entries.iter().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect()
+}
+
+// WHY: watched folders may hold one another, and a file seen twice would never be still
+pub(super) fn all<'a>(folders: impl Iterator<Item = &'a Path>, depth: u64) -> Vec<Stamp> {
+    let found = folders.flat_map(|folder| scan(folder, depth));
+    let once: BTreeMap<String, Stamp> = found.map(|stamp| (stamp.path.clone(), stamp)).collect();
+    once.into_values().collect()
+}
+
+fn scan(folder: &Path, depth: u64) -> Vec<Stamp> {
+    let entries = entries(folder);
+    let names = names(&entries);
+    let wanted = finished(&entries, &names);
+    let files = wanted.iter().copied().filter_map(stamp);
+    files.chain(below(&wanted, depth)).collect()
+}
+
+fn finished<'a>(entries: &'a [DirEntry], names: &BTreeSet<String>) -> Vec<&'a DirEntry> {
+    let done = |entry: &&DirEntry| !unfinished(&entry.file_name().to_string_lossy(), names);
+    entries.iter().filter(done).collect()
+}
+
+// WHY: the entry's own type is used, so that a link cannot lead the walk away or in circles
+fn below(entries: &[&DirEntry], depth: u64) -> Vec<Stamp> {
+    let Some(deeper) = depth.checked_sub(1) else { return Vec::new() };
+    let folders = entries.iter().filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()));
+    folders.flat_map(|entry| scan(&entry.path(), deeper)).collect()
+}
+
+fn stamp(entry: &DirEntry) -> Option<Stamp> {
+    let data = entry.metadata().ok().filter(fs::Metadata::is_file)?;
+    let since = data.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    let path = entry.path().to_string_lossy().replace(char::is_control, "?");
+    Some(Stamp { path, size: data.len(), modified: since.as_secs() })
+}
+
+// WHY: a checksum list or signature is evidence about other downloads rather than one to check
+pub(super) fn covered(path: &Path) -> Vec<String> {
+    let Some((folder, own)) = listing(path) else { return Vec::new() };
+    let names = names(&entries(folder));
+    let near = describes(own, &names).into_iter().filter(|other| speaks(path, own, other));
+    near.map(|other| folder.join(other).to_string_lossy().into_owned()).collect()
+}
+
+fn listing(path: &Path) -> Option<(&Path, &str)> {
+    let own = path.file_name()?.to_str().filter(|own| may_describe(own))?;
+    Some((path.parent()?, own))
+}
+
+fn speaks(path: &Path, own: &str, other: &str) -> bool {
+    let signature = own.rsplit_once('.').is_some_and(|(_, end)| SIGNATURE_ENDINGS.contains(&end));
+    signature || named(path, other)
+}
+
+fn named(list: &Path, other: &str) -> bool {
+    let small = fs::metadata(list).is_ok_and(|data| data.len() <= LARGEST_LIST);
+    let text = small.then(|| fs::read_to_string(list).ok()).flatten();
+    let found = text.zip(Name::new(other)).map(|(text, name)| listed(&text, name.text()));
+    found.is_some_and(|found| found.is_ok_and(|found| !found.is_empty()))
+}

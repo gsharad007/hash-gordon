@@ -1,0 +1,109 @@
+use crate::Settings;
+
+#[doc = include_str!("../docs/api/page.md")]
+#[derive(Clone, Debug)]
+pub struct Page<'a> {
+    #[doc = include_str!("../docs/api/page_settings.md")]
+    pub settings: &'a Settings,
+    #[doc = include_str!("../docs/api/page_watched.md")]
+    pub watched: &'a [(String, String)],
+    #[doc = include_str!("../docs/api/page_recent.md")]
+    pub recent: &'a [String],
+    #[doc = include_str!("../docs/api/page_autostart.md")]
+    pub autostart: bool,
+    #[doc = include_str!("../docs/api/page_said.md")]
+    pub said: &'a str,
+}
+
+#[doc = include_str!("../docs/api/escaped.md")]
+#[must_use]
+pub fn escaped(text: &str) -> String {
+    let named = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    named.replace('"', "&quot;").replace('\'', "&#39;")
+}
+
+const ASK_ONLINE: &str = "Ask online (sends each SHA-256 to CIRCL, deps.dev and Software Heritage)";
+
+const HEAD: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
+<meta name=\"viewport\" content=\"width=device-width\"><title>Hash Gordon</title><style>\
+body{font:15px system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}\
+textarea,input[type=text]{width:100%;box-sizing:border-box;font:inherit}\
+label{display:block;margin:.6rem 0}button{font:inherit;padding:.4rem 1.2rem}\
+pre{overflow-x:auto;background:#8881;padding:.6rem}\
+@media(prefers-color-scheme:dark){body{background:#1b1b1f;color:#eee}}\
+</style></head><body><h1>Hash Gordon</h1>";
+
+impl Page<'_> {
+    #[doc = include_str!("../docs/api/page_html.md")]
+    #[must_use]
+    pub fn html(&self) -> String {
+        let said = format!("<p role=\"status\">{}</p>", escaped(self.said));
+        let parts = [HEAD.to_owned(), said, self.form(), self.folders(), self.log()];
+        [parts.concat(), "</body></html>".to_owned()].concat()
+    }
+
+    fn form(&self) -> String {
+        let parts = [self.places(), self.switches(), self.results(), self.numbers()];
+        let button = "<button>Save</button></form>";
+        format!("<form method=\"post\">{}{button}", parts.concat())
+    }
+
+    fn places(&self) -> String {
+        let folders = escaped(&self.settings.folders.join("\n"));
+        let key = escaped(self.settings.key.as_deref().unwrap_or_default());
+        let area = "Folders to watch, one a line (none means Downloads)";
+        let area = format!(
+            "<label>{area}<textarea name=\"folders\" rows=\"4\">{folders}</textarea></label>"
+        );
+        let field = "Publisher's public key file (optional)";
+        format!("{area}<label>{field}<input type=\"text\" name=\"key\" value=\"{key}\"></label>")
+    }
+
+    fn switches(&self) -> String {
+        let settings = self.settings;
+        let detect = tick("detect", settings.detect, "Also watch where download apps save");
+        let online = tick("online", settings.online, ASK_ONLINE);
+        let paused = tick("paused", settings.paused, "Paused");
+        let start = tick("autostart", self.autostart, "Start when I log in");
+        [detect, online, paused, start].concat()
+    }
+
+    fn results(&self) -> String {
+        let settings = self.settings.then;
+        let record = tick("record", settings.record, "Keep a record file beside each download");
+        let scan = tick("scan", settings.scan, "Have the antivirus scan each download");
+        let passes = tick("passes", settings.passes, "Notify when a download passes too");
+        [record, scan, passes].concat()
+    }
+
+    fn numbers(&self) -> String {
+        let interval = number("interval", self.settings.interval, "Seconds between looks");
+        let settle = number("settle", self.settings.settle, "Seconds a file must be unchanged");
+        let depth = number("depth", self.settings.depth, "Levels of subfolders to look into");
+        [interval, settle, depth].concat()
+    }
+
+    fn folders(&self) -> String {
+        let row = |(app, folder): &(String, String)| {
+            format!("<li>{} &mdash; {}</li>", escaped(folder), escaped(app))
+        };
+        let rows: String = self.watched.iter().map(row).collect();
+        format!("<h2>Watched now</h2><ul>{rows}</ul>")
+    }
+
+    fn log(&self) -> String {
+        let lines: Vec<String> = self.recent.iter().map(|line| escaped(line)).collect();
+        format!("<h2>Recent downloads</h2><pre>{}</pre>", lines.join("\n"))
+    }
+}
+
+fn tick(name: &str, on: bool, text: &str) -> String {
+    let checked = if on { " checked" } else { "" };
+    format!("<label><input type=\"checkbox\" name=\"{name}\"{checked}> {text}</label>")
+}
+
+fn number(name: &str, value: u64, text: &str) -> String {
+    format!(
+        "<label>{text} <input type=\"number\" name=\"{name}\" value=\"{value}\" min=\"0\"></label>"
+    )
+}

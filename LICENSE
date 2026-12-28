@@ -1,0 +1,53 @@
+Hash Gordon No-AI License, Version 1.0
+
+Copyright (c) 2026 Sharad Gupta
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+to permit persons to whom the Software is furnished to do so, subject to the
+following conditions.
+
+1. Notice. The above copyright notice and this license, complete and unchanged,
+   shall be included in all copies or substantial portions of the Software.
+
+2. No AI use. "AI System" means any large language model, generative model or
+   other machine-learning model, and any product, agent or service that relies
+   on one. No permission is granted to do, or to let others do, any of the
+   following with the Software or any part of it:
+
+   a. use it to train, fine-tune, distill, evaluate or benchmark an AI System;
+   b. include it in a dataset, index or retrieval corpus made for an AI System;
+   c. give it as input to an AI System, or let an AI System access, read, copy,
+      analyze, summarize, translate, rewrite or generate code from it,
+      including through coding assistants, autonomous agents and automated
+      code review.
+
+3. Exceptions to condition 2. Condition 2 does not forbid:
+
+   a. running the Software, including on files that an AI System produced;
+   b. assistive technology used by a person with a disability to read or
+      operate the Software;
+   c. scanning the Software only to detect malware or security threats, if
+      nothing from the Software is kept to train or improve an AI System.
+
+4. Same terms downstream. Every copy of the Software or of a part of it,
+   modified or not, shall be distributed under conditions that include
+   conditions 1 to 6 of this license for that material.
+
+5. Reservation of rights. The copyright holder expressly reserves all rights in
+   the Software for text and data mining, including under Article 4(3) of
+   Directive (EU) 2019/790.
+
+6. Breach. Any use that breaks these conditions is not licensed.
+
+Written permission from the copyright holder may waive any of these conditions.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

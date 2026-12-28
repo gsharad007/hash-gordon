@@ -1,0 +1,16 @@
+# each theorem the project claims, as the module that holds it and its full name: lean.sh prints its axioms
+HashGordon.Theorems HashGordon.judge_failed_iff
+HashGordon.Theorems HashGordon.passed_of_not_failed
+HashGordon.Theorems HashGordon.differing_source_fails
+HashGordon.Theorems HashGordon.wrong_signature_fails
+HashGordon.Theorems HashGordon.unaccepted_change_fails
+HashGordon.Theorems HashGordon.agreed_is_never_verified
+HashGordon.Theorems HashGordon.verified_needs_a_signature
+HashGordon.Theorems HashGordon.weak_hashes_never_confirm
+HashGordon.Theorems HashGordon.strong_from
+HashGordon.Theorems HashGordon.corroborated_needs_two_who_vouch
+HashGordon.Theorems HashGordon.databases_alone_never_corroborate
+HashGordon.Theorems HashGordon.nothing_to_compare_is_never_trusted
+HashGordon.Theorems HashGordon.exit_zero_means_verified_and_not_flagged
+HashGordon.Theorems HashGordon.flagged_never_exits_zero
+HashGordon.Theorems HashGordon.order_of_sources_does_not_matter

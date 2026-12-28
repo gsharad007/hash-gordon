@@ -1,0 +1,29 @@
+# Changelog
+
+## [Unreleased]
+
+### Added
+
+- `hash-gordon-watch`: checks new downloads in the background and reports trouble, started at login
+  only after `hash-gordon autostart on`. `hash-gordon watch` does the same in a terminal.
+- `hash-gordon-tray`: the same with a taskbar icon, a menu and a local settings page.
+- Hashing uses every core on one read of the file, and the sources are asked at the same time.
+- A record file beside each download, with every hash, every source and the verdict, its own icon
+  in the file manager, a notification for passes and failures, and an antivirus scan. `verify`
+  takes `--record` and `--scan`.
+- Subfolders are watched too, and the address a download was marked with is noted and, when online,
+  asked.
+- With `--online`, deps.dev and Software Heritage are asked about the file's SHA-256 too.
+- The verdict rules are stated and proved in Lean (`proofs/`), and the code is checked against that
+  model on every small case.
+- `scripts/sign-extension.sh` and a workflow to have Mozilla sign the extension, which now needs
+  Firefox 140.
+- Finding where download apps save, with `--detect` or the setting, and `hash-gordon detect`.
+- A LibreWolf and Firefox extension, registered with `hash-gordon browser install`.
+- The whole check is a library call, `hash_gordon::verify`.
+- `hash-gordon verify`: SHA-256 and SHA-512 checks against checksum lists or a given value, and a
+  history that fails a changed file.
+- Nine hashes in one pass, checksum lists found beside the file, and lookups with CIRCL, PyPI, npm,
+  crates.io, GitHub releases and the download's own server, with `--online` and `--url`. Only a signature exits 0; accepted changes are logged.
+- `--signature` and `--key`: Minisign and detached OpenPGP signatures over the file or its checksum
+  list.

@@ -1,0 +1,1 @@
+When a scan happens.

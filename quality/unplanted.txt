@@ -1,0 +1,5 @@
+# checks with no case in quality/planted.txt, each with why: tab-separated check and reason
+selftest	it runs the planted cases of every other check; features/adopt.feature shows it failing
+mutants	a case would build and test a crate once per mutant, minutes on every push
+kani	a case needs the Kani verifier, which only the deep job installs
+miri	a case needs a nightly toolchain with Miri and a build of its standard library, minutes on every push

@@ -1,0 +1,2 @@
+pub mod hash_gordon_tray
+pub fn hash_gordon_tray::start(&[std::ffi::os_str::OsString]) -> hash_gordon::Report

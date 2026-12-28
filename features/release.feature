@@ -1,0 +1,33 @@
+Feature: Releasing a version other repos can pin
+  A release dates the changelog, commits and makes an annotated tag, with or without a Cargo.toml,
+  so git push --follow-tags sends the tag and the release workflow publishes its notes.
+
+  Scenario: Releasing a repo with no Cargo.toml
+    Given a copy of this repo, with a change under Unreleased and no Cargo.toml
+    When the copy releases 0.1.0
+    Then its changelog dates 0.1.0 today
+    And its last commit is "Releasing 0.1.0"
+    And that commit and its tag are by the repo's owner, not the user git is set up with
+    And v0.1.0 is an annotated tag on that commit
+    And the notes for 0.1.0 list the change
+    And publishing v0.1.0 creates a release with those notes and no packages
+
+  Scenario: A workspace of libraries is released as source, and one with a binary as binaries
+    Given a copy of this repo with a Cargo workspace of one library
+    Then scripts/release-kind.sh says kind=source in the copy
+    When the library gains a binary
+    Then scripts/release-kind.sh says kind=binaries in the copy
+
+  Scenario: A version whose tag exists is refused before anything changes
+    Given a copy of this repo, with a change under Unreleased and no Cargo.toml
+    And the copy already has the tag v0.1.0
+    When the copy tries to release 0.1.0
+    Then it is refused, naming v0.1.0 exists
+    And its last commit is "Planting a change"
+    And the copy has nothing new to commit
+
+  Scenario: Releasing a Cargo workspace sets the workspace version, not a dependency's
+    Given a copy of this repo with a Cargo workspace whose dependency table names a version first
+    When the copy releases 0.2.0
+    Then its Cargo.toml sets the workspace version to 0.2.0 and keeps the dependency at 1.0
+    And scripts/workspace.py version says 0.2.0 in the copy
