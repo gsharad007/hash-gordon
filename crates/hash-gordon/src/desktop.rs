@@ -125,6 +125,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore)]
     fn a_program_that_cannot_be_run_is_told() {
         let told = std::cell::RefCell::new(String::new());
         let heard = |text: &str| told.borrow_mut().push_str(text);
