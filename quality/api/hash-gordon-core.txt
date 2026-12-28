@@ -305,6 +305,15 @@ pub fn hash_gordon_core::Fingerprint::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Fingerprint
 pub fn hash_gordon_core::Fingerprint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Fingerprint
+pub struct hash_gordon_core::Hashed
+impl hash_gordon_core::Hashed
+pub fn hash_gordon_core::Hashed::answered(&mut self, usize, core::result::Result<core::option::Option<&str>, &str>)
+pub fn hash_gordon_core::Hashed::ask(&mut self, core::option::Option<&str>) -> &[hash_gordon_core::Query]
+pub fn hash_gordon_core::Hashed::judge(self, hash_gordon_core::Name, &mut hash_gordon_core::History) -> hash_gordon_core::Answer
+pub fn hash_gordon_core::Hashed::listed(&mut self, &str, &[u8], &hash_gordon_core::Name)
+pub const fn hash_gordon_core::Hashed::new(hash_gordon_core::Fingerprint) -> Self
+impl core::fmt::Debug for hash_gordon_core::Hashed
+pub fn hash_gordon_core::Hashed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct hash_gordon_core::Hasher
 impl hash_gordon_core::Hasher
 pub fn hash_gordon_core::Hasher::finish(self) -> hash_gordon_core::Fingerprint
@@ -536,6 +545,7 @@ pub const hash_gordon_core::NATIVE_NAME: &str
 pub const hash_gordon_core::SIGNATURE_ENDINGS: [&str; 4]
 pub fn hash_gordon_core::dated(u64) -> alloc::string::String
 pub fn hash_gordon_core::decoded(&str) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>
+pub const fn hash_gordon_core::described(hash_gordon_core::Verdict) -> (&'static str, &'static str)
 pub fn hash_gordon_core::describes<'a>(&str, &'a alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> alloc::collections::btree::set::BTreeSet<&'a str>
 pub fn hash_gordon_core::desktop_entry(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::escaped(&str) -> alloc::string::String
@@ -552,6 +562,7 @@ pub fn hash_gordon_core::public(core::net::ip_addr::IpAddr) -> bool
 pub fn hash_gordon_core::queries(core::option::Option<&str>, &hash_gordon_core::Fingerprint) -> alloc::vec::Vec<hash_gordon_core::Query>
 pub fn hash_gordon_core::run_value(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::shown_address(&str) -> alloc::string::String
+pub fn hash_gordon_core::source_line(&hash_gordon_core::Source, &hash_gordon_core::Fingerprint) -> alloc::string::String
 pub fn hash_gordon_core::svg(hash_gordon_core::Mark) -> alloc::string::String
 pub fn hash_gordon_core::unfinished(&str, &alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> bool
 pub fn hash_gordon_core::web_address(&str) -> bool

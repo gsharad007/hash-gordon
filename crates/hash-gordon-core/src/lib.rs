@@ -3,6 +3,7 @@
 
 mod address;
 mod algorithm;
+mod check;
 mod detect;
 mod digest;
 mod evidence;
@@ -20,6 +21,7 @@ mod online;
 mod origin;
 mod page;
 mod reach;
+mod said;
 mod settings;
 mod startup;
 mod verdict;
@@ -27,6 +29,7 @@ mod watch;
 
 pub use address::queries;
 pub use algorithm::Algorithm;
+pub use check::Hashed;
 pub use detect::{App, Format, KNOWN_FOLDERS, Platform};
 pub use digest::{Digest, Fingerprint, Hasher};
 pub use evidence::{Found, Origin, Source, Standing, flagged};
@@ -43,6 +46,7 @@ pub use online::{Kind, Query};
 pub use origin::{shown_address, web_address, zone_address};
 pub use page::{Page, escaped};
 pub use reach::{Target, public};
+pub use said::{described, source_line};
 pub use settings::{Settings, Then};
 pub use startup::{desktop_entry, run_value};
 pub use verdict::{Fault, Proof, Verdict, Why};

@@ -9,6 +9,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - run: scripts/setup-rust.sh
+      - run: scripts/setup-wasm.sh
       - run: scripts/sign-extension.sh
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}

@@ -148,6 +148,7 @@ fn checksum_lists_are_known_by_name() {
 }
 
 #[cfg(test)]
+mod checking;
 mod desk;
 #[cfg(test)]
 mod drawn;

@@ -76,6 +76,8 @@ jobs:
       - run: scripts/setup.sh
       - run: scripts/setup-rust.sh
       - run: scripts/setup-lean.sh
+      - run: scripts/setup-wasm.sh
+      - run: scripts/sign-extension.sh lint
       - if: hashFiles('Cargo.toml') != ''
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4

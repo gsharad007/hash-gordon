@@ -24,4 +24,13 @@ async function fill() {
     await browser.browserAction.setBadgeText({ text: "" });
 }
 
+async function showMode() {
+    document.getElementById("mode").textContent = await modeText();
+}
+
+document.getElementById("setup").addEventListener("click", async () => {
+    await browser.tabs.create({ url: "setup.html", pinned: true });
+    window.close();
+});
+showMode();
 fill();

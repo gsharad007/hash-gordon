@@ -4,6 +4,11 @@
 
 ### Added
 
+- A Windows installer and a Linux install script: per user, with the extension and starting in the
+  taskbar unless you leave them out.
+- The extension checks downloads without the app: from a download folder dropped on its setup page,
+  or else by downloading each file a second time. It carries the core library as WebAssembly.
+- The browser helper is also registered under LibreWolf's own registry key on Windows.
 - `hash-gordon-watch`: checks new downloads in the background and reports trouble, started at login
   only after `hash-gordon autostart on`. `hash-gordon watch` does the same in a terminal.
 - `hash-gordon-tray`: the same with a taskbar icon, a menu and a local settings page.

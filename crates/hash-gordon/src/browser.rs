@@ -10,7 +10,11 @@ type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
 
 const FOLDERS: [&str; 2] = [".librewolf/native-messaging-hosts", ".mozilla/native-messaging-hosts"];
 
-const KEY: &str = r"HKCU\Software\Mozilla\NativeMessagingHosts\hash_gordon";
+// WHY: Firefox reads the first; LibreWolf has been said to read the second, which costs nothing
+const KEYS: [&str; 2] = [
+    r"HKCU\Software\Mozilla\NativeMessagingHosts\hash_gordon",
+    r"HKCU\Software\LibreWolf\NativeMessagingHosts\hash_gordon",
+];
 
 fn file_name() -> String {
     [NATIVE_NAME, ".json"].concat()
@@ -39,7 +43,8 @@ fn write(place: &Path, text: &str) -> Result<(), String> {
 
 fn registered(reg: &Path, place: &Path) -> Result<(), String> {
     let place = place.to_string_lossy();
-    registry::ran(reg, &["add", KEY, "/ve", "/d", &place, "/f"]).map(drop)
+    let add = |key| registry::ran(reg, &["add", key, "/ve", "/d", &place, "/f"]).map(drop);
+    KEYS.into_iter().try_for_each(add)
 }
 
 fn host_beside(program: &Path) -> Result<PathBuf, String> {
@@ -84,7 +89,9 @@ fn removed(place: &Path) -> Result<(), String> {
 }
 
 fn unregistered(reg: &Path) -> Result<(), String> {
-    registry::ran(reg, &["delete", KEY, "/f"]).map(drop)
+    // WHY: every key is tried, whatever became of the one before
+    let deleted = KEYS.map(|key| registry::ran(reg, &["delete", key, "/f"]).map(drop));
+    deleted.into_iter().collect()
 }
 
 #[cfg(test)]

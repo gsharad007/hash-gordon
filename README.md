@@ -123,18 +123,43 @@ record of its own.
 The settings page turns records, scanning and notices of passes on or off. All three start on. When
 many downloads pass at once you get one notice with their number.
 
+## Install
+
+A release has a Windows installer (`...-setup.exe`) and, for Linux, an archive with `install.sh`.
+Both install for your user only, register the browser helper, start the app in the taskbar at login
+and offer the extension to LibreWolf or Firefox, which asks you once before adding it. Untick the
+last two in the Windows installer, or pass `--no-start` and `--no-extension` to `install.sh`
+(`/NOSTART` and `/NOEXT` to a silent `setup.exe /S`). `install.sh --uninstall` and the Windows
+"Installed apps" list remove it again. The extension is in a release only when it was signed for it.
+
 ## LibreWolf and Firefox extension
 
-The extension in [`extension/`](extension) checks each finished download through the programs on
-this computer, and can ask the server it came from when online asking is on.
+The extension checks each finished download the first way it can:
+
+1. **With the app**, registered with `hash-gordon browser install`: as above, with the record file
+   and the antivirus scan.
+2. **From a dropped folder**: drop your download folder on the extension's setup page. Downloads in
+   it are read from disk, with no second request, and compared with checksum lists beside them.
+   Browsers give no lasting access to a folder, so keep that tab open and drop the folder again
+   after a restart.
+3. **By downloading again**: the extension starts the download itself and hashes it as it arrives.
+   The server is asked twice. A link that works only once still downloads, unchecked, and so does a
+   form submission. "Save Link As" is not covered. It can be turned off on the setup page.
+
+On its own it has no antivirus scan, no record files, no signature checks and no folder watching.
+It asks nothing online until you turn that on. To try it from a clone:
 
 ```bash
-target/release/hash-gordon browser install
+scripts/setup-wasm.sh
+```
+
+```bash
+scripts/build-extension.sh
 ```
 
 Then open `about:debugging`, choose "This LibreWolf", "Load Temporary Add-on" and pick
-`extension/manifest.json`. A temporary add-on is gone when the browser closes: keeping it needs a
-signed package: see below. `hash-gordon browser remove` unregisters the helper.
+`dist/extension/manifest.json`. A temporary add-on is gone when the browser closes: keeping it needs
+a signed package.
 
 ### Signing the extension
 
@@ -144,7 +169,7 @@ for your own installs, with no store page. It takes Node.js and a free account.
 1. Sign in at <https://addons.mozilla.org/developers/> and accept the agreement.
 2. Make a key at <https://addons.mozilla.org/developers/addon/api/key/>. It shows a "JWT issuer" and
    a "JWT secret". Treat both as passwords: do not put them in a file, an issue or a chat.
-3. Run, with the two values in the environment (`read -rs` keeps them out of the shell history):
+3. Run `scripts/setup-wasm.sh` once, then, with the two values in the environment (`read -rs` keeps them out of the shell history):
 
    ```bash
    read -rs WEB_EXT_API_KEY && read -rs WEB_EXT_API_SECRET && export WEB_EXT_API_KEY WEB_EXT_API_SECRET

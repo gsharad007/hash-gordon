@@ -1,0 +1,94 @@
+; WHY: built by scripts/build-installer.sh, which defines OUT, BIN, VERSION and maybe XPI
+Unicode true
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "LogicLib.nsh"
+
+Name "Hash Gordon"
+OutFile "${OUT}"
+InstallDir "$LOCALAPPDATA\Programs\Hash Gordon"
+RequestExecutionLevel user
+
+!define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\HashGordon"
+
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+Section "Hash Gordon" SEC_APP
+    SectionIn RO
+    nsExec::Exec 'taskkill /f /im hash-gordon-tray.exe'
+    SetOutPath "$INSTDIR"
+    File "${BIN}\hash-gordon.exe"
+    File "${BIN}\hash-gordon-host.exe"
+    File "${BIN}\hash-gordon-watch.exe"
+    File "${BIN}\hash-gordon-tray.exe"
+    File "..\LICENSE"
+    File "..\README.md"
+    ExecWait '"$INSTDIR\hash-gordon.exe" browser install'
+    WriteUninstaller "$INSTDIR\uninstall.exe"
+    WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Hash Gordon"
+    WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
+    WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+SectionEnd
+
+Section "Start with Windows, in the taskbar" SEC_START
+    WriteRegStr HKCU "${RUN}" "hash-gordon" '"$INSTDIR\hash-gordon-tray.exe"'
+SectionEnd
+
+!ifdef XPI
+; WHY: a browser does not let an installer add an extension by itself, so it asks once
+Section "Browser extension for LibreWolf or Firefox" SEC_EXT
+    File /oname=hash-gordon.xpi "${XPI}"
+    ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\librewolf.exe" ""
+    ${IfNot} ${FileExists} "$0"
+        StrCpy $0 "$PROGRAMFILES64\LibreWolf\librewolf.exe"
+    ${EndIf}
+    ${IfNot} ${FileExists} "$0"
+        ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe" ""
+    ${EndIf}
+    ${If} ${Silent}
+        DetailPrint "Add the extension yourself: $INSTDIR\hash-gordon.xpi"
+    ${ElseIf} ${FileExists} "$0"
+        Exec '"$0" "$INSTDIR\hash-gordon.xpi"'
+    ${Else}
+        MessageBox MB_OK "No LibreWolf or Firefox was found. Open this file in it later: $INSTDIR\hash-gordon.xpi"
+    ${EndIf}
+SectionEnd
+!endif
+
+; WHY: /NOSTART and /NOEXT leave a part out of a silent install
+Function .onInit
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/NOSTART" $1
+    ${IfNot} ${Errors}
+        SectionSetFlags ${SEC_START} 0
+    ${EndIf}
+!ifdef XPI
+    ClearErrors
+    ${GetOptions} $0 "/NOEXT" $1
+    ${IfNot} ${Errors}
+        SectionSetFlags ${SEC_EXT} 0
+    ${EndIf}
+!endif
+FunctionEnd
+
+Section "Uninstall"
+    nsExec::Exec 'taskkill /f /im hash-gordon-tray.exe'
+    ExecWait '"$INSTDIR\hash-gordon.exe" browser remove'
+    DeleteRegValue HKCU "${RUN}" "hash-gordon"
+    DeleteRegKey HKCU "${UNINSTALL}"
+    Delete "$INSTDIR\hash-gordon.exe"
+    Delete "$INSTDIR\hash-gordon-host.exe"
+    Delete "$INSTDIR\hash-gordon-watch.exe"
+    Delete "$INSTDIR\hash-gordon-tray.exe"
+    Delete "$INSTDIR\hash-gordon.xpi"
+    Delete "$INSTDIR\LICENSE"
+    Delete "$INSTDIR\README.md"
+    Delete "$INSTDIR\uninstall.exe"
+    RMDir "$INSTDIR"
+SectionEnd
