@@ -53,6 +53,9 @@ function downloads(seen) {
 }
 
 async function native(helper, message) {
+    if (helper === "silent" && message.type === "verify") {
+        return new Promise(() => {});
+    }
     if (!helper) {
         throw new Error("No such native application");
     }

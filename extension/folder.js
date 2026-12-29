@@ -4,6 +4,7 @@
 const folder = { entry: null, holder: null };
 
 const LARGEST_LIST = 1 << 20;
+const MOST_ENTRIES = 100000;
 
 browser.runtime.onConnect.addListener((port) => {
     folder.holder = port;
@@ -26,12 +27,22 @@ function directoryAt(root, path) {
     );
 }
 
+// WHY: a list could be among what is left out, so a folder too full is an error, not a shorter look
+function gather(all, some) {
+    if (all.length + some.length > MOST_ENTRIES) {
+        throw new Error("the folder holds too much to look through for checksum lists");
+    }
+    for (const one of some) {
+        all.push(one);
+    }
+}
+
 async function entriesOf(root, path) {
     const reader = (await directoryAt(root, path)).createReader();
     const batch = () => new Promise((read, failed) => reader.readEntries(read, failed));
     const all = [];
     for (let some = await batch(); some.length > 0; some = await batch()) {
-        all.push(...some);
+        gather(all, some);
     }
     return all;
 }
@@ -50,6 +61,7 @@ async function sized(path, size) {
         const blob = await fileAt(folder.entry, path);
         return size < 0 || blob.size === size ? { path, blob } : null;
     } catch {
+        // WHY: not there under this path, and the other paths it could be under are tried
         return null;
     }
 }

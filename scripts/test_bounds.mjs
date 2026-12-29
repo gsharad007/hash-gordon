@@ -1,0 +1,66 @@
+import assert from "node:assert";
+import { test } from "node:test";
+
+import { URL_OF, blobOf, ITEM, folderOf, settled, world } from "./extension_world.mjs";
+
+const numbered = (from, to) => Array.from({ length: to - from }, (_, at) => `f${from + at}.zip`);
+const historyOf = (names) => names.map((name) => `old\t${name}\n`).join("");
+
+async function downloaded(stored) {
+    const browser = await world({ stored });
+    browser.drop(folderOf("Downloads", { "a.zip": blobOf("abcd") }));
+    browser.complete(ITEM);
+    await settled();
+    return browser.stored;
+}
+
+test("given a full history, when a new name is judged, then the oldest is forgotten", async () => {
+    const names = numbered(0, 10_000);
+    const stored = await downloaded({ history: historyOf(names), names: names.toReversed() });
+    assert.equal(stored.names.length, 10_000);
+    assert.equal(stored.names.at(-1), "a.zip");
+    assert.ok(!stored.history.includes("\tf9999.zip\n"), "the oldest is gone");
+    assert.ok(stored.history.includes("\tf0.zip\n") && stored.history.includes("\ta.zip\n"));
+});
+
+test("given a history kept before names were ordered, then it is brought under the cap", async () => {
+    const stored = await downloaded({ history: historyOf(numbered(0, 10_002)) });
+    assert.equal(stored.history.split("\n").length - 1, 10_000);
+    assert.equal(stored.names.length, 10_000);
+    assert.ok(stored.history.includes("\ta.zip\n"));
+});
+
+test("given more open requests than are held, then the oldest are let go", async () => {
+    const browser = await world();
+    for (let at = 0; at < 1500; at += 1) {
+        const details = { requestId: `${at}`, url: URL_OF, type: "main_frame", tabId: 1 };
+        browser.run("browser").webRequest.onBeforeRequest.fire({ ...details, method: "GET" });
+    }
+    assert.deepEqual(browser.run("[again.methods.size, again.methods.has('1499')]"), [1000, true]);
+});
+
+test("given more refused addresses than are held, then the oldest are let go", async () => {
+    const browser = await world();
+    await browser.run(
+        "Promise.all(Array.from({ length: 1500 }, (_, at) => giveUp(`https://e.org/${at}`)))",
+    );
+    const held = browser.run("[again.refused.size, again.refused.has('https://e.org/1499')]");
+    assert.deepEqual(held, [1000, true]);
+});
+
+test("given an app that never answers, then the download is told as not checked", async () => {
+    const browser = await world({ helper: "silent", due: true });
+    browser.complete(ITEM);
+    await settled();
+    assert.match(browser.stored.recent[0].reason, /did not answer/);
+});
+
+test("given a folder too full to look through, then the file is unchecked", async () => {
+    const browser = await world();
+    const others = Array.from({ length: 100_000 }, (_, at) => [`${at}`, blobOf("")]);
+    const files = Object.fromEntries([["a.zip", blobOf("abcd")], ...others]);
+    browser.drop(folderOf("Downloads", files));
+    browser.complete(ITEM);
+    await settled();
+    assert.match(browser.stored.recent[0].reason, /holds too much/);
+});

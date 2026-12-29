@@ -43,13 +43,15 @@ export function folderOf(name, files) {
     return { name, getFile, createReader };
 }
 
-function contextOf(seen, { helper = false, failing = false, reply = "" }) {
+function contextOf(seen, { helper = false, failing = false, reply = "", due = false }) {
     const fetch = async (address, options) => {
         seen.asked.signal = options.signal;
         return new Response(reply);
     };
     const [browser, wasm_bindgen] = [browserOf(seen, helper), engineOf(seen, failing)];
-    const timers = { setTimeout: () => 0, setInterval: () => 0 };
+    // WHY: a due clock runs out every wait at once, and otherwise no wait ever ends
+    const setTimeout = (done, _, ...given) => (due ? setImmediate(...given).then(() => done(...given)) : 0);
+    const timers = { setTimeout, setInterval: () => 0, clearTimeout: () => {} };
     return vm.createContext({ ...BUILT_IN, ...timers, browser, wasm_bindgen, fetch, window: {} });
 }
 

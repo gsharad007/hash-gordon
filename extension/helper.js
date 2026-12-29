@@ -4,11 +4,25 @@ const helper = { present: false };
 
 const HOST = "hash_gordon";
 
+const PROBE_WAIT = 10000;
+// WHY: longer than the ten minutes the app itself allows an antivirus scan
+const VERIFY_WAIT = 900000;
+
+// WHY: a program that hangs would otherwise leave the download with no answer at all
+function inTime(asked, most) {
+    let timer;
+    const late = new Promise((_, failed) => {
+        timer = setTimeout(failed, most, new Error("it did not answer in time"));
+    });
+    return Promise.race([asked, late]).finally(() => clearTimeout(timer));
+}
+
 async function probeHelper() {
     try {
-        await browser.runtime.sendNativeMessage(HOST, { type: "status" });
+        await inTime(browser.runtime.sendNativeMessage(HOST, { type: "status" }), PROBE_WAIT);
         helper.present = true;
     } catch {
+        // WHY: no app installed is the usual reason, and the other ways of checking follow
         helper.present = false;
     }
     return helper.present;
@@ -17,7 +31,7 @@ async function probeHelper() {
 async function askHelper(item) {
     const message = { type: "verify", file: item.filename, url: item.url };
     try {
-        return await browser.runtime.sendNativeMessage(HOST, message);
+        return await inTime(browser.runtime.sendNativeMessage(HOST, message), VERIFY_WAIT);
     } catch (error) {
         return trouble(item.filename, `the helper could not be asked: ${error.message}`);
     }

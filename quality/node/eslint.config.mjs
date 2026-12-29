@@ -30,6 +30,7 @@ const BROWSER = [
     "fetch",
     "setInterval",
     "setTimeout",
+    "clearTimeout",
     "wasm_bindgen",
     "window",
 ];
