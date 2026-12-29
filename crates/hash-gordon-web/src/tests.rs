@@ -62,7 +62,10 @@ fn a_bad_name_or_history_is_refused() {
     unnamed.finish("");
     assert!(unnamed.judge("").is_err(), "no name");
     let damaged = abc().judge("nonsense\n");
-    assert_eq!(damaged, Err("line 1 of the history is damaged".to_owned()));
+    assert_eq!(
+        damaged.map_err(|why| why.to_string()),
+        Err("line 1 of the history is damaged".to_owned())
+    );
 }
 
 #[test]

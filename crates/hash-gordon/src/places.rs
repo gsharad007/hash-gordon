@@ -11,7 +11,7 @@ type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
 
 pub(crate) type Place = (String, PathBuf);
 
-const fn platform() -> Platform {
+pub(crate) const fn platform() -> Platform {
     if cfg!(windows) { Platform::Windows } else { Platform::Linux }
 }
 

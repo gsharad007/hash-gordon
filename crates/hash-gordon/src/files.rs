@@ -5,18 +5,19 @@ use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Algorithm, Claim, Fingerprint, History, Name, Verdict};
 
+use crate::Error;
 use crate::held::{self, LARGEST_GIVEN, LARGEST_KEPT};
 use crate::{clock, lanes};
 
-pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
+pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, Error> {
     let mut file = open(path)?;
     let (read, print) = lanes::hashed(|each| pieces(&mut file, each));
-    read.map_err(|error| told(path, &error))?;
+    read.map_err(Error::at(path))?;
     Ok(print)
 }
 
-pub(crate) fn open(path: &Path) -> Result<File, String> {
-    held::regular(path).and_then(File::open).map_err(|error| told(path, &error))
+pub(crate) fn open(path: &Path) -> Result<File, Error> {
+    held::regular(path).and_then(File::open).map_err(Error::at(path))
 }
 
 pub(crate) fn pieces(from: &mut dyn Read, each: &mut dyn FnMut(&[u8])) -> io::Result<()> {
@@ -27,18 +28,14 @@ pub(crate) fn pieces(from: &mut dyn Read, each: &mut dyn FnMut(&[u8])) -> io::Re
     Ok(())
 }
 
-pub(crate) fn bytes(path: &Path) -> Result<Vec<u8>, String> {
-    held::bytes(path, LARGEST_GIVEN).map_err(|error| told(path, &error))
-}
-
-fn told(path: &Path, error: &io::Error) -> String {
-    format!("{}: {error}", path.display())
+pub(crate) fn bytes(path: &Path) -> Result<Vec<u8>, Error> {
+    held::bytes(path, LARGEST_GIVEN).map_err(Error::at(path))
 }
 
 pub(crate) fn history_place(
     given: Option<&Path>,
     env: &dyn Fn(&str) -> Option<OsString>,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, Error> {
     let set = |name| env(name).map(PathBuf::from).filter(|path| path.is_absolute());
     let data = set("XDG_DATA_HOME")
         .or_else(|| set("LOCALAPPDATA"))
@@ -46,7 +43,7 @@ pub(crate) fn history_place(
     given
         .map(Path::to_path_buf)
         .or_else(|| data.map(|data| data.join("hash-gordon").join("history.tsv")))
-        .ok_or_else(|| "no home folder for the history: give --history".to_owned())
+        .ok_or(Error::NoHistoryPlace)
 }
 
 pub(crate) struct Settled {
@@ -62,12 +59,12 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    pub(crate) fn open(place: PathBuf) -> Result<Self, String> {
-        let lock = locked(&place).map_err(|error| told(&place, &error))?;
+    pub(crate) fn open(place: PathBuf) -> Result<Self, Error> {
+        let lock = locked(&place).map_err(Error::at(&place))?;
         Ok(Self { place, _lock: lock })
     }
 
-    pub(crate) fn settle(&self, claim: &Claim, file: &Fingerprint) -> Result<Settled, String> {
+    pub(crate) fn settle(&self, claim: &Claim, file: &Fingerprint) -> Result<Settled, Error> {
         let history = self.load()?;
         let verdict = history.judge(claim, file);
         let replaced = history.replaced(&claim.name, file);
@@ -78,7 +75,7 @@ impl Store {
         Ok(settled)
     }
 
-    fn keep(&self, mut history: History, seen: Kept<'_>) -> Result<(), String> {
+    fn keep(&self, mut history: History, seen: Kept<'_>) -> Result<(), Error> {
         let (claim, file, replaced) = seen;
         if let Some(old) = replaced {
             self.log([old, &file.hex(Algorithm::Sha256)], &claim.name)?;
@@ -87,21 +84,20 @@ impl Store {
         self.save(&history)
     }
 
-    fn log(&self, [old, new]: [&str; 2], name: &Name) -> Result<(), String> {
+    fn log(&self, [old, new]: [&str; 2], name: &Name) -> Result<(), Error> {
         let line = format!("{}\taccepted\t{old}\t{new}\t{}\n", clock::seconds(), name.text());
         let place = beside(&self.place, ".log");
         append(&place, &line)
     }
 
-    pub(crate) fn load(&self) -> Result<History, String> {
+    pub(crate) fn load(&self) -> Result<History, Error> {
         let text = text_or_empty(&self.place)?;
-        History::parse(&text).map_err(|bad| {
-            format!("{}: line {} of the history is damaged", self.place.display(), bad.0)
-        })
+        History::parse(&text)
+            .map_err(|bad| Error::DamagedHistory { path: self.place.clone(), line: bad.0 })
     }
 
-    pub(crate) fn save(&self, history: &History) -> Result<(), String> {
-        replace(&self.place, &history.to_text()).map_err(|error| told(&self.place, &error))
+    pub(crate) fn save(&self, history: &History) -> Result<(), Error> {
+        replace(&self.place, &history.to_text()).map_err(Error::at(&self.place))
     }
 }
 
@@ -111,8 +107,8 @@ fn beside(place: &Path, suffix: &str) -> PathBuf {
     name.into()
 }
 
-pub(crate) fn append(place: &Path, line: &str) -> Result<(), String> {
-    appended(place, line).map_err(|error| told(place, &error))
+pub(crate) fn append(place: &Path, line: &str) -> Result<(), Error> {
+    appended(place, line).map_err(Error::at(place))
 }
 
 fn appended(place: &Path, line: &str) -> io::Result<()> {
@@ -121,16 +117,16 @@ fn appended(place: &Path, line: &str) -> io::Result<()> {
     file.sync_all()
 }
 
-pub(crate) fn text_or_empty(place: &Path) -> Result<String, String> {
+pub(crate) fn text_or_empty(place: &Path) -> Result<String, Error> {
     match held::text(place, LARGEST_KEPT) {
         Ok(text) => Ok(text),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(told(place, &error)),
+        Err(error) => Err(Error::at(place)(error)),
     }
 }
 
-pub(crate) fn opened(place: &Path) -> Result<File, String> {
-    lock_file(place).map_err(|error| told(place, &error))
+pub(crate) fn opened(place: &Path) -> Result<File, Error> {
+    lock_file(place).map_err(Error::at(place))
 }
 
 fn locked(place: &Path) -> io::Result<File> {
@@ -146,7 +142,7 @@ fn lock_file(place: &Path) -> io::Result<File> {
     File::options().create(true).read(true).append(true).open(place)
 }
 
-fn replace(place: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn replace(place: &Path, text: &str) -> io::Result<()> {
     let fresh = beside(place, ".new");
     let mut file = File::create(&fresh)?;
     file.write_all(text.as_bytes())?;

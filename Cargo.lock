@@ -699,6 +699,7 @@ dependencies = [
  "hash-gordon-core",
  "minisign-verify",
  "tempfile",
+ "thiserror",
  "xattr",
 ]
 
@@ -736,6 +737,7 @@ version = "0.1.0"
 dependencies = [
  "hash-gordon-core",
  "serde_json",
+ "thiserror",
  "wasm-bindgen",
 ]
 

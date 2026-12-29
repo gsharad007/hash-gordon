@@ -7,14 +7,15 @@ use hash_gordon_core::Target;
 
 #[cfg(unix)]
 use super::Desk;
+use crate::Error;
 #[cfg(unix)]
 use crate::online::fetched;
 use crate::online::{LookUp, Page, followed, look_up};
 
-fn somewhere(target: &Target) -> Result<Vec<IpAddr>, String> {
+fn somewhere(target: &Target) -> Result<Vec<IpAddr>, Error> {
     let named = !target.host.is_empty();
     let found = vec![IpAddr::from([1, 1, 1, 1]), IpAddr::from([9, 9, 9, 9])];
-    named.then_some(found).ok_or_else(|| "no host".to_owned())
+    named.then_some(found).ok_or(Error::NotHttps)
 }
 
 #[test]
@@ -27,7 +28,7 @@ fn a_redirect_is_followed_pinned_and_bounded() {
             _ => Page::Body("there".to_owned()),
         })
     });
-    assert_eq!(page, Ok(Some("there".to_owned())), "followed");
+    assert_eq!(page.expect("followed"), Some("there".to_owned()));
     let pins = ["a.example:443:1.1.1.1,9.9.9.9", "b.example:8443:1.1.1.1,9.9.9.9"];
     assert_eq!(asked.into_inner(), pins, "pinned to what was checked");
 }
@@ -39,7 +40,7 @@ fn redirects_stop_and_never_leave_the_public_internet() {
         *count.borrow_mut() += 1;
         Ok(Page::Moved(url.to_owned()))
     });
-    assert_eq!(looping, Err("too many redirects".to_owned()), "loop");
+    assert!(matches!(looping, Err(Error::TooManyRedirects)), "loop");
     assert_eq!(count.into_inner(), 6, "the first and five redirects");
     for next in ["http://a.example/", "https://u:p@a.example/"] {
         let moved =
@@ -55,10 +56,10 @@ fn an_address_off_the_public_internet_is_never_fetched() {
     let both: [LookUp<'_>; 2] = [&mixed, &none];
     for look_up in both {
         let page = followed("https://a.example/", look_up, &|_, _| Ok(Page::Missing));
-        assert!(page.is_err_and(|why| why.contains("public internet")), "refused");
+        assert!(matches!(page, Err(Error::NotPublic(_))), "refused");
     }
     let local = crate::online::web("https://127.0.0.1:9/");
-    assert!(local.is_err_and(|why| why.contains("public internet")), "loopback");
+    assert!(matches!(local, Err(Error::NotPublic(_))), "loopback");
 }
 
 #[cfg(unix)]
@@ -78,12 +79,13 @@ fn what_curl_says_is_read_by_its_status() {
         fs::write(&script, body).expect("written");
         let mut curl = std::process::Command::new("sh");
         curl.arg(&script);
-        assert_eq!(fetched(curl, "https://x", "x:443:1.1.1.1"), expected, "{body}");
+        let said = fetched(curl, "https://x", "x:443:1.1.1.1").map_err(|why| why.to_string());
+        assert_eq!(said, expected, "{body}");
     }
 }
 
 #[test]
 fn a_name_is_looked_up_as_addresses() {
     let target = Target { host: "127.0.0.1".to_owned(), port: 443 };
-    assert_eq!(look_up(&target), Ok(vec![IpAddr::from([127, 0, 0, 1])]), "itself");
+    assert_eq!(look_up(&target).expect("found"), [IpAddr::from([127, 0, 0, 1])], "itself");
 }

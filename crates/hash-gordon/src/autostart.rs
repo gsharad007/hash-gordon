@@ -1,10 +1,11 @@
 use std::ffi::OsString;
 use std::path::{Path, absolute};
 
+use crate::Error;
 use crate::watch_args::Watching;
 use crate::{Outside, Report, entry, registry};
 
-pub(crate) fn command(wanted: &Watching, outside: &Outside<'_>) -> Result<Vec<String>, String> {
+pub(crate) fn command(wanted: &Watching, outside: &Outside<'_>) -> Result<Vec<String>, Error> {
     let mut words = vec![text(outside.program)?];
     words.extend(folder_words(wanted)?);
     words.extend(paths(wanted)?);
@@ -18,7 +19,7 @@ fn switches(wanted: &Watching) -> impl Iterator<Item = String> {
     given.into_iter().filter(|(on, _)| *on).map(|(_, switch)| switch.to_owned())
 }
 
-fn folder_words(wanted: &Watching) -> Result<Vec<String>, String> {
+fn folder_words(wanted: &Watching) -> Result<Vec<String>, Error> {
     let mut words = Vec::new();
     for folder in &wanted.folders {
         words.extend(["--folder".to_owned(), whole(folder)?]);
@@ -26,18 +27,18 @@ fn folder_words(wanted: &Watching) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-fn whole(folder: &Path) -> Result<String, String> {
-    let missing = || format!("{}: no such folder", folder.display());
+fn whole(folder: &Path) -> Result<String, Error> {
+    let missing = || Error::NoFolder(folder.to_owned());
     let real = folder.is_dir().then_some(folder).ok_or_else(missing)?;
-    text(&absolute(real).map_err(|error| error.to_string())?)
+    text(&absolute(real).map_err(Error::at(real))?)
 }
 
-fn paths(wanted: &Watching) -> Result<Vec<String>, String> {
+fn paths(wanted: &Watching) -> Result<Vec<String>, Error> {
     let given = [("--history", &wanted.history), ("--key", &wanted.key)];
     let mut words = Vec::new();
     for (option, path) in given {
         let Some(path) = path else { continue };
-        let whole = absolute(path).map_err(|error| error.to_string())?;
+        let whole = absolute(path).map_err(Error::at(path))?;
         words.extend([option.to_owned(), text(&whole)?]);
     }
     Ok(words)
@@ -52,14 +53,14 @@ fn times(wanted: &Watching) -> Vec<String> {
     given.into_iter().filter_map(pair).flatten().collect()
 }
 
-fn text(path: &Path) -> Result<String, String> {
+pub(crate) fn text(path: &Path) -> Result<String, Error> {
     let text = path.to_str().map(str::to_owned);
-    text.ok_or_else(|| format!("{}: not text", path.display()))
+    text.ok_or_else(|| Error::NotText(path.to_owned()))
 }
 
 type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
 
-pub(crate) fn enable(words: &[String], env: Env<'_>) -> Result<String, String> {
+pub(crate) fn enable(words: &[String], env: Env<'_>) -> Result<String, Error> {
     if cfg!(windows) {
         registry::enable(Path::new("reg"), words)
     } else {
@@ -67,7 +68,7 @@ pub(crate) fn enable(words: &[String], env: Env<'_>) -> Result<String, String> {
     }
 }
 
-pub(crate) fn disable(env: Env<'_>) -> Result<String, String> {
+pub(crate) fn disable(env: Env<'_>) -> Result<String, Error> {
     if cfg!(windows) { registry::disable(Path::new("reg")) } else { entry::disable(env) }
 }
 
@@ -75,13 +76,13 @@ pub(crate) fn enabled(env: Env<'_>) -> bool {
     if cfg!(windows) { registry::enabled(Path::new("reg")) } else { entry::enabled(env) }
 }
 
-pub(crate) fn on(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, String> {
+pub(crate) fn on(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, Error> {
     let place = enable(&command(wanted, outside)?, outside.env)?;
     let text = format!("watching starts at your next login: {place}\n");
     Ok(Report { code: 0, text })
 }
 
-pub(crate) fn off(env: Env<'_>) -> Result<Report, String> {
+pub(crate) fn off(env: Env<'_>) -> Result<Report, Error> {
     let place = disable(env)?;
     let text = format!("watching no longer starts at login: {place}\n");
     Ok(Report { code: 0, text })

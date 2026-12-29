@@ -1,4 +1,81 @@
 pub mod hash_gordon
+pub enum hash_gordon::Change
+pub hash_gordon::Change::Install
+pub hash_gordon::Change::Remove
+impl core::clone::Clone for hash_gordon::Change
+pub fn hash_gordon::Change::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon::Change
+impl core::cmp::PartialEq for hash_gordon::Change
+pub fn hash_gordon::Change::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon::Change
+pub fn hash_gordon::Change::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon::Change
+impl core::marker::StructuralPartialEq for hash_gordon::Change
+#[non_exhaustive] pub enum hash_gordon::Error
+pub hash_gordon::Error::AlreadyWatching
+pub hash_gordon::Error::Answered(alloc::string::String)
+pub hash_gordon::Error::At
+pub hash_gordon::Error::At::path: std::path::PathBuf
+pub hash_gordon::Error::At::source: core::io::error::Error
+pub hash_gordon::Error::Busy(std::path::PathBuf)
+pub hash_gordon::Error::Curl(alloc::string::String)
+pub hash_gordon::Error::CurlNotRun(core::io::error::Error)
+pub hash_gordon::Error::CurlSilent
+pub hash_gordon::Error::DamagedHistory
+pub hash_gordon::Error::DamagedHistory::line: usize
+pub hash_gordon::Error::DamagedHistory::path: std::path::PathBuf
+pub hash_gordon::Error::DamagedLog
+pub hash_gordon::Error::DamagedLog::line: usize
+pub hash_gordon::Error::DamagedLog::path: std::path::PathBuf
+pub hash_gordon::Error::DamagedSettings(std::path::PathBuf)
+pub hash_gordon::Error::Full
+pub hash_gordon::Error::Full::most: u64
+pub hash_gordon::Error::Full::path: std::path::PathBuf
+pub hash_gordon::Error::Gpgv(core::io::error::Error)
+pub hash_gordon::Error::Key(alloc::string::String)
+pub hash_gordon::Error::List
+pub hash_gordon::Error::List::path: std::path::PathBuf
+pub hash_gordon::Error::List::why: hash_gordon::Unreadable
+pub hash_gordon::Error::Listen(core::io::error::Error)
+pub hash_gordon::Error::MinisignNotText
+pub hash_gordon::Error::NoBrowserPlace
+pub hash_gordon::Error::NoFolder(std::path::PathBuf)
+pub hash_gordon::Error::NoGpg(core::io::error::Error)
+pub hash_gordon::Error::NoGpgv(core::io::error::Error)
+pub hash_gordon::Error::NoHelper(std::path::PathBuf)
+pub hash_gordon::Error::NoHistoryPlace
+pub hash_gordon::Error::NoIconPlace
+pub hash_gordon::Error::NoName
+pub hash_gordon::Error::NoSignature
+pub hash_gordon::Error::NoStartupPlace
+pub hash_gordon::Error::NotHttps
+pub hash_gordon::Error::NotOpenPgp
+pub hash_gordon::Error::NotPublic(alloc::string::String)
+pub hash_gordon::Error::NotText(std::path::PathBuf)
+pub hash_gordon::Error::NothingToWatch
+pub hash_gordon::Error::Program(core::io::error::Error)
+pub hash_gordon::Error::Random(alloc::string::String)
+pub hash_gordon::Error::RegFailed
+pub hash_gordon::Error::RegNotRun(core::io::error::Error)
+pub hash_gordon::Error::Signature(alloc::string::String)
+pub hash_gordon::Error::SignedData(core::io::error::Error)
+pub hash_gordon::Error::TemporaryFile(core::io::error::Error)
+pub hash_gordon::Error::TemporaryFolder(core::io::error::Error)
+pub hash_gordon::Error::TooManyLists(usize)
+pub hash_gordon::Error::TooManyRedirects
+pub hash_gordon::Error::Unquotable
+pub hash_gordon::Error::Unresolved
+pub hash_gordon::Error::Unresolved::host: alloc::string::String
+pub hash_gordon::Error::Unresolved::source: core::io::error::Error
+pub hash_gordon::Error::Usage(hash_gordon::Usage)
+impl core::convert::From<hash_gordon::Usage> for hash_gordon::Error
+pub fn hash_gordon::Error::from(hash_gordon::Usage) -> Self
+impl core::error::Error for hash_gordon::Error
+pub fn hash_gordon::Error::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for hash_gordon::Error
+pub fn hash_gordon::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for hash_gordon::Error
+pub fn hash_gordon::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum hash_gordon::Event
 pub hash_gordon::Event::Autostart
 pub hash_gordon::Event::Log
@@ -30,13 +107,54 @@ pub fn hash_gordon::Scan::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon::Scan
 pub fn hash_gordon::Scan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon::Scan
+#[non_exhaustive] pub enum hash_gordon::Unreadable
+pub hash_gordon::Unreadable::Line(usize)
+pub hash_gordon::Unreadable::NotText
+impl core::clone::Clone for hash_gordon::Unreadable
+pub fn hash_gordon::Unreadable::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon::Unreadable
+impl core::cmp::PartialEq for hash_gordon::Unreadable
+pub fn hash_gordon::Unreadable::eq(&self, &Self) -> bool
+impl core::error::Error for hash_gordon::Unreadable
+impl core::fmt::Debug for hash_gordon::Unreadable
+pub fn hash_gordon::Unreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for hash_gordon::Unreadable
+pub fn hash_gordon::Unreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon::Unreadable
+impl core::marker::StructuralPartialEq for hash_gordon::Unreadable
+#[non_exhaustive] pub enum hash_gordon::Usage
+pub hash_gordon::Usage::AutostartUsage
+pub hash_gordon::Usage::Expect
+pub hash_gordon::Usage::Installing(&'static str)
+pub hash_gordon::Usage::NoFile
+pub hash_gordon::Usage::NoValue(alloc::string::String)
+pub hash_gordon::Usage::NotANumber(alloc::string::String)
+pub hash_gordon::Usage::SignatureWithoutKey
+pub hash_gordon::Usage::Twice(alloc::string::String)
+pub hash_gordon::Usage::UnknownCommand
+pub hash_gordon::Usage::UnknownOption(alloc::string::String)
+pub hash_gordon::Usage::UrlNotPlain
+pub hash_gordon::Usage::UrlWithoutOnline
+impl core::clone::Clone for hash_gordon::Usage
+pub fn hash_gordon::Usage::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon::Usage
+impl core::cmp::PartialEq for hash_gordon::Usage
+pub fn hash_gordon::Usage::eq(&self, &Self) -> bool
+impl core::convert::From<hash_gordon::Usage> for hash_gordon::Error
+pub fn hash_gordon::Error::from(hash_gordon::Usage) -> Self
+impl core::error::Error for hash_gordon::Usage
+impl core::fmt::Debug for hash_gordon::Usage
+pub fn hash_gordon::Usage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for hash_gordon::Usage
+pub fn hash_gordon::Usage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon::Usage
 pub struct hash_gordon::Desk
 pub hash_gordon::Desk::history: std::path::PathBuf
 pub hash_gordon::Desk::page: alloc::string::String
 pub hash_gordon::Desk::program: std::path::PathBuf
 impl hash_gordon::Desk
 pub fn hash_gordon::Desk::autostarts(&self, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>) -> bool
-pub fn hash_gordon::Desk::open(&[std::ffi::os_str::OsString], &std::path::Path) -> core::result::Result<Self, alloc::string::String>
+pub fn hash_gordon::Desk::open(&[std::ffi::os_str::OsString], &std::path::Path) -> core::result::Result<Self, hash_gordon::Error>
 pub fn hash_gordon::Desk::paused(&self) -> bool
 impl core::clone::Clone for hash_gordon::Desk
 pub fn hash_gordon::Desk::clone(&self) -> Self
@@ -68,8 +186,8 @@ pub fn hash_gordon::Outcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::
 pub struct hash_gordon::Outside<'a>
 pub hash_gordon::Outside::alert: &'a dyn core::ops::function::Fn(&str)
 pub hash_gordon::Outside::env: &'a dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>
-pub hash_gordon::Outside::fetch: &'a (dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String> + core::marker::Sync)
-pub hash_gordon::Outside::icons: &'a dyn core::ops::function::Fn(bool) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub hash_gordon::Outside::fetch: &'a (dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, hash_gordon::Error> + core::marker::Sync)
+pub hash_gordon::Outside::icons: &'a dyn core::ops::function::Fn(hash_gordon::Change) -> core::result::Result<alloc::string::String, hash_gordon::Error>
 pub hash_gordon::Outside::pause: &'a dyn core::ops::function::Fn(core::time::Duration) -> bool
 pub hash_gordon::Outside::program: &'a std::path::Path
 pub hash_gordon::Outside::scan: &'a dyn core::ops::function::Fn(&std::path::Path) -> hash_gordon::Scan
@@ -100,9 +218,9 @@ pub fn hash_gordon::alert(&str)
 pub fn hash_gordon::antivirus(&std::path::Path) -> hash_gordon::Scan
 pub fn hash_gordon::attend((&hash_gordon::Desk, &std::sync::mpsc::Receiver<hash_gordon::Event>), &[std::ffi::os_str::OsString], (&hash_gordon::Outside<'_>, &hash_gordon::Hooks<'_>)) -> hash_gordon::Report
 pub fn hash_gordon::converse(&mut dyn alloc::io::read::Read, &mut dyn core::io::write::Write, &hash_gordon::Outside<'_>) -> core::io::error::Result<()>
-pub fn hash_gordon::file_icons(bool) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn hash_gordon::file_icons(hash_gordon::Change) -> core::result::Result<alloc::string::String, hash_gordon::Error>
 pub fn hash_gordon::host(&[std::ffi::os_str::OsString], &std::path::Path) -> hash_gordon::Report
 pub fn hash_gordon::open(&str)
 pub fn hash_gordon::quiet(&mut std::process::Command) -> &mut std::process::Command
 pub fn hash_gordon::run(&[std::ffi::os_str::OsString], &hash_gordon::Outside<'_>) -> hash_gordon::Report
-pub fn hash_gordon::verify(&hash_gordon::Request, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>, &(dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String> + core::marker::Sync)) -> core::result::Result<hash_gordon::Outcome, alloc::string::String>
+pub fn hash_gordon::verify(&hash_gordon::Request, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>, &(dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, hash_gordon::Error> + core::marker::Sync)) -> core::result::Result<hash_gordon::Outcome, hash_gordon::Error>

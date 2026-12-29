@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use hash_gordon_core::{Algorithm, Record, Stamp};
 
 use super::{Watch, folder};
+use crate::Error;
 use crate::after::after;
 use crate::{Outcome, Report, Request, clock, files, origin, verify};
 
@@ -17,7 +18,7 @@ impl Watch<'_> {
         &self,
         (stamp, batch): (Stamp, &BTreeSet<String>),
         report: &mut Report,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, Error> {
         let covered = folder::covered(Path::new(&stamp.path));
         if covered.is_empty() {
             return Ok(self.check(stamp, report)?.into_iter().collect());
@@ -31,7 +32,7 @@ impl Watch<'_> {
         &self,
         covered: impl Iterator<Item = &'b String>,
         report: &mut Report,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, Error> {
         let mut passed = Vec::new();
         for stamp in covered.filter_map(|path| self.tracker.checked(path)) {
             passed.extend(self.check(stamp.clone(), report)?);
@@ -39,13 +40,13 @@ impl Watch<'_> {
         Ok(passed)
     }
 
-    fn log(&self, record: &Record, report: &mut Report) -> Result<(), String> {
+    fn log(&self, record: &Record, report: &mut Report) -> Result<(), Error> {
         files::append(&self.history.with_file_name("watch.tsv"), &record.line())?;
         report.text.push_str(&record.line());
         Ok(())
     }
 
-    fn check(&self, stamp: Stamp, report: &mut Report) -> Result<Option<String>, String> {
+    fn check(&self, stamp: Stamp, report: &mut Report) -> Result<Option<String>, Error> {
         let (record, notice) = self.examined(stamp);
         self.log(&record, report)?;
         if notice.alarm {
@@ -58,7 +59,7 @@ impl Watch<'_> {
     fn examined(&self, stamp: Stamp) -> (Record, Notice) {
         match verify(&self.request(&stamp), self.outside.env, self.outside.fetch) {
             Ok(outcome) => self.checked(stamp, &outcome),
-            Err(why) => unchecked(stamp, &why),
+            Err(why) => unchecked(stamp, &why.to_string()),
         }
     }
 

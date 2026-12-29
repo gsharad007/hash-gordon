@@ -44,6 +44,8 @@ hash-gordon	shlex
 hash-gordon	sponge-cursor
 hash-gordon	syn
 hash-gordon	tempfile
+hash-gordon	thiserror
+hash-gordon	thiserror-impl
 hash-gordon	typenum
 hash-gordon	unicode-ident
 hash-gordon	windows-link
@@ -161,6 +163,8 @@ hash-gordon-tray	socket2
 hash-gordon-tray	sponge-cursor
 hash-gordon-tray	syn
 hash-gordon-tray	tempfile
+hash-gordon-tray	thiserror
+hash-gordon-tray	thiserror-impl
 hash-gordon-tray	tokio
 hash-gordon-tray	tokio-macros
 hash-gordon-tray	typenum
@@ -219,6 +223,8 @@ hash-gordon-web	sha3
 hash-gordon-web	shlex
 hash-gordon-web	sponge-cursor
 hash-gordon-web	syn
+hash-gordon-web	thiserror
+hash-gordon-web	thiserror-impl
 hash-gordon-web	typenum
 hash-gordon-web	unicode-ident
 hash-gordon-web	wasm-bindgen

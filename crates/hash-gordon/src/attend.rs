@@ -5,6 +5,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
+use crate::Error;
+use crate::autostart::text;
 use crate::site::{self, Site};
 use crate::watch_args::{Watching, watching};
 use crate::{Outside, Report, autostart, files, plan, run};
@@ -57,7 +59,7 @@ pub struct Desk {
 
 impl Desk {
     #[doc = include_str!("../docs/api/desk_open.md")]
-    pub fn open(args: &[OsString], program: &Path) -> Result<Self, String> {
+    pub fn open(args: &[OsString], program: &Path) -> Result<Self, Error> {
         let wanted = watching(args)?;
         let env = |name: &str| std::env::var_os(name);
         let history = files::history_place(wanted.history.as_deref(), &env)?;
@@ -78,14 +80,14 @@ impl Desk {
     }
 }
 
-fn secret() -> Result<String, String> {
+fn secret() -> Result<String, Error> {
     let mut bytes = [0; 16];
-    getrandom::fill(&mut bytes).map_err(|error| error.to_string())?;
+    getrandom::fill(&mut bytes).map_err(|error| Error::Random(error.to_string()))?;
     Ok(format!("{:032x}", u128::from_ne_bytes(bytes)))
 }
 
-fn served(wanted: Watching, history: &Path, program: &Path) -> Result<String, String> {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|one| one.to_string())?;
+fn served(wanted: Watching, history: &Path, program: &Path) -> Result<String, Error> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(Error::Listen)?;
     let site = site_of(&listener, wanted, (history, program))?;
     let page = format!("http://{}/{}", site.host, site.secret);
     thread::spawn(move || site::serve(&listener, &site));
@@ -96,8 +98,8 @@ fn site_of(
     listener: &TcpListener,
     wanted: Watching,
     (history, program): (&Path, &Path),
-) -> Result<Site, String> {
-    let host = listener.local_addr().map_err(|one| one.to_string())?.to_string();
+) -> Result<Site, Error> {
+    let host = listener.local_addr().map_err(Error::Listen)?.to_string();
     let env = Box::new(|name: &str| std::env::var_os(name));
     let (history, program) = (history.to_owned(), program.to_owned());
     Ok(Site { wanted, history, program, env, host, secret: secret()? })
@@ -142,24 +144,25 @@ impl Attendant<'_> {
     }
 
     // WHY: a choice from the menu has nowhere else to say that it did not take
-    fn told(&self, done: Result<(), String>) {
+    fn told(&self, done: Result<(), Error>) {
         if let Err(why) = done {
             (self.alert)(&format!("ERROR: {why}"));
         }
     }
 
-    fn flip_pause(&self) -> Result<(), String> {
+    fn flip_pause(&self) -> Result<(), Error> {
         let mut settings = plan::load(&self.desk.history)?;
         settings.paused = !settings.paused;
         plan::save(&self.desk.history, &settings)
     }
 
-    fn flip_autostart(&self) -> Result<(), String> {
+    fn flip_autostart(&self) -> Result<(), Error> {
         if autostart::enabled(self.env) {
             return autostart::disable(self.env).map(drop);
         }
         let words = [&self.desk.program, Path::new("--history"), &self.desk.history];
-        autostart::enable(&words.map(|word| word.display().to_string()), self.env).map(drop)
+        let words: Result<Vec<String>, Error> = words.into_iter().map(text).collect();
+        autostart::enable(&words?, self.env).map(drop)
     }
 }
 

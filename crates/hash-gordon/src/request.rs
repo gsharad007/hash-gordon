@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use hash_gordon_core::{Fingerprint, Source, Verdict, flagged};
 
+use crate::Error;
 use crate::files::{self, Settled};
 use crate::gather::{self, Gathered};
 
@@ -82,8 +83,8 @@ impl Outcome {
 pub fn verify(
     request: &Request,
     env: &dyn Fn(&str) -> Option<OsString>,
-    fetch: &(dyn Fn(&str) -> Result<Option<String>, String> + Sync),
-) -> Result<Outcome, String> {
+    fetch: &(dyn Fn(&str) -> Result<Option<String>, Error> + Sync),
+) -> Result<Outcome, Error> {
     let place = files::history_place(request.history.as_deref(), env)?;
     let seen = gather::gather(request, fetch)?;
     let settled = files::Store::open(place)?.settle(&seen.claim, &seen.file)?;

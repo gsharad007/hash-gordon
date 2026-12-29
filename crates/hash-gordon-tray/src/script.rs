@@ -1,6 +1,6 @@
 use std::io::{self, BufRead, BufReader, Read};
 use std::process::{Command, Stdio};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{SyncSender, TrySendError};
 use std::thread::{self, JoinHandle};
 
 use hash_gordon::{Desk, Event};
@@ -21,7 +21,7 @@ pub(crate) fn command(desk: &Desk) -> Command {
     command
 }
 
-pub(crate) fn show(mut command: Command, events: Sender<Event>) -> io::Result<JoinHandle<()>> {
+pub(crate) fn show(mut command: Command, events: SyncSender<Event>) -> io::Result<JoinHandle<()>> {
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let mut child = command.spawn()?;
     let said = child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?;
@@ -32,12 +32,19 @@ pub(crate) fn show(mut command: Command, events: Sender<Event>) -> io::Result<Jo
     }))
 }
 
-fn heard(said: impl Read, events: &Sender<Event>) {
+fn heard(said: impl Read, events: &SyncSender<Event>) {
     let mut said = BufReader::new(said);
     let lines = std::iter::from_fn(move || line(&mut said)).take(MOST_LINES);
     let mut heard = lines.filter_map(|line| Event::parse(line.trim()));
-    // WHY: sending fails only when the program that listens has ended
-    heard.try_for_each(|event| events.send(event)).unwrap_or_default();
+    heard.try_for_each(|event| passed(events, event)).unwrap_or_default();
+}
+
+// WHY: a click that finds the queue full is dropped; only a listener that has gone ends the reading
+fn passed(events: &SyncSender<Event>, event: Event) -> Result<(), ()> {
+    match events.try_send(event) {
+        Err(TrySendError::Disconnected(_)) => Err(()),
+        _ => Ok(()),
+    }
 }
 
 fn line(said: &mut impl BufRead) -> Option<String> {
@@ -51,7 +58,7 @@ fn line(said: &mut impl BufRead) -> Option<String> {
 mod tests {
     use std::path::PathBuf;
     use std::process::Command;
-    use std::sync::mpsc::channel;
+    use std::sync::mpsc::sync_channel;
 
     use hash_gordon::Desk;
     #[cfg(unix)]
@@ -80,7 +87,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn what_the_icon_says_becomes_events() {
-        let (events, heard) = channel();
+        let (events, heard) = sync_channel(crate::EVENTS);
         let mut fake = Command::new("printf");
         fake.arg("settings\\nnonsense\\n quit \\n");
         show(fake, events).expect("started").join().expect("read");
@@ -89,8 +96,15 @@ mod tests {
 
     #[test]
     fn an_icon_that_cannot_start_is_an_error() {
-        let (events, _heard) = channel();
+        let (events, _heard) = sync_channel(crate::EVENTS);
         assert!(show(Command::new("/nonexistent/shell"), events).is_err(), "absent");
+    }
+
+    #[test]
+    fn clicks_that_find_the_queue_full_are_dropped() {
+        let (events, waiting) = sync_channel(crate::EVENTS);
+        super::heard("scan\n".repeat(crate::EVENTS * 3).as_bytes(), &events);
+        assert_eq!(waiting.try_iter().count(), crate::EVENTS);
     }
 
     #[test]
@@ -102,7 +116,7 @@ mod tests {
 
     #[test]
     fn an_icon_that_never_stops_talking_is_given_up_on() {
-        let (events, sent) = channel();
+        let (events, sent) = sync_channel(crate::EVENTS);
         let said = ["\n".repeat(MOST_LINES), "quit\n".to_owned()].concat();
         super::heard(said.as_bytes(), &events);
         assert_eq!(sent.try_iter().count(), 0);

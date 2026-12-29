@@ -1,11 +1,13 @@
 use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use hash_gordon_core::{Head, Page, Record, Settings, Submitted};
 
+use crate::Error;
+use crate::autostart::text;
 use crate::places::places;
 use crate::watch_args::Watching;
 use crate::{autostart, files, plan};
@@ -60,7 +62,7 @@ impl Site {
         })
     }
 
-    fn apply(&self, form: &Submitted) -> Result<(), String> {
+    fn apply(&self, form: &Submitted) -> Result<(), Error> {
         plan::save(&self.history, &form.settings)?;
         if form.autostart {
             autostart::enable(&self.words()?, &*self.env).map(drop)
@@ -69,16 +71,15 @@ impl Site {
         }
     }
 
-    pub(crate) fn words(&self) -> Result<Vec<String>, String> {
-        let words = [self.program.as_os_str(), "--history".as_ref(), self.history.as_os_str()];
-        let text = words.iter().map(|word| word.to_str().map(str::to_owned));
-        text.collect::<Option<_>>().ok_or_else(|| "a path is not text".to_owned())
+    pub(crate) fn words(&self) -> Result<Vec<String>, Error> {
+        let words = [&self.program, Path::new("--history"), &self.history];
+        words.into_iter().map(text).collect()
     }
 
     fn page(&self, said: &str) -> String {
         let (settings, trouble) = match plan::load(&self.history) {
             Ok(settings) => (settings, String::new()),
-            Err(why) => (Settings::default(), why),
+            Err(why) => (Settings::default(), why.to_string()),
         };
         let said = if trouble.is_empty() { said } else { &trouble };
         self.shown(&settings, said)
@@ -105,8 +106,9 @@ fn sent(reader: &mut dyn BufRead, length: usize) -> io::Result<Option<String>> {
     Ok(String::from_utf8(body).ok())
 }
 
-fn recent(log: &std::path::Path) -> Vec<String> {
-    files::text_or_empty(log).map_or_else(|why| vec![format!("ERROR: {why}")], |text| lines(&text))
+fn recent(log: &Path) -> Vec<String> {
+    let failed = |why: Error| vec![format!("ERROR: {why}")];
+    files::text_or_empty(log).map_or_else(failed, |text| lines(&text))
 }
 
 fn lines(text: &str) -> Vec<String> {

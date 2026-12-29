@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use hash_gordon_core::{Moment, Settings, Stamp, Tracker};
 
+use crate::Error;
 use crate::places::places;
 use crate::watch_args::Watching;
-use crate::{Outside, Report, clock, files, plan};
+use crate::{Change, Outside, Report, clock, files, plan};
 
 mod check;
 mod folder;
@@ -27,15 +28,14 @@ fn startable(
     wanted: &Watching,
     history: &Path,
     env: &dyn Fn(&str) -> Option<OsString>,
-) -> Result<Settings, String> {
+) -> Result<Settings, Error> {
     let settings = plan::planned(wanted, history)?;
     let given = wanted.folders.iter().all(|folder| folder.is_dir());
     let any = !places(&settings, env).is_empty();
-    let missing = || "no such folder to watch: give --folder".to_owned();
-    (given && any).then_some(settings).ok_or_else(missing)
+    (given && any).then_some(settings).ok_or(Error::NothingToWatch)
 }
 
-pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, String> {
+pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, Error> {
     let history = files::history_place(wanted.history.as_deref(), outside.env)?;
     let settings = startable(wanted, &history, outside.env)?;
     let _alone = alone(&history.with_file_name("watch.lock"))?;
@@ -49,7 +49,7 @@ pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, 
 // WHY: a desktop that will not take the icons still gets the records
 fn prepared(settings: &Settings, outside: &Outside<'_>) {
     if settings.then.record {
-        drop((outside.icons)(true));
+        drop((outside.icons)(Change::Install));
     }
 }
 
@@ -62,30 +62,30 @@ impl Drop for Alone {
     }
 }
 
-fn alone(place: &Path) -> Result<Alone, String> {
+fn alone(place: &Path) -> Result<Alone, Error> {
     let lock = files::opened(place)?;
     match lock.try_lock() {
         Ok(()) => Ok(Alone(lock)),
-        Err(TryLockError::WouldBlock) => Err("a watcher is already running".to_owned()),
-        Err(TryLockError::Error(error)) => Err(error.to_string()),
+        Err(TryLockError::WouldBlock) => Err(Error::AlreadyWatching),
+        Err(TryLockError::Error(error)) => Err(Error::at(place)(error)),
     }
 }
 
-fn remembered(log: &Path) -> Result<Tracker, String> {
+fn remembered(log: &Path) -> Result<Tracker, Error> {
     let text = files::text_or_empty(log)?;
-    let damaged = |line| format!("{}: line {line} of the log is damaged", log.display());
+    let damaged = |line| Error::DamagedLog { path: log.to_owned(), line };
     Tracker::read(&text).map_err(|bad| damaged(bad.0))
 }
 
 impl Watch<'_> {
-    fn rounds(&mut self) -> Result<Report, String> {
+    fn rounds(&mut self) -> Result<Report, Error> {
         let rounds = if self.wanted.once { 2 } else { u64::MAX };
         let mut report = Report { code: 0, text: String::new() };
         self.repeat(rounds, &mut report)?;
         Ok(report)
     }
 
-    fn repeat(&mut self, mut left: u64, report: &mut Report) -> Result<(), String> {
+    fn repeat(&mut self, mut left: u64, report: &mut Report) -> Result<(), Error> {
         self.round(report)?;
         while left > 1 && self.goes_on() {
             left -= 1;
@@ -101,7 +101,7 @@ impl Watch<'_> {
     fn replan(&mut self) -> bool {
         match plan::planned(self.wanted, &self.history) {
             Ok(settings) => self.settings = settings,
-            Err(why) => return self.complain(why),
+            Err(why) => return self.complain(why.to_string()),
         }
         self.trouble.clear();
         !self.settings.paused
@@ -115,7 +115,7 @@ impl Watch<'_> {
         false
     }
 
-    fn round(&mut self, report: &mut Report) -> Result<(), String> {
+    fn round(&mut self, report: &mut Report) -> Result<(), Error> {
         let ready = if self.replan() { self.ready() } else { Vec::new() };
         report.code = report.code.max(u8::from(!self.trouble.is_empty()));
         let passed = self.all(ready, report)?;
@@ -125,7 +125,7 @@ impl Watch<'_> {
         Ok(())
     }
 
-    fn all(&self, ready: Vec<Stamp>, report: &mut Report) -> Result<Vec<String>, String> {
+    fn all(&self, ready: Vec<Stamp>, report: &mut Report) -> Result<Vec<String>, Error> {
         let paths: BTreeSet<String> = ready.iter().map(|stamp| stamp.path.clone()).collect();
         let mut passed = Vec::new();
         for stamp in ready {

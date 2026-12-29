@@ -5,8 +5,9 @@ use std::slice::Iter;
 
 use hash_gordon_core::Then;
 
-use crate::Request;
 use crate::watch_args::{Autostart, Watching, autostart, watching};
+use crate::{Change, Request};
+use crate::{Error, Usage};
 
 pub(crate) const USAGE: &str = "\
 usage: hash-gordon verify <file> [options]
@@ -46,22 +47,20 @@ pub(crate) enum Command {
 #[derive(Debug)]
 pub(crate) enum Setup {
     Autostart(Autostart),
-    Browser(bool),
-    Icons(bool),
+    Browser(Change),
+    Icons(Change),
 }
 
-const UNKNOWN: &str = "expected: verify, watch, autostart, detect, browser or icons (see --help)";
-
-pub(crate) fn parse(args: &[OsString]) -> Result<Command, String> {
-    let (first, rest) = args.split_first().ok_or_else(|| UNKNOWN.to_owned())?;
+pub(crate) fn parse(args: &[OsString]) -> Result<Command, Error> {
+    let (first, rest) = args.split_first().ok_or(Usage::UnknownCommand)?;
     if first == "--help" || first == "-h" {
         return Ok(Command::Help);
     }
     let known = command(&first.to_string_lossy(), rest);
-    known.unwrap_or_else(|| Err(UNKNOWN.to_owned()))
+    known.unwrap_or_else(|| Err(Usage::UnknownCommand.into()))
 }
 
-fn command(first: &str, rest: &[OsString]) -> Option<Result<Command, String>> {
+fn command(first: &str, rest: &[OsString]) -> Option<Result<Command, Error>> {
     match first {
         "verify" => Some(verifying(rest)),
         "watch" => Some(watching(rest).map(|wanted| Command::Watch(Box::new(wanted)))),
@@ -74,24 +73,24 @@ const fn set_up(wanted: Setup) -> Command {
     Command::Setup(wanted)
 }
 
-fn extra(first: &str, rest: &[OsString]) -> Option<Result<Command, String>> {
+fn extra(first: &str, rest: &[OsString]) -> Option<Result<Command, Error>> {
     match first {
         "detect" if rest.is_empty() => Some(Ok(Command::Detect)),
-        "browser" => Some(installing(first, rest).map(Setup::Browser).map(set_up)),
-        "icons" => Some(installing(first, rest).map(Setup::Icons).map(set_up)),
+        "browser" => Some(installing("browser", rest).map(Setup::Browser).map(set_up)),
+        "icons" => Some(installing("icons", rest).map(Setup::Icons).map(set_up)),
         _ => None,
     }
 }
 
-fn installing(what: &str, args: &[OsString]) -> Result<bool, String> {
+fn installing(what: &'static str, args: &[OsString]) -> Result<Change, Error> {
     match args {
-        [one] if one == "install" => Ok(true),
-        [one] if one == "remove" => Ok(false),
-        _ => Err(format!("expected: {what} install, or {what} remove")),
+        [one] if one == "install" => Ok(Change::Install),
+        [one] if one == "remove" => Ok(Change::Remove),
+        _ => Err(Usage::Installing(what).into()),
     }
 }
 
-fn verifying(args: &[OsString]) -> Result<Command, String> {
+fn verifying(args: &[OsString]) -> Result<Command, Error> {
     let has = |flag: &str| args.iter().any(|arg| arg == flag);
     let then = Then { record: has("--record"), scan: has("--scan"), passes: false };
     let rest = args.iter().filter(|arg| *arg != "--record" && *arg != "--scan");
@@ -99,18 +98,18 @@ fn verifying(args: &[OsString]) -> Result<Command, String> {
     verify(&rest).map(|wanted| Command::Verify(Box::new(wanted), then))
 }
 
-fn verify(args: &[OsString]) -> Result<Request, String> {
+fn verify(args: &[OsString]) -> Result<Request, Error> {
     let mut wanted = Request::default();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         wanted.take(arg, &mut rest)?;
     }
     let given = !wanted.file.as_os_str().is_empty();
-    given.then_some(wanted).ok_or_else(|| "give one file to verify".to_owned())
+    given.then_some(wanted).ok_or_else(|| Usage::NoFile.into())
 }
 
 impl Request {
-    fn take(&mut self, arg: &OsString, rest: &mut Iter<'_, OsString>) -> Result<(), String> {
+    fn take(&mut self, arg: &OsString, rest: &mut Iter<'_, OsString>) -> Result<(), Error> {
         match arg.to_str() {
             Some(flag @ ("--accept-change" | "--online")) => {
                 once(flag, !replace(self.flag(flag), true))
@@ -124,13 +123,13 @@ impl Request {
         if flag == "--online" { &mut self.online } else { &mut self.accept_change }
     }
 
-    fn set(&mut self, option: &str, value: Option<&OsString>) -> Result<(), String> {
+    fn set(&mut self, option: &str, value: Option<&OsString>) -> Result<(), Error> {
         let slot = self.slot(option)?;
-        let value = value.ok_or_else(|| format!("{option} needs a value"))?;
+        let value = value.ok_or_else(|| Usage::NoValue(option.to_owned()))?;
         once(option, slot.replace(value.into()).is_none())
     }
 
-    fn slot(&mut self, option: &str) -> Result<&mut Option<PathBuf>, String> {
+    fn slot(&mut self, option: &str) -> Result<&mut Option<PathBuf>, Error> {
         match option {
             "--checksums" => Ok(&mut self.checksums),
             "--expect" => Ok(&mut self.expect),
@@ -141,15 +140,15 @@ impl Request {
         }
     }
 
-    fn signing_slot(&mut self, option: &str) -> Result<&mut Option<PathBuf>, String> {
+    fn signing_slot(&mut self, option: &str) -> Result<&mut Option<PathBuf>, Error> {
         match option {
             "--signature" => Ok(&mut self.signature),
             "--key" => Ok(&mut self.key),
-            _ => Err(format!("unknown option {option}")),
+            _ => Err(Usage::UnknownOption(option.to_owned()).into()),
         }
     }
 }
 
-fn once(what: &str, fresh: bool) -> Result<(), String> {
-    fresh.then_some(()).ok_or_else(|| format!("{what} is given twice"))
+fn once(what: &str, fresh: bool) -> Result<(), Error> {
+    fresh.then_some(()).ok_or_else(|| Usage::Twice(what.to_owned()).into())
 }
