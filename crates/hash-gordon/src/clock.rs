@@ -23,7 +23,9 @@ pub(crate) struct Deadline(Instant);
 
 impl Deadline {
     pub(crate) fn after(limit: Duration) -> Self {
-        Self(Instant::now() + limit)
+        let now = Instant::now();
+        // WHY: a limit too far off to hold has no end that matters, so it is taken as due now
+        Self(now.checked_add(limit).unwrap_or(now))
     }
 
     pub(crate) fn passed(&self) -> bool {

@@ -8,7 +8,8 @@ pub struct BadLine(pub usize);
 pub fn listed(list: &str, name: &str) -> Result<Vec<Digest>, BadLine> {
     let lines = list.trim_start_matches('\u{feff}').lines().map(str::trim).enumerate();
     let written = lines.filter(|(_, line)| !line.is_empty() && !line.starts_with('#'));
-    let entries = written.map(|(index, line)| entry(line).ok_or(BadLine(index + 1)));
+    let entries =
+        written.map(|(index, line)| entry(line).ok_or_else(|| BadLine(index.saturating_add(1))));
     entries.filter_map(|read| about(read, name)).collect()
 }
 

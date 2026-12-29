@@ -94,7 +94,7 @@ impl<'a> Watch<'a> {
     fn repeat(&mut self, mut left: u64, report: &mut Report) -> Result<(), Error> {
         self.round(report)?;
         while left > 1 && self.goes_on() {
-            left -= 1;
+            left = left.saturating_sub(1);
             self.round(report)?;
         }
         Ok(())

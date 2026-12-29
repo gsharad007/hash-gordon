@@ -27,21 +27,36 @@ const fn look(mark: Mark) -> Look {
 }
 
 fn signed(sign: Sign, x: i32, y: i32) -> bool {
-    let middle = (14..=17).contains(&y);
     match sign {
-        Sign::Tick => (8..=24).contains(&x) && (y - (x + 8).min(36 - x)).abs() <= 1,
-        Sign::TwoDots => middle && ((9..=13).contains(&x) || (18..=22).contains(&x)),
-        Sign::Bar => middle && (9..=22).contains(&x),
-        Sign::Cross => (9..=22).contains(&x) && ((y - x).abs() <= 1 || (y + x - 31).abs() <= 1),
+        Sign::Tick => {
+            (8..=24).contains(&x) && near(y, x.saturating_add(8).min(36_i32.saturating_sub(x)))
+        }
+        Sign::TwoDots => middle(y) && ((9..=13).contains(&x) || (18..=22).contains(&x)),
+        Sign::Bar => middle(y) && (9..=22).contains(&x),
+        Sign::Cross => crossed(x, y),
     }
+}
+
+fn middle(y: i32) -> bool {
+    (14..=17).contains(&y)
+}
+
+fn crossed(x: i32, y: i32) -> bool {
+    (9..=22).contains(&x) && (near(y, x) || near(y, 31_i32.saturating_sub(x)))
+}
+
+const fn near(one: i32, other: i32) -> bool {
+    one.abs_diff(other) <= 1
 }
 
 // WHY: blue, green, red, alpha is how an icon file holds a pixel
 fn pixel(look: Look, x: i32, y: i32) -> [u8; 4] {
-    let (across, down) = (2 * x + 1 - SIDE, 2 * y + 1 - SIDE);
+    let from_middle = |at: i32| at.saturating_mul(2).saturating_add(1).saturating_sub(SIDE);
+    let (across, down) = (from_middle(x), from_middle(y));
     let [red, green, blue] = look.colour;
     let face = if signed(look.sign, x, y) { [255; 4] } else { [blue, green, red, 255] };
-    if across * across + down * down <= SIDE * SIDE { face } else { [0; 4] }
+    let reach = across.saturating_pow(2).saturating_add(down.saturating_pow(2));
+    if reach <= SIDE.saturating_pow(2) { face } else { [0; 4] }
 }
 
 // WHY: one image of 32 by 32, then its size and place in the file

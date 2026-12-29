@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
+// WHY: these crates size and judge what strangers wrote, so no sum may wrap or panic
+#![cfg_attr(not(test), deny(clippy::arithmetic_side_effects))]
 
 mod after;
 mod antivirus;

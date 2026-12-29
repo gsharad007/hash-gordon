@@ -46,7 +46,7 @@ impl Tracker {
         let mut tracker = Self::default();
         let whole = log.split_inclusive('\n').filter(|line| line.ends_with('\n'));
         for (index, line) in whole.enumerate() {
-            let record = Record::read(line).ok_or(BadLine(index + 1))?;
+            let record = Record::read(line).ok_or_else(|| BadLine(index.saturating_add(1)))?;
             tracker.keep(record);
         }
         Ok(tracker)

@@ -58,7 +58,7 @@ impl History {
     pub fn parse(text: &str) -> Result<Self, BadLine> {
         let mut history = Self::default();
         for (index, line) in text.split_inclusive('\n').enumerate() {
-            history.take(line).ok_or(BadLine(index + 1))?;
+            history.take(line).ok_or_else(|| BadLine(index.saturating_add(1)))?;
         }
         Ok(history)
     }
