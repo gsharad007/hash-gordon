@@ -71,6 +71,17 @@ mod tests {
         Desk { history, program: PathBuf::from("tray"), page: String::new() }
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn reading_stops_only_once_nothing_listens() {
+        let (events, waiting) = sync_channel(1);
+        let click = || Event::parse("scan").expect("a click");
+        assert_eq!(super::passed(&events, click()), Ok(()), "queued");
+        assert_eq!(super::passed(&events, click()), Ok(()), "full, and dropped");
+        drop(waiting);
+        assert_eq!(super::passed(&events, click()), Err(()), "gone");
+    }
+
     #[test]
     fn the_script_is_told_where_the_settings_and_its_parent_are() {
         let command = command(&desk());

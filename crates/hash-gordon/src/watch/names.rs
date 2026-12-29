@@ -34,15 +34,13 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
     text.as_bytes().chunks(2).map(pair).collect()
 }
 
-#[cfg(unix)]
+// WHY: a name that is not UTF-16 cannot be rebuilt without unsafe code, so there it is opened as read
 fn native(bytes: &[u8]) -> OsString {
-    <OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes).to_owned()
-}
-
-// WHY: a name that is not UTF-16 cannot be rebuilt without unsafe code, so it is opened as it reads
-#[cfg(not(unix))]
-fn native(bytes: &[u8]) -> OsString {
-    String::from_utf8_lossy(bytes).into_owned().into()
+    #[cfg(unix)]
+    let name = <OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes).to_owned();
+    #[cfg(not(unix))]
+    let name = String::from_utf8_lossy(bytes).into_owned().into();
+    name
 }
 
 #[cfg(test)]

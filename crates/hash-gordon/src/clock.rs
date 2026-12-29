@@ -45,6 +45,12 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
+    fn a_stopwatch_counts_the_seconds_since_it_started() {
+        let started = Instant::now().checked_sub(Duration::from_secs(5)).expect("up that long");
+        assert_eq!(super::Stopwatch(started).seconds(), 5);
+    }
+
+    #[test]
     fn a_deadline_passes_when_its_time_is_up_and_not_before() {
         assert!(super::Deadline::after(Duration::ZERO).passed());
         assert!(!super::Deadline::after(Duration::from_secs(60)).passed());

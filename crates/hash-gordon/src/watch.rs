@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use hash_gordon_core::{Moment, Settings, Stamp, Tracker};
 
-use log::{LOG_MOST, remembered};
+use log::{remembered, trim};
 
 use crate::Error;
 use crate::places::places;
@@ -125,18 +125,11 @@ impl<'a> Watch<'a> {
         let ready = if self.replan() { self.ready() } else { Vec::new() };
         report.code = report.code.max(u8::from(!self.trouble.is_empty()));
         let passed = self.all(ready, report)?;
-        self.trim()?;
+        trim(&self.history.with_file_name("watch.tsv"))?;
         if self.settings.then.passes {
             tell::passes(&passed, self.outside.alert);
         }
         Ok(())
-    }
-
-    // WHY: a watcher left running for long would otherwise grow its log past what it can read
-    fn trim(&self) -> Result<(), Error> {
-        let log = self.history.with_file_name("watch.tsv");
-        let grown = std::fs::metadata(&log).is_ok_and(|data| data.len() > LOG_MOST);
-        grown.then(|| remembered(&log)).transpose().map(drop)
     }
 
     fn all(&self, ready: Vec<Stamp>, report: &mut Report) -> Result<Vec<String>, Error> {

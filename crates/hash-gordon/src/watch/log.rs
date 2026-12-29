@@ -6,8 +6,14 @@ use hash_gordon_core::{Record, Tracker};
 use crate::{Error, files};
 
 // WHY: well inside what is read back, so that a run has room to add to it
-pub(super) const LOG_MOST: u64 = 16 << 20;
+const LOG_MOST: u64 = 16 << 20;
 const LOG_KEPT: usize = 8 << 20;
+
+// WHY: a watcher left running for long would otherwise grow its log past what it can read
+pub(super) fn trim(log: &Path) -> Result<(), Error> {
+    let grown = std::fs::metadata(log).is_ok_and(|data| data.len() > LOG_MOST);
+    grown.then(|| remembered(log)).transpose().map(drop)
+}
 
 // WHY: a line cut short by a crash would swallow the next one written after it
 pub(super) fn remembered(log: &Path) -> Result<Tracker, Error> {
@@ -52,7 +58,32 @@ fn fitting<'a>(newest: impl Iterator<Item = &'a str>, most: usize) -> Vec<&'a st
 
 #[cfg(test)]
 mod tests {
-    use super::{LOG_MOST, compacted, tidied};
+    use super::{LOG_MOST, compacted, tidied, trim};
+
+    const LINE: &str = "1\tUNVERIFIED\t-\t1\t2\ta\n";
+
+    // WHY: whole lines adding up to the limit exactly, one path padded to make up the rest
+    fn full() -> String {
+        let most = usize::try_from(LOG_MOST).expect("fits");
+        let lines = LINE.repeat(most / LINE.len() - 1);
+        let rest = most - lines.len() - LINE.len();
+        format!("{lines}{}{}\n", LINE.trim_end(), "a".repeat(rest))
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn a_log_of_exactly_its_limit_is_left_alone() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let log = folder.path().join("watch.tsv");
+        assert_eq!(tidied(&full()), full(), "whole lines up to the limit all stay");
+        let torn = format!("{LINE}{}", "x".repeat(full().len() - LINE.len()));
+        std::fs::write(&log, &torn).expect("written");
+        trim(&log).expect("looked at");
+        assert_eq!(std::fs::read_to_string(&log).expect("read"), torn, "not yet");
+        std::fs::write(&log, format!("{torn}x")).expect("written");
+        trim(&log).expect("trimmed");
+        assert_eq!(std::fs::read_to_string(&log).expect("read"), LINE, "past the limit");
+    }
 
     #[test]
     // WHY: a log past its limit is millions of steps to an interpreter, and holds nothing unsafe
