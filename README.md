@@ -153,7 +153,8 @@ The extension checks each finished download the first way it can:
 
 Without the app, a file that differs from what its name held before is marked `FAILED`, and the
 extension's window has a button to accept the change. What a private window downloads is checked
-but neither listed nor remembered.
+but neither listed nor remembered. It remembers the last 10,000 names it
+judged; older ones are forgotten and count as new if they come again.
 
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.
 It asks nothing online until you turn that on. To try it from a clone:

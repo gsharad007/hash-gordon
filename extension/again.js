@@ -11,6 +11,7 @@ const again = {
 };
 
 const WAIT = 15000;
+const OPEN_KEPT = 1000;
 
 const PAGES = ["main_frame", "sub_frame"];
 const WEB = ["http://*/*", "https://*/*"];
@@ -90,11 +91,16 @@ async function restart(details) {
     return { id, good: await good };
 }
 
+function refuse(url) {
+    again.refused.add(url);
+    capped(again.refused, OPEN_KEPT);
+}
+
 async function giveUp(url, id) {
     again.addresses.delete(url);
     again.started.delete(url);
     again.started.delete(id);
-    again.refused.add(url);
+    refuse(url);
     if (id !== undefined) {
         // WHY: it may have ended or been removed by now, which is what is wanted
         await browser.downloads.cancel(id).catch(() => {});
@@ -143,6 +149,7 @@ browser.webRequest.onBeforeRequest.addListener(
     (details) => {
         if (PAGES.includes(details.type)) {
             again.methods.set(details.requestId, details.method);
+            capped(again.methods, OPEN_KEPT);
         }
         ownRequest(details);
     },

@@ -89,7 +89,7 @@ test("given nothing set, then downloading again is on and asking online is off",
 });
 
 test("given the forget button, then what was remembered is gone", async () => {
-    const stored = { history: "x", recent: [], online: true };
+    const stored = { history: "x", names: ["a"], recent: [], online: true };
     const setup = await page("setup.js", { stored });
     setup.named.forget.heard.click();
     await settled();

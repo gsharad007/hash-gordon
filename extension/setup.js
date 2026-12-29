@@ -29,7 +29,7 @@ async function box(name, unset) {
 document.addEventListener("dragover", (event) => event.preventDefault());
 document.addEventListener("drop", dropped);
 document.getElementById("forget").addEventListener("click", () => {
-    browser.storage.local.remove(["history", "recent"]);
+    browser.storage.local.remove(["history", "names", "recent"]);
 });
 box("again", true);
 box("online", false);

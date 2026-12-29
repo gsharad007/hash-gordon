@@ -110,7 +110,9 @@ class FakeCheck {
 
     judge(history) {
         const answer = { file: this.name, word: "UNVERIFIED", reason: "", sha256: "" };
-        return JSON.stringify({ answer: { ...answer, sources: [], alarm: false }, history });
+        const known = history.includes(`\t${this.name}\n`);
+        const kept = known ? history : `${history}new\t${this.name}\n`;
+        return JSON.stringify({ answer: { ...answer, sources: [], alarm: false }, history: kept });
     }
 }
 
