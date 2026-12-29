@@ -103,6 +103,7 @@ fn sent(reader: &mut dyn BufRead, length: usize) -> io::Result<Option<String>> {
     }
     let mut body = vec![0; length];
     reader.read_exact(&mut body)?;
+    // WHY: a form that is not text is not one of ours, and is refused
     Ok(String::from_utf8(body).ok())
 }
 

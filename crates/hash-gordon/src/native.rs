@@ -19,6 +19,7 @@ pub fn converse(from: &mut dyn Read, to: &mut dyn Write, host: &Outside<'_>) -> 
 
 fn received(input: &mut dyn Read) -> io::Result<Option<Vec<u8>>> {
     let mut length = [0; 4];
+    // WHY: the browser closing the pipe is how the conversation ends
     let heard = input.read_exact(&mut length).is_ok();
     let length = usize::try_from(u32::from_ne_bytes(length)).unwrap_or(usize::MAX);
     let wanted = heard && length <= LARGEST_MESSAGE;

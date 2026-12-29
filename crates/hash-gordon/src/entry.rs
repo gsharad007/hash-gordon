@@ -14,6 +14,7 @@ fn place(env: &dyn Fn(&str) -> Option<OsString>) -> Result<PathBuf, Error> {
     Ok(config.join("autostart").join("hash-gordon.desktop"))
 }
 
+// WHY: with nowhere to keep an entry there is none, and turning it on says why
 pub(crate) fn enabled(env: &dyn Fn(&str) -> Option<OsString>) -> bool {
     place(env).is_ok_and(|place| place.is_file())
 }

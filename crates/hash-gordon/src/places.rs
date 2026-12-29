@@ -47,6 +47,7 @@ fn chosen(settings: &Settings, env: Env<'_>) -> Vec<Place> {
     if settings.folders.is_empty() {
         return usual(env).map(|folder| ("Downloads".to_owned(), folder)).into_iter().collect();
     }
+    // WHY: only an empty entry has no whole path, and it names no folder
     let whole = |folder: &String| absolute(folder).ok();
     let folders = settings.folders.iter().filter_map(whole);
     folders.map(|folder| ("chosen".to_owned(), folder)).collect()
@@ -80,6 +81,7 @@ fn settings_files(app: &App, home: &Path) -> Vec<PathBuf> {
     files
 }
 
+// WHY: an app whose settings cannot be read names no folder, which is no fault of ours
 fn small_text(place: &Path) -> Option<String> {
     let file = fs::File::open(place).ok().filter(|_| place.is_file())?;
     let mut text = String::new();

@@ -19,6 +19,7 @@ fn zone_stream(file: &Path) -> Option<String> {
     zone_address(&zone).map(str::to_owned)
 }
 
+// WHY: a file with no such mark, or one that cannot be read, has no known origin
 fn attribute(file: &Path) -> Option<String> {
     #[cfg(unix)]
     let value = xattr::get(file, "user.xdg.origin.url").ok().flatten();

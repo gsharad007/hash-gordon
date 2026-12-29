@@ -26,6 +26,7 @@ const fn deleted() -> [&'static str; 5] {
     ["delete", KEY, "/v", "hash-gordon", "/f"]
 }
 
+// WHY: a query that fails means not set, and turning it on says why
 pub(crate) fn enabled(reg: &Path) -> bool {
     ran(reg, &["query", KEY, "/v", "hash-gordon"]).is_ok()
 }

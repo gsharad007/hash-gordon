@@ -67,6 +67,7 @@ impl Desk {
         Ok(Self { history, program: program.to_owned(), page })
     }
 
+    // WHY: damaged settings read as not paused here, and the watcher reports the damage
     #[doc = include_str!("../docs/api/desk_paused.md")]
     #[must_use]
     pub fn paused(&self) -> bool {

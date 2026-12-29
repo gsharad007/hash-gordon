@@ -51,6 +51,7 @@ fn below(entries: &[&DirEntry], depth: u64) -> Vec<Stamp> {
     folders.flat_map(|entry| scan(&entry.path(), deeper)).collect()
 }
 
+// WHY: what has gone or cannot be asked about is looked at again next time
 fn stamp(entry: &DirEntry) -> Option<Stamp> {
     let data = entry.metadata().ok().filter(fs::Metadata::is_file)?;
     let since = data.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
