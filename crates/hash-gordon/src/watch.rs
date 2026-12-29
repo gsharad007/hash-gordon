@@ -6,13 +6,17 @@ use std::time::Duration;
 
 use hash_gordon_core::{Moment, Settings, Stamp, Tracker};
 
+use log::{LOG_MOST, remembered};
+
 use crate::Error;
 use crate::places::places;
 use crate::watch_args::Watching;
 use crate::{Change, Outside, Report, clock, files, plan};
 
 mod check;
-mod folder;
+pub(crate) mod folder;
+mod log;
+mod names;
 mod tell;
 
 struct Watch<'a> {
@@ -22,6 +26,7 @@ struct Watch<'a> {
     tracker: Tracker,
     settings: Settings,
     trouble: String,
+    running: clock::Stopwatch,
 }
 
 fn startable(
@@ -41,9 +46,7 @@ pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, 
     let _alone = alone(&history.with_file_name("watch.lock"))?;
     let tracker = remembered(&history.with_file_name("watch.tsv"))?;
     prepared(&settings, outside);
-    let trouble = String::new();
-    let mut watch = Watch { wanted, outside, history, tracker, settings, trouble };
-    watch.rounds()
+    Watch::new((wanted, outside), history, (tracker, settings)).rounds()
 }
 
 // WHY: a desktop that will not take the icons still gets the records
@@ -71,13 +74,16 @@ fn alone(place: &Path) -> Result<Alone, Error> {
     }
 }
 
-fn remembered(log: &Path) -> Result<Tracker, Error> {
-    let text = files::text_or_empty(log)?;
-    let damaged = |line| Error::DamagedLog { path: log.to_owned(), line };
-    Tracker::read(&text).map_err(|bad| damaged(bad.0))
-}
+impl<'a> Watch<'a> {
+    fn new(
+        (wanted, outside): (&'a Watching, &'a Outside<'a>),
+        history: PathBuf,
+        (tracker, settings): (Tracker, Settings),
+    ) -> Self {
+        let (trouble, running) = (String::new(), clock::Stopwatch::start());
+        Self { wanted, outside, history, tracker, settings, trouble, running }
+    }
 
-impl Watch<'_> {
     fn rounds(&mut self) -> Result<Report, Error> {
         let rounds = if self.wanted.once { 2 } else { u64::MAX };
         let mut report = Report { code: 0, text: String::new() };
@@ -119,10 +125,18 @@ impl Watch<'_> {
         let ready = if self.replan() { self.ready() } else { Vec::new() };
         report.code = report.code.max(u8::from(!self.trouble.is_empty()));
         let passed = self.all(ready, report)?;
+        self.trim()?;
         if self.settings.then.passes {
             tell::passes(&passed, self.outside.alert);
         }
         Ok(())
+    }
+
+    // WHY: a watcher left running for long would otherwise grow its log past what it can read
+    fn trim(&self) -> Result<(), Error> {
+        let log = self.history.with_file_name("watch.tsv");
+        let grown = std::fs::metadata(&log).is_ok_and(|data| data.len() > LOG_MOST);
+        grown.then(|| remembered(&log)).transpose().map(drop)
     }
 
     fn all(&self, ready: Vec<Stamp>, report: &mut Report) -> Result<Vec<String>, Error> {
@@ -138,7 +152,7 @@ impl Watch<'_> {
         let places = places(&self.settings, self.outside.env);
         let folders = places.iter().map(|(_, folder)| folder.as_path());
         let found = folder::all(folders, self.settings.depth);
-        let moment = Moment { now: clock::seconds(), settle: self.settings.settle };
+        let moment = Moment { now: self.running.seconds(), settle: self.settings.settle };
         self.tracker.observe(moment, found)
     }
 }

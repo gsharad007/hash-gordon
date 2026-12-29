@@ -11,6 +11,9 @@ use crate::signing;
 use crate::{Error, Usage};
 use crate::{Left, Request, Unreadable};
 
+// WHY: each is read and reported, and a folder of thousands would be both slow and unreadable
+const MOST_LISTS: usize = 32;
+
 pub(crate) struct Gathered {
     pub(crate) claim: Claim,
     pub(crate) file: Fingerprint,
@@ -56,8 +59,14 @@ fn found_lists(wanted: &Request) -> Result<Vec<List>, Error> {
     let asked = wanted.checksums.as_deref().map(asked_list).transpose()?;
     let taken = asked.as_ref().and_then(|list| fs::canonicalize(&list.path).ok());
     let fresh = |path: &PathBuf| fs::canonicalize(path).ok() != taken;
-    let beside = beside(&wanted.file).into_iter().filter(fresh).filter_map(found_list);
+    let beside = few_beside(&wanted.file)?.into_iter().filter(fresh).filter_map(found_list);
     Ok(asked.into_iter().chain(beside).collect())
+}
+
+fn few_beside(file: &Path) -> Result<Vec<PathBuf>, Error> {
+    let found = beside(file);
+    let few = found.len() <= MOST_LISTS;
+    few.then_some(found).ok_or(Error::TooManyLists(MOST_LISTS))
 }
 
 fn asked_list(path: &Path) -> Result<List, Error> {

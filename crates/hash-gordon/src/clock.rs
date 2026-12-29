@@ -6,6 +6,19 @@ pub(crate) fn seconds() -> u64 {
     since.map_or(0, |since| since.as_secs())
 }
 
+// WHY: how long a file has been still must not move when the wall clock is set
+pub(crate) struct Stopwatch(Instant);
+
+impl Stopwatch {
+    pub(crate) fn start() -> Self {
+        Self(Instant::now())
+    }
+
+    pub(crate) fn seconds(&self) -> u64 {
+        self.0.elapsed().as_secs()
+    }
+}
+
 pub(crate) struct Deadline(Instant);
 
 impl Deadline {

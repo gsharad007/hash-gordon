@@ -91,7 +91,7 @@ pub enum Error {
         why: Unreadable,
     },
     #[doc = include_str!("../docs/errors/too_many_lists.md")]
-    #[error("over {0} checksum lists beside the file: give the one to use with --checksums alone")]
+    #[error("over {0} checksum lists beside the file: move some of them away")]
     TooManyLists(usize),
     #[doc = include_str!("../docs/errors/not_https.md")]
     #[error("not a plain https:// address")]

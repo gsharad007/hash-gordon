@@ -177,6 +177,8 @@ mod bounds;
 mod browser;
 mod codes;
 mod desk;
+#[cfg(not(miri))]
+mod limits;
 mod menu;
 mod page;
 mod rechecks;

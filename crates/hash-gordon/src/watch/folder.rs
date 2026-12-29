@@ -7,7 +7,11 @@ use hash_gordon_core::{
     Name, SIGNATURE_ENDINGS, Stamp, describes, is_record, listed, may_describe, unfinished,
 };
 
+use super::names::written;
 use crate::held;
+
+// WHY: deeper than any download folder goes, and shallow enough for the walk to recurse
+const DEEPEST: u64 = 64;
 
 // WHY: our own records are never checked, and never believed
 fn entries(folder: &Path) -> Vec<DirEntry> {
@@ -16,20 +20,20 @@ fn entries(folder: &Path) -> Vec<DirEntry> {
     all.filter(|entry| !is_record(&entry.file_name().to_string_lossy())).collect()
 }
 
-fn names(entries: &[DirEntry]) -> BTreeSet<String> {
+fn named_in(entries: &[DirEntry]) -> BTreeSet<String> {
     entries.iter().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect()
 }
 
 // WHY: watched folders may hold one another, and a file seen twice would never be still
-pub(super) fn all<'a>(folders: impl Iterator<Item = &'a Path>, depth: u64) -> Vec<Stamp> {
-    let found = folders.flat_map(|folder| scan(folder, depth));
+pub(crate) fn all<'a>(folders: impl Iterator<Item = &'a Path>, depth: u64) -> Vec<Stamp> {
+    let found = folders.flat_map(|folder| scan(folder, depth.min(DEEPEST)));
     let once: BTreeMap<String, Stamp> = found.map(|stamp| (stamp.path.clone(), stamp)).collect();
     once.into_values().collect()
 }
 
 fn scan(folder: &Path, depth: u64) -> Vec<Stamp> {
     let entries = entries(folder);
-    let names = names(&entries);
+    let names = named_in(&entries);
     let wanted = finished(&entries, &names);
     let files = wanted.iter().copied().filter_map(stamp);
     files.chain(below(&wanted, depth)).collect()
@@ -50,16 +54,16 @@ fn below(entries: &[&DirEntry], depth: u64) -> Vec<Stamp> {
 fn stamp(entry: &DirEntry) -> Option<Stamp> {
     let data = entry.metadata().ok().filter(fs::Metadata::is_file)?;
     let since = data.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-    let path = entry.path().to_string_lossy().replace(char::is_control, "?");
+    let path = written(&entry.path());
     Some(Stamp { path, size: data.len(), modified: since.as_secs() })
 }
 
 // WHY: a checksum list or signature is evidence about other downloads rather than one to check
 pub(super) fn covered(path: &Path) -> Vec<String> {
     let Some((folder, own)) = listing(path) else { return Vec::new() };
-    let names = names(&entries(folder));
+    let names = named_in(&entries(folder));
     let near = describes(own, &names).into_iter().filter(|other| speaks(path, own, other));
-    near.map(|other| folder.join(other).to_string_lossy().into_owned()).collect()
+    near.map(|other| written(&folder.join(other))).collect()
 }
 
 fn listing(path: &Path) -> Option<(&Path, &str)> {

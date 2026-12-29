@@ -1,13 +1,17 @@
 use std::ffi::OsString;
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io::{self, Read, Write as _};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use hash_gordon_core::{Algorithm, Claim, Fingerprint, History, Name, Verdict};
 
 use crate::Error;
 use crate::held::{self, LARGEST_GIVEN, LARGEST_KEPT};
+use crate::waits::QUICK;
 use crate::{clock, lanes};
+
+const POLL: Duration = Duration::from_millis(10);
 
 pub(crate) fn fingerprint(path: &Path) -> Result<Fingerprint, Error> {
     let mut file = open(path)?;
@@ -60,7 +64,7 @@ pub(crate) struct Store {
 
 impl Store {
     pub(crate) fn open(place: PathBuf) -> Result<Self, Error> {
-        let lock = locked(&place).map_err(Error::at(&place))?;
+        let lock = locked(&place, QUICK)?;
         Ok(Self { place, _lock: lock })
     }
 
@@ -97,7 +101,7 @@ impl Store {
     }
 
     pub(crate) fn save(&self, history: &History) -> Result<(), Error> {
-        replace(&self.place, &history.to_text()).map_err(Error::at(&self.place))
+        kept(&self.place, &history.to_text(), LARGEST_KEPT)
     }
 }
 
@@ -129,10 +133,31 @@ pub(crate) fn opened(place: &Path) -> Result<File, Error> {
     lock_file(place).map_err(Error::at(place))
 }
 
-fn locked(place: &Path) -> io::Result<File> {
-    let lock = lock_file(&beside(place, ".lock"))?;
-    lock.lock()?;
+pub(crate) fn locked(place: &Path, limit: Duration) -> Result<File, Error> {
+    let lock = lock_file(&beside(place, ".lock")).map_err(Error::at(place))?;
+    let until = clock::Deadline::after(limit);
+    while !taken(&lock).map_err(Error::at(place))? {
+        if until.passed() || !clock::pause(POLL) {
+            return Err(Error::Busy(place.to_owned()));
+        }
+    }
     Ok(lock)
+}
+
+fn taken(lock: &File) -> io::Result<bool> {
+    match lock.try_lock() {
+        Ok(()) => Ok(true),
+        Err(TryLockError::WouldBlock) => Ok(false),
+        Err(TryLockError::Error(error)) => Err(error),
+    }
+}
+
+// WHY: what could not be read back would stop every later run
+pub(crate) fn kept(place: &Path, text: &str, most: u64) -> Result<(), Error> {
+    if u64::try_from(text.len()).map_or(true, |length| length > most) {
+        return Err(Error::Full { path: place.to_owned(), most });
+    }
+    replace(place, text).map_err(Error::at(place))
 }
 
 fn lock_file(place: &Path) -> io::Result<File> {
