@@ -55,6 +55,8 @@ mod tests {
     use super::{LOG_MOST, compacted, tidied};
 
     #[test]
+    // WHY: a log past its limit is millions of steps to an interpreter, and holds nothing unsafe
+    #[cfg_attr(miri, ignore)]
     fn a_log_is_cut_back_only_once_it_is_long() {
         let line = "1\tUNVERIFIED\t-\t1\t2\ta\n";
         assert_eq!(tidied(&format!("{line}{line}torn")), format!("{line}{line}"));
