@@ -16,7 +16,7 @@ pub(super) fn real(written: &str) -> PathBuf {
     bytes.map_or_else(|| PathBuf::from(written), |bytes| PathBuf::from(native(&bytes)))
 }
 
-pub(super) fn shown(written: &str) -> String {
+pub(crate) fn shown(written: &str) -> String {
     real(written).to_string_lossy().replace(char::is_control, "?")
 }
 

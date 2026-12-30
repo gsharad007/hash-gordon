@@ -829,15 +829,15 @@ version = "0.8.4"
 criteria = "safe-to-run"
 
 [[exemptions.zbus]]
-version = "6.9.0"
+version = "6.10.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus_macros]]
-version = "6.9.0"
+version = "6.10.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus_utils]]
-version = "6.2.0"
+version = "6.2.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.zcheapstr]]
@@ -873,5 +873,5 @@ version = "0.2.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.zruntime]]
-version = "0.2.5"
+version = "0.3.1"
 criteria = "safe-to-deploy"

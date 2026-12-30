@@ -112,6 +112,10 @@ class FakeCheck {
     listed() {}
 
     judge(history) {
+        if (history.startsWith("damaged")) {
+            // WHY: the library throws its message itself, not an Error that carries it
+            throw "line 1 of the history is damaged";
+        }
         const answer = { file: this.name, word: "UNVERIFIED", reason: "", sha256: "" };
         const known = history.includes(`\t${this.name}\n`);
         const kept = known ? history : `${history}new\t${this.name}\n`;

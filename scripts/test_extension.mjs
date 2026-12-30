@@ -128,7 +128,7 @@ test("given an online answer that is too long, then it is not read in", async ()
 
 test("given a changed file that is accepted, then its name is forgotten", async () => {
     const browser = await world({ stored: { history: "old\ta.zip\n" } });
-    await browser.run("window.acceptChange('a.zip')");
+    await browser.run("window.acceptChange('/home/user/Downloads/a.zip')");
     assert.equal(browser.stored.history, "");
 });
 
@@ -137,4 +137,22 @@ test("given a download no mode covers, then the message says so", async () => {
     browser.complete(ITEM);
     await settled();
     assert.match(browser.stored.recent[0].reason, /not checked in this mode/);
+});
+
+test("given a check that throws plain text, then the reason is still told", async () => {
+    const browser = await world({ stored: { history: "damaged\n" } });
+    browser.drop(folderOf("Downloads", { "a.zip": blobOf("abcd") }));
+    browser.complete(ITEM);
+    await settled();
+    assert.match(browser.notified[0].message, /history is damaged/);
+});
+
+test("given a second download that was paused, then it is said once it ends", async () => {
+    const browser = await world();
+    browser.run("again.started.set(7, 'u')");
+    browser.interrupt({ ...ITEM, id: 7, error: "USER_CANCELED", paused: true });
+    await settled();
+    browser.complete({ ...ITEM, id: 7 });
+    await settled();
+    assert.match(browser.stored.recent[0].reason, /was paused/);
 });

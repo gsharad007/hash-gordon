@@ -16,7 +16,10 @@ for wanted in "$@"; do
   esac
 done
 if [ "$uninstall" = yes ]; then
-  [ ! -x "$lib/hash-gordon" ] || "$lib/hash-gordon" browser remove
+  if [ -x "$lib/hash-gordon" ]; then
+    "$lib/hash-gordon" browser remove
+    "$lib/hash-gordon" icons remove
+  fi
   for program in "${programs[@]}"; do rm -f "$links/$program" "$lib/$program"; done
   rm -f "$entry" "$lib/hash-gordon.xpi"
   echo "Hash Gordon is removed; its history is kept"

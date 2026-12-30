@@ -27,7 +27,7 @@ function documentOf(named) {
 function backgroundOf(seen, refusal) {
     const acceptChange = async (file) => {
         if (refusal) {
-            throw new Error(refusal);
+            throw refusal;
         }
         seen.accepted.push(file);
     };
@@ -41,12 +41,17 @@ function runtimeOf(seen, { refusal = "", incognito = false }) {
     return { getBackgroundPage: async () => background, connect };
 }
 
+function extensionOf({ allowed = true }) {
+    return { isAllowedIncognitoAccess: async () => allowed };
+}
+
 function browserOf(seen, options) {
     const setBadgeText = async ({ text }) => seen.badge.push(text);
     const create = async (tab) => seen.tabs.push({ ...tab });
     const storage = { local: local(seen.stored) };
     const runtime = runtimeOf(seen, options);
-    return { storage, runtime, browserAction: { setBadgeText }, tabs: { create } };
+    const extension = extensionOf(options);
+    return { storage, runtime, extension, browserAction: { setBadgeText }, tabs: { create } };
 }
 
 function seenOf(stored) {

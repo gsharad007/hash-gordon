@@ -8,6 +8,7 @@ const again = {
     waiting: new Map(),
     started: new Map(),
     refused: new Set(),
+    paused: new Set(),
 };
 
 const WAIT = 15000;

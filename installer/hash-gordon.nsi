@@ -16,6 +16,7 @@ RequestExecutionLevel user
 !macro STOP_RUNNING
     nsExec::Exec 'taskkill /f /im hash-gordon-tray.exe'
     nsExec::Exec 'taskkill /f /im hash-gordon-watch.exe'
+    nsExec::Exec 'taskkill /f /im hash-gordon-host.exe'
 !macroend
 
 !insertmacro MUI_PAGE_COMPONENTS
@@ -90,6 +91,7 @@ FunctionEnd
 Section "Uninstall"
     !insertmacro STOP_RUNNING
     ExecWait '"$INSTDIR\hash-gordon.exe" browser remove'
+    ExecWait '"$INSTDIR\hash-gordon.exe" icons remove'
     DeleteRegValue HKCU "${RUN}" "hash-gordon"
     DeleteRegKey HKCU "${UNINSTALL}"
     Delete "$INSTDIR\hash-gordon.exe"

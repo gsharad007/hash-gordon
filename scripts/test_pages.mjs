@@ -41,11 +41,16 @@ test("given a changed file, when it is accepted, then the button says so", async
     assert.deepEqual([button.disabled, button.textContent], [true, "Accepted: download it again"]);
 });
 
-test("given accepting that fails, then the button says why", async () => {
-    const popup = await popupOf(CHANGED, { refusal: "full" });
+async function refused(refusal) {
+    const popup = await popupOf(CHANGED, { refusal });
     const button = listed(popup)[0].children.at(-1);
     await button.heard.click();
-    assert.equal(button.textContent, "Could not accept: full");
+    return button.textContent;
+}
+
+test("given accepting that fails, then the button says why", async () => {
+    assert.equal(await refused(new Error("full")), "Could not accept: full");
+    assert.equal(await refused("damaged"), "Could not accept: damaged");
 });
 
 test("given a failure that is not a change, then nothing is offered", async () => {
@@ -62,6 +67,12 @@ test("given the popup's settings button, then the setup page opens pinned", asyn
 test("given a private window, then the page says to use another", async () => {
     const popup = await page("popup.js", { incognito: true });
     assert.equal(popup.named.mode.textContent, "Open this from a window that is not private.");
+});
+
+test("given private windows are not allowed, then the page says how to have them checked", async () => {
+    const popup = await page("popup.js", { allowed: false });
+    assert.match(popup.named.mode.textContent, /^a mode Private windows .*"Run in Private Windows"/);
+    assert.equal((await page("popup.js")).named.mode.textContent, "a mode");
 });
 
 async function dropping(entry) {

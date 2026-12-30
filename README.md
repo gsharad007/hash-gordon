@@ -152,9 +152,13 @@ The extension checks each finished download the first way it can:
    form submission. "Save Link As" is not covered. It can be turned off on the setup page.
 
 Without the app, a file that differs from what its name held before is marked `FAILED`, and the
-extension's window has a button to accept the change. What a private window downloads is checked
-but neither listed nor remembered. It remembers the last 10,000 names it
-judged; older ones are forgotten and count as new if they come again.
+extension's window has a button to accept the change. It remembers the last 10,000 names it judged;
+older ones are forgotten and count as new if they come again.
+
+Firefox shows the extension nothing from a private window until you allow it: in `about:addons`,
+choose Hash Gordon and set "Run in Private Windows" to Allow. Those downloads are then checked like
+any other, since the file stays on your computer. The extension neither lists nor remembers them.
+The app, when installed, records them.
 
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.
 It asks nothing online until you turn that on. To try it from a clone:
@@ -192,8 +196,9 @@ for your own installs, with no store page. It takes Node.js and a free account.
 
 The id `hash-gordon@hash-gordon` becomes yours on first signing; if someone else holds it, change it
 in `extension/manifest.json` and in `crates/hash-gordon-core/src/native.rs`. Each new signing needs a
-higher `version` in the manifest. The manifest declares `browsingActivity`, because the extension
-passes each download's address to the helper.
+higher version. The extension takes the workspace's, from `Cargo.toml`, which `scripts/release.sh`
+raises. The manifest declares `browsingActivity`, because the extension passes each download's
+address to the helper.
 
 The same can run on GitHub: add the two values as the repository secrets `AMO_API_KEY` and
 `AMO_API_SECRET`, then run the "Sign the extension" workflow and download its result. GitHub offers

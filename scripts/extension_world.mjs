@@ -43,16 +43,26 @@ export function folderOf(name, files) {
     return { name, getFile, createReader };
 }
 
+// WHY: a due clock runs out every wait at once, and otherwise no wait ever ends
+function timersOf(due) {
+    const setTimeout = (done, _, ...given) => (due ? setImmediate(...given).then(() => done(...given)) : 0);
+    return { setTimeout, setInterval: () => 0, clearTimeout: () => {} };
+}
+
+// WHY: in a browser the window is the global itself, so naming one there renames the other
+function windowed(globals) {
+    const context = vm.createContext(globals);
+    vm.runInContext("var window = globalThis;", context);
+    return context;
+}
+
 function contextOf(seen, { helper = false, failing = false, reply = "", due = false }) {
     const fetch = async (address, options) => {
         seen.asked.signal = options.signal;
         return new Response(reply);
     };
     const [browser, wasm_bindgen] = [browserOf(seen, helper), engineOf(seen, failing)];
-    // WHY: a due clock runs out every wait at once, and otherwise no wait ever ends
-    const setTimeout = (done, _, ...given) => (due ? setImmediate(...given).then(() => done(...given)) : 0);
-    const timers = { setTimeout, setInterval: () => 0, clearTimeout: () => {} };
-    return vm.createContext({ ...BUILT_IN, ...timers, browser, wasm_bindgen, fetch, window: {} });
+    return windowed({ ...BUILT_IN, ...timersOf(due), browser, wasm_bindgen, fetch });
 }
 
 function started(context) {

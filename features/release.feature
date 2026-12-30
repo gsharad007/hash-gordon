@@ -47,3 +47,14 @@ Feature: Releasing a version other repos can pin
     Then it does not start at login
     When it is installed under a home named cash$
     Then it does not start at login
+
+  Scenario: The extension takes the workspace's version, so each release is a new one to sign
+    Given a copy of this repo with a built program
+    When the copy builds the extension
+    Then the extension it built says 0.0.1
+
+  Scenario: Uninstalling on Linux takes back what the programs set up
+    Given a package for Linux
+    When it is installed under a home named plain
+    And it is uninstalled under a home named plain
+    Then the programs under plain were last asked to "browser remove" and "icons remove"
