@@ -6,12 +6,17 @@ use std::time::Duration;
 
 use hash_gordon_core::{Moment, Settings, Stamp, Tracker};
 
+use log::{remembered, trim};
+
+use crate::Error;
 use crate::places::places;
 use crate::watch_args::Watching;
-use crate::{Outside, Report, clock, files, plan};
+use crate::{Change, Outside, Report, clock, files, plan};
 
 mod check;
-mod folder;
+pub(crate) mod folder;
+mod log;
+mod names;
 mod tell;
 
 struct Watch<'a> {
@@ -21,35 +26,33 @@ struct Watch<'a> {
     tracker: Tracker,
     settings: Settings,
     trouble: String,
+    running: clock::Stopwatch,
 }
 
 fn startable(
     wanted: &Watching,
     history: &Path,
     env: &dyn Fn(&str) -> Option<OsString>,
-) -> Result<Settings, String> {
+) -> Result<Settings, Error> {
     let settings = plan::planned(wanted, history)?;
     let given = wanted.folders.iter().all(|folder| folder.is_dir());
     let any = !places(&settings, env).is_empty();
-    let missing = || "no such folder to watch: give --folder".to_owned();
-    (given && any).then_some(settings).ok_or_else(missing)
+    (given && any).then_some(settings).ok_or(Error::NothingToWatch)
 }
 
-pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, String> {
+pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, Error> {
     let history = files::history_place(wanted.history.as_deref(), outside.env)?;
     let settings = startable(wanted, &history, outside.env)?;
     let _alone = alone(&history.with_file_name("watch.lock"))?;
     let tracker = remembered(&history.with_file_name("watch.tsv"))?;
     prepared(&settings, outside);
-    let trouble = String::new();
-    let mut watch = Watch { wanted, outside, history, tracker, settings, trouble };
-    watch.rounds()
+    Watch::new((wanted, outside), history, (tracker, settings)).rounds()
 }
 
 // WHY: a desktop that will not take the icons still gets the records
 fn prepared(settings: &Settings, outside: &Outside<'_>) {
     if settings.then.record {
-        drop((outside.icons)(true));
+        drop((outside.icons)(Change::Install));
     }
 }
 
@@ -62,33 +65,36 @@ impl Drop for Alone {
     }
 }
 
-fn alone(place: &Path) -> Result<Alone, String> {
+fn alone(place: &Path) -> Result<Alone, Error> {
     let lock = files::opened(place)?;
     match lock.try_lock() {
         Ok(()) => Ok(Alone(lock)),
-        Err(TryLockError::WouldBlock) => Err("a watcher is already running".to_owned()),
-        Err(TryLockError::Error(error)) => Err(error.to_string()),
+        Err(TryLockError::WouldBlock) => Err(Error::AlreadyWatching),
+        Err(TryLockError::Error(error)) => Err(Error::at(place)(error)),
     }
 }
 
-fn remembered(log: &Path) -> Result<Tracker, String> {
-    let text = files::text_or_empty(log)?;
-    let damaged = |line| format!("{}: line {line} of the log is damaged", log.display());
-    Tracker::read(&text).map_err(|bad| damaged(bad.0))
-}
+impl<'a> Watch<'a> {
+    fn new(
+        (wanted, outside): (&'a Watching, &'a Outside<'a>),
+        history: PathBuf,
+        (tracker, settings): (Tracker, Settings),
+    ) -> Self {
+        let (trouble, running) = (String::new(), clock::Stopwatch::start());
+        Self { wanted, outside, history, tracker, settings, trouble, running }
+    }
 
-impl Watch<'_> {
-    fn rounds(&mut self) -> Result<Report, String> {
+    fn rounds(&mut self) -> Result<Report, Error> {
         let rounds = if self.wanted.once { 2 } else { u64::MAX };
         let mut report = Report { code: 0, text: String::new() };
         self.repeat(rounds, &mut report)?;
         Ok(report)
     }
 
-    fn repeat(&mut self, mut left: u64, report: &mut Report) -> Result<(), String> {
+    fn repeat(&mut self, mut left: u64, report: &mut Report) -> Result<(), Error> {
         self.round(report)?;
         while left > 1 && self.goes_on() {
-            left -= 1;
+            left = left.saturating_sub(1);
             self.round(report)?;
         }
         Ok(())
@@ -101,7 +107,7 @@ impl Watch<'_> {
     fn replan(&mut self) -> bool {
         match plan::planned(self.wanted, &self.history) {
             Ok(settings) => self.settings = settings,
-            Err(why) => return self.complain(why),
+            Err(why) => return self.complain(why.to_string()),
         }
         self.trouble.clear();
         !self.settings.paused
@@ -115,17 +121,18 @@ impl Watch<'_> {
         false
     }
 
-    fn round(&mut self, report: &mut Report) -> Result<(), String> {
+    fn round(&mut self, report: &mut Report) -> Result<(), Error> {
         let ready = if self.replan() { self.ready() } else { Vec::new() };
         report.code = report.code.max(u8::from(!self.trouble.is_empty()));
         let passed = self.all(ready, report)?;
+        trim(&self.history.with_file_name("watch.tsv"))?;
         if self.settings.then.passes {
             tell::passes(&passed, self.outside.alert);
         }
         Ok(())
     }
 
-    fn all(&self, ready: Vec<Stamp>, report: &mut Report) -> Result<Vec<String>, String> {
+    fn all(&self, ready: Vec<Stamp>, report: &mut Report) -> Result<Vec<String>, Error> {
         let paths: BTreeSet<String> = ready.iter().map(|stamp| stamp.path.clone()).collect();
         let mut passed = Vec::new();
         for stamp in ready {
@@ -138,7 +145,7 @@ impl Watch<'_> {
         let places = places(&self.settings, self.outside.env);
         let folders = places.iter().map(|(_, folder)| folder.as_path());
         let found = folder::all(folders, self.settings.depth);
-        let moment = Moment { now: clock::seconds(), settle: self.settings.settle };
+        let moment = Moment { now: self.running.seconds(), settle: self.settings.settle };
         self.tracker.observe(moment, found)
     }
 }

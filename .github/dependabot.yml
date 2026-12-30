@@ -19,3 +19,7 @@ updates:
     directory: /quality/node
     schedule: { interval: weekly }
     groups: { node: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /quality/web-ext
+    schedule: { interval: weekly }
+    groups: { web-ext: { patterns: ["*"] } }

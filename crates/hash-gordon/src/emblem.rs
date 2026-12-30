@@ -3,12 +3,15 @@ use std::process::{Command, Stdio};
 
 use hash_gordon_core::Mark;
 
+use crate::waits::{self, QUICK};
+
 // WHY: file managers that read emblems show them on the download itself
 pub(crate) fn set(program: &Path, file: &Path, mark: Mark) {
     if cfg!(unix) {
         let mut command = gio(program, file, mark);
         command.stdout(Stdio::null()).stderr(Stdio::null());
-        drop(command.status());
+        // WHY: without gio there is no emblem to show, and the record still says it
+        drop(waits::status(&mut command, QUICK));
     }
 }
 

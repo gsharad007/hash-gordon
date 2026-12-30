@@ -2,9 +2,9 @@ use std::fs::{self, File};
 use std::io::{self, Write as _};
 use std::path::Path;
 
-use hash_gordon_core::{Mark, Note, Then, shown_address};
+use hash_gordon_core::{Mark, Note, Then, described, shown_address, source_line};
 
-use crate::{Outcome, Outside, Scan, clock, emblem, origin, report};
+use crate::{Outcome, Outside, Scan, clock, emblem, origin};
 
 pub(crate) struct Said {
     pub(crate) word: &'static str,
@@ -15,9 +15,9 @@ pub(crate) struct Said {
 }
 
 pub(crate) fn said(outcome: &Outcome) -> Said {
-    let (word, reason) = report::described(outcome.verdict);
+    let (word, reason) = described(outcome.verdict);
     let word = if outcome.flagged() { "MALWARE" } else { word };
-    let details = outcome.sources.iter().map(|source| report::line(source, outcome)).collect();
+    let details = outcome.sources.iter().map(|source| source_line(source, &outcome.file)).collect();
     let (alarm, reason) = (outcome.code() == 1, reason.to_owned());
     let mark = if alarm { Mark::Failed } else { Mark::of(outcome.verdict) };
     Said { word, reason, details, mark, alarm }

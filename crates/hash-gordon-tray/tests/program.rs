@@ -29,6 +29,8 @@ fn without_a_desktop_it_still_watches() {
     assert_eq!(tray(folder.path(), &args).expect("run"), Some(0));
     let log = fs::read_to_string(folder.path().join("watch.tsv")).expect("a log");
     assert!(log.contains("UNVERIFIED"), "{log}");
+    let alerts = fs::read_to_string(folder.path().join("alerts")).expect("told");
+    assert!(alerts.contains("no taskbar icon"), "{alerts}");
 }
 
 #[test]

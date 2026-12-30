@@ -1,4 +1,4 @@
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
 
 use hash_gordon::{Desk, Event};
 use ksni::blocking::{Handle, TrayMethods as _};
@@ -10,15 +10,15 @@ use crate::Refresh;
 const SIDE: i32 = 32;
 
 struct Icon {
-    events: Sender<Event>,
+    events: SyncSender<Event>,
     paused: bool,
     autostart: bool,
 }
 
 impl Icon {
     fn send(&self, event: Event) {
-        // WHY: the loop that listens is the one that ends the program
-        self.events.send(event).unwrap_or_default();
+        // WHY: a click that finds the queue full, or the program ending, is dropped
+        self.events.try_send(event).unwrap_or_default();
     }
 
     fn item(label: &str, event: Event) -> MenuItem<Self> {
@@ -93,12 +93,12 @@ fn picture(paused: bool) -> ksni::Icon {
     ksni::Icon { width: SIDE, height: SIDE, data: rows.flatten().collect() }
 }
 
-pub(crate) fn show(desk: &Desk, events: Sender<Event>) -> Option<Refresh> {
+pub(crate) fn show(desk: &Desk, events: SyncSender<Event>) -> Result<Refresh, ksni::Error> {
     let autostart = desk.autostarts(&|name| std::env::var_os(name));
     let icon = Icon { events, paused: desk.paused(), autostart };
-    let handle = icon.spawn().ok()?;
+    let handle = icon.spawn()?;
     let desk = desk.clone();
-    Some(Box::new(move || refresh(&handle, &desk)))
+    Ok(Box::new(move || refresh(&handle, &desk)))
 }
 
 fn refresh(handle: &Handle<Icon>, desk: &Desk) {
@@ -109,7 +109,7 @@ fn refresh(handle: &Handle<Icon>, desk: &Desk) {
 #[cfg(test)]
 #[cfg(not(miri))]
 mod tests {
-    use std::sync::mpsc::channel;
+    use std::sync::mpsc::sync_channel;
 
     use hash_gordon::Event;
     use ksni::{MenuItem, Tray as _};
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn every_menu_entry_sends_its_event() {
-        let (events, heard) = channel();
+        let (events, heard) = sync_channel(crate::EVENTS);
         let mut icon = Icon { events, paused: true, autostart: false };
         for entry in icon.menu() {
             match entry {
@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn the_menu_shows_the_state_it_holds() {
-        let (events, _heard) = channel();
+        let (events, _heard) = sync_channel(crate::EVENTS);
         let icon = Icon { events, paused: true, autostart: false };
         let checks: Vec<(String, bool)> = icon
             .menu()

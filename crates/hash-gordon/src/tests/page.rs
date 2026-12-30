@@ -84,3 +84,13 @@ fn a_request_that_is_cut_off_is_still_answered() {
     stream.read_to_string(&mut said).expect("answered");
     assert!(said.starts_with("HTTP/1.1 403"), "{said}");
 }
+
+#[test]
+fn a_log_that_cannot_be_read_is_said_on_the_page() {
+    let folder = downloads();
+    let history = folder.path("history.tsv");
+    std::fs::create_dir(folder.path("watch.tsv")).expect("in the way");
+    let desk = opened(&["--history", &history]);
+    let shown = ask(&desk.page, &request(&desk.page, "GET", ""));
+    assert!(shown.contains("ERROR: ") && shown.contains("watch.tsv"), "{shown}");
+}

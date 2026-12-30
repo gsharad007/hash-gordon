@@ -3,6 +3,11 @@ on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Have Mozilla sign the extension and put it in the installers
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -14,6 +19,7 @@ env:
 jobs:
   kind:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
     steps:
@@ -21,15 +27,33 @@ jobs:
         with: { persist-credentials: false }
       - id: kind
         run: scripts/release-kind.sh
+  extension:
+    if: github.ref_type == 'tag' || inputs.sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: scripts/setup-rust.sh
+      - run: scripts/setup-wasm.sh
+      - run: scripts/sign-extension.sh
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: hash-gordon-extension, path: dist/*.xpi, if-no-files-found: error }
   package:
-    needs: kind
-    if: needs.kind.outputs.kind == 'binaries'
+    needs: [kind, extension]
+    if: >-
+      !cancelled() && needs.kind.outputs.kind == 'binaries' &&
+      (needs.extension.result == 'success' || needs.extension.result == 'skipped')
     strategy:
       matrix:
         include:
           - { os: linux, runner: ubuntu-24.04, exe: "" }
           - { os: windows, runner: windows-latest, exe: ".exe" }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -45,6 +69,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with: { tool: "cargo-auditable@0.7.8,cargo-cyclonedx@0.5.10" }
+      - if: needs.extension.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: hash-gordon-extension, path: dist }
       - run: scripts/build-release.sh "$LABEL" "$OS" "$EXE"
       - if: github.event.repository.private == false
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -52,6 +79,7 @@ jobs:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*-setup.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.os }}
@@ -59,12 +87,14 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*-setup.exe
             dist/*.sha256
           if-no-files-found: error
   publish:
     if: always() && github.ref_type == 'tag' && needs.kind.result == 'success' && (needs.package.result == 'success' || needs.kind.outputs.kind == 'source')
     needs: [kind, package]
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
     env:

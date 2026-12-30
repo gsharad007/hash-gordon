@@ -1,3 +1,4 @@
+use crate::{Error, Usage};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::slice::Iter;
@@ -23,17 +24,17 @@ pub(crate) enum Autostart {
 
 type Rest<'a, 'b> = &'a mut Iter<'b, OsString>;
 
-pub(crate) fn autostart(args: &[OsString]) -> Result<Autostart, String> {
+pub(crate) fn autostart(args: &[OsString]) -> Result<Autostart, Error> {
     match args.split_first() {
         Some((first, rest)) if first == "on" => {
             watching(rest).map(|wanted| Autostart::On(Box::new(wanted)))
         }
         Some((first, [])) if first == "off" => Ok(Autostart::Off),
-        _ => Err("expected: autostart on [watch options], or autostart off".to_owned()),
+        _ => Err(Usage::AutostartUsage.into()),
     }
 }
 
-pub(crate) fn watching(args: &[OsString]) -> Result<Watching, String> {
+pub(crate) fn watching(args: &[OsString]) -> Result<Watching, Error> {
     let mut wanted = Watching::default();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -43,7 +44,7 @@ pub(crate) fn watching(args: &[OsString]) -> Result<Watching, String> {
 }
 
 impl Watching {
-    fn take(&mut self, option: &str, rest: Rest<'_, '_>) -> Result<(), String> {
+    fn take(&mut self, option: &str, rest: Rest<'_, '_>) -> Result<(), Error> {
         match option {
             "--online" => self.online = true,
             "--once" => self.once = true,
@@ -53,7 +54,7 @@ impl Watching {
         Ok(())
     }
 
-    fn set(&mut self, option: &str, value: &OsString) -> Result<(), String> {
+    fn set(&mut self, option: &str, value: &OsString) -> Result<(), Error> {
         match option {
             "--folder" => self.folders.push(value.into()),
             "--history" => self.history = Some(value.into()),
@@ -63,23 +64,23 @@ impl Watching {
         Ok(())
     }
 
-    fn set_time(&mut self, option: &str, value: &OsString) -> Result<(), String> {
+    fn set_time(&mut self, option: &str, value: &OsString) -> Result<(), Error> {
         let slot = match option {
             "--interval" => &mut self.interval,
             "--settle" => &mut self.settle,
             "--depth" => &mut self.depth,
-            _ => return Err(format!("unknown option {option}")),
+            _ => return Err(Usage::UnknownOption(option.to_owned()).into()),
         };
         *slot = Some(seconds(option, value)?);
         Ok(())
     }
 }
 
-fn value<'a>(option: &str, rest: Rest<'_, 'a>) -> Result<&'a OsString, String> {
-    rest.next().ok_or_else(|| format!("{option} needs a value"))
+fn value<'a>(option: &str, rest: Rest<'_, 'a>) -> Result<&'a OsString, Error> {
+    rest.next().ok_or_else(|| Usage::NoValue(option.to_owned()).into())
 }
 
-fn seconds(option: &str, value: &OsString) -> Result<u64, String> {
+fn seconds(option: &str, value: &OsString) -> Result<u64, Error> {
     let read = value.to_str().and_then(|value| value.parse().ok());
-    read.ok_or_else(|| format!("{option} wants a number"))
+    read.ok_or_else(|| Usage::NotANumber(option.to_owned()).into())
 }

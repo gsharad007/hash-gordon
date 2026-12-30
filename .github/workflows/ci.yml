@@ -19,6 +19,7 @@ jobs:
   pr:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
@@ -30,6 +31,7 @@ jobs:
   fast:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
@@ -47,6 +49,8 @@ jobs:
       - run: scripts/check/sizes.sh
       - run: scripts/check/skips.sh
       - run: scripts/check/spaces.sh
+      - run: scripts/check/javascript.sh
+      - run: scripts/check/examples.sh
       - run: scripts/check/wiring.sh
       - run: scripts/check/secrets.sh
       - run: scripts/check/private.sh
@@ -70,12 +74,15 @@ jobs:
   full:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
       - run: scripts/setup.sh
       - run: scripts/setup-rust.sh
       - run: scripts/setup-lean.sh
+      - run: scripts/setup-wasm.sh
+      - run: scripts/sign-extension.sh lint
       - if: hashFiles('Cargo.toml') != ''
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
@@ -111,6 +118,7 @@ jobs:
   windows:
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -125,6 +133,7 @@ jobs:
   deep:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    timeout-minutes: 180
     permissions:
       contents: read
       actions: read

@@ -7,7 +7,7 @@ notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
 scripts/changelog.py notes "${tag#v}" > "$notes"
 shopt -s nullglob
-packages=("$dir"/*.tar.gz "$dir"/*.zip)
+packages=("$dir"/*.tar.gz "$dir"/*.zip "$dir"/*-setup.exe)
 sums=("$dir"/*.sha256)
 if [ ${#sums[@]} -gt 0 ]; then
   cat "${sums[@]}" > "$dir/SHA256SUMS"

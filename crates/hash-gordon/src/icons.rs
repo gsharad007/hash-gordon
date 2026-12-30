@@ -3,32 +3,39 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use hash_gordon_core::{Mark, ico, mime_name, mime_package, svg};
+use hash_gordon_core::{Mark, Platform, ico, mime_name, mime_package, svg};
 
+use crate::Error;
+use crate::autostart::text;
 use crate::desktop::quiet;
-use crate::{files, registry};
+use crate::places::platform;
+use crate::waits::{self, QUICK};
+use crate::{Change, files, registry};
 
 type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
 
 #[doc = include_str!("../docs/api/file_icons.md")]
-pub fn file_icons(install: bool) -> Result<String, String> {
+pub fn file_icons(change: Change) -> Result<String, Error> {
     let env = |name: &str| std::env::var_os(name);
-    changed((cfg!(windows), &env), install)
+    changed((platform(), &env), change)
 }
 
-fn changed((windows, env): (bool, Env<'_>), install: bool) -> Result<String, String> {
-    if windows { windows_icons(env, Path::new("reg"), install) } else { linux_icons(env, install) }
+fn changed((platform, env): (Platform, Env<'_>), change: Change) -> Result<String, Error> {
+    match platform {
+        Platform::Windows => windows_icons(env, Path::new("reg"), change),
+        Platform::Linux => linux_icons(env, change),
+    }
 }
 
-fn linux_icons(env: Env<'_>, install: bool) -> Result<String, String> {
+fn linux_icons(env: Env<'_>, change: Change) -> Result<String, Error> {
     let set = |name| env(name).map(PathBuf::from).filter(|path| path.is_absolute());
     let home = || set("HOME").map(|home| home.join(".local/share"));
-    let data = set("XDG_DATA_HOME").or_else(home).ok_or("no home folder for the icons")?;
+    let data = set("XDG_DATA_HOME").or_else(home).ok_or(Error::NoIconPlace)?;
     for (place, content) in linux_files(&data) {
-        placed(&place, content.as_bytes(), install)?;
+        placed(&place, content.as_bytes(), change)?;
     }
     refreshed(&data);
-    Ok(done(install, &data))
+    Ok(done(change, &data))
 }
 
 fn linux_files(data: &Path) -> Vec<(PathBuf, String)> {
@@ -45,36 +52,38 @@ fn refreshed(data: &Path) {
     for (program, folder) in [types, icons] {
         let mut command = Command::new(program);
         command.arg(folder).stdout(Stdio::null()).stderr(Stdio::null());
-        drop(quiet(&mut command).status());
+        drop(waits::status(quiet(&mut command), QUICK));
     }
 }
 
-fn windows_icons(env: Env<'_>, reg: &Path, install: bool) -> Result<String, String> {
+fn windows_icons(env: Env<'_>, reg: &Path, change: Change) -> Result<String, Error> {
     let history = files::history_place(None, env)?;
     let folder = history.with_file_name("icons");
     for mark in Mark::ALL {
         let icon = folder.join(format!("{}.ico", mark.key()));
-        placed(&icon, &ico(mark), install)?;
-        associated(reg, (mark, &icon), install)?;
+        placed(&icon, &ico(mark), change)?;
+        associated(reg, (mark, &icon), change)?;
     }
-    Ok(done(install, &folder))
+    Ok(done(change, &folder))
 }
 
-fn placed(place: &Path, content: &[u8], install: bool) -> Result<(), String> {
-    let written = if install {
-        let folder = place.parent().unwrap_or(place);
-        fs::create_dir_all(folder).and_then(|()| fs::write(place, content))
-    } else {
-        fs::remove_file(place).or(Ok(()))
+fn placed(place: &Path, content: &[u8], change: Change) -> Result<(), Error> {
+    let written = match change {
+        Change::Install => {
+            let folder = place.parent().unwrap_or(place);
+            fs::create_dir_all(folder).and_then(|()| fs::write(place, content))
+        }
+        // WHY: what is not there is as removed as it can be
+        Change::Remove => fs::remove_file(place).or(Ok(())),
     };
-    written.map_err(|error| format!("{}: {error}", place.display()))
+    written.map_err(Error::at(place))
 }
 
-fn associated(reg: &Path, (mark, icon): (Mark, &Path), install: bool) -> Result<(), String> {
+fn associated(reg: &Path, (mark, icon): (Mark, &Path), change: Change) -> Result<(), Error> {
     let kind = format!("HashGordon.{}", mark.key());
     let extension = format!(r"HKCU\Software\Classes\.hg-{}", mark.key());
     let keys = [extension, format!(r"HKCU\Software\Classes\{kind}")];
-    if install {
+    if change == Change::Install {
         return classed(reg, (&keys, &kind), icon);
     }
     forgotten(reg, &keys);
@@ -85,9 +94,9 @@ fn classed(
     reg: &Path,
     ([extension, class], kind): (&[String; 2], &str),
     icon: &Path,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     added(reg, extension, kind)?;
-    added(reg, &format!(r"{class}\DefaultIcon"), &icon.to_string_lossy())?;
+    added(reg, &format!(r"{class}\DefaultIcon"), &text(icon)?)?;
     added(reg, &format!(r"{class}\shell\open\command"), "notepad.exe \"%1\"")
 }
 
@@ -98,12 +107,15 @@ fn forgotten(reg: &Path, keys: &[String]) {
     }
 }
 
-fn added(reg: &Path, key: &str, value: &str) -> Result<(), String> {
+fn added(reg: &Path, key: &str, value: &str) -> Result<(), Error> {
     registry::ran(reg, &["add", key, "/ve", "/d", value, "/f"]).map(drop)
 }
 
-fn done(install: bool, place: &Path) -> String {
-    let what = if install { "installed" } else { "removed" };
+fn done(change: Change, place: &Path) -> String {
+    let what = match change {
+        Change::Install => "installed",
+        Change::Remove => "removed",
+    };
     format!("record file icons {what}: {}\n", place.display())
 }
 

@@ -1,1 +1,1 @@
-Installs (true) or removes (false) the record file icons.
+Installs or removes the record file icons.

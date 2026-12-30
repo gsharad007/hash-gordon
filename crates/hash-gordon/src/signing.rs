@@ -6,6 +6,7 @@ use hash_gordon_core::{Fingerprint, SIGNATURE_ENDINGS, Signed};
 use crate::Request;
 use crate::gather::List;
 use crate::signature::Signer;
+use crate::{Error, Usage};
 use crate::{files, lanes};
 
 pub(crate) struct Checked {
@@ -36,7 +37,7 @@ pub(crate) fn beside_any(wanted: &Request, lists: &[List]) -> bool {
     paths.flat_map(signatures_of).next().is_some()
 }
 
-pub(crate) fn check(wanted: &Request, lists: &mut [List]) -> Result<Checked, String> {
+pub(crate) fn check(wanted: &Request, lists: &mut [List]) -> Result<Checked, Error> {
     let signing = signing(wanted, lists)?;
     let listed_well = check_lists(&signing, lists)?;
     let (file, mine) = read_file(&wanted.file, signing.file.as_ref())?;
@@ -44,10 +45,10 @@ pub(crate) fn check(wanted: &Request, lists: &mut [List]) -> Result<Checked, Str
     Ok(Checked { file, signed })
 }
 
-fn signing(wanted: &Request, lists: &[List]) -> Result<Signing, String> {
+fn signing(wanted: &Request, lists: &[List]) -> Result<Signing, Error> {
     match (&wanted.signature, &wanted.key) {
         (None, None) => Ok(Signing::default()),
-        (Some(_), None) => Err("--signature needs --key".to_owned()),
+        (Some(_), None) => Err(Usage::SignatureWithoutKey.into()),
         (Some(signature), Some(key)) => Ok(named(wanted, Signer::read(signature, key)?)),
         (None, Some(key)) => discovered(wanted, lists, key),
     }
@@ -61,15 +62,14 @@ fn named(wanted: &Request, signer: Signer) -> Signing {
     }
 }
 
-fn discovered(wanted: &Request, lists: &[List], key: &Path) -> Result<Signing, String> {
+fn discovered(wanted: &Request, lists: &[List], key: &Path) -> Result<Signing, Error> {
     let signing = found(wanted, lists, key)?;
     let any = signing.file.is_some() || !signing.lists.is_empty();
     let enough = any || wanted.signature_optional;
-    let missing = || "no signature for this key was found beside the file".to_owned();
-    enough.then_some(signing).ok_or_else(missing)
+    enough.then_some(signing).ok_or(Error::NoSignature)
 }
 
-fn found(wanted: &Request, lists: &[List], key: &Path) -> Result<Signing, String> {
+fn found(wanted: &Request, lists: &[List], key: &Path) -> Result<Signing, Error> {
     let mut signing = Signing { lists: Vec::new(), file: fitting(&wanted.file, key)? };
     for (index, list) in lists.iter().enumerate() {
         signing.lists.extend(fitting(&list.path, key)?.map(|signer| (index, signer)));
@@ -77,7 +77,7 @@ fn found(wanted: &Request, lists: &[List], key: &Path) -> Result<Signing, String
     Ok(signing)
 }
 
-fn fitting(path: &Path, key: &Path) -> Result<Option<Signer>, String> {
+fn fitting(path: &Path, key: &Path) -> Result<Option<Signer>, Error> {
     for signature in signatures_of(path) {
         let signer = Signer::read(&signature, key)?;
         if signer.fits() {
@@ -87,7 +87,7 @@ fn fitting(path: &Path, key: &Path) -> Result<Option<Signer>, String> {
     Ok(None)
 }
 
-fn check_lists(signing: &Signing, lists: &mut [List]) -> Result<bool, String> {
+fn check_lists(signing: &Signing, lists: &mut [List]) -> Result<bool, Error> {
     let mut all_good = true;
     for (index, signer) in &signing.lists {
         let Some(list) = lists.get_mut(*index) else { continue };
@@ -97,7 +97,7 @@ fn check_lists(signing: &Signing, lists: &mut [List]) -> Result<bool, String> {
     Ok(all_good)
 }
 
-fn read_file(path: &Path, signer: Option<&Signer>) -> Result<(Fingerprint, Signed), String> {
+fn read_file(path: &Path, signer: Option<&Signer>) -> Result<(Fingerprint, Signed), Error> {
     let Some(signer) = signer else { return Ok((files::fingerprint(path)?, Signed::Nothing)) };
     let mut file: Box<dyn Read> = Box::new(files::open(path)?);
     let (good, print) = lanes::hashed(|each| signer.check(&mut file, each));

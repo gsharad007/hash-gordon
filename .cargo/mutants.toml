@@ -1,2 +1,3 @@
 exclude_globs = []
-exclude_re = []
+# WHY: making the value a browser is thrown needs a browser, so no test on this side can see it
+exclude_re = ["<impl From<Error> for JsValue>::from"]

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Algorithm, Answer, Message, Settings};
 
+use crate::Error;
 use crate::after::{Said, after};
 use crate::{Outside, Request, files, plan, verify};
 
@@ -18,6 +19,7 @@ pub fn converse(from: &mut dyn Read, to: &mut dyn Write, host: &Outside<'_>) -> 
 
 fn received(input: &mut dyn Read) -> io::Result<Option<Vec<u8>>> {
     let mut length = [0; 4];
+    // WHY: the browser closing the pipe is how the conversation ends
     let heard = input.read_exact(&mut length).is_ok();
     let length = usize::try_from(u32::from_ne_bytes(length)).unwrap_or(usize::MAX);
     let wanted = heard && length <= LARGEST_MESSAGE;
@@ -59,11 +61,11 @@ fn plain(file: &str, (word, reason): (&str, &str), alarm: bool) -> Answer {
 fn judged(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Answer {
     match checked(file, url, outside) {
         Ok(outcome) => told(file, outcome),
-        Err(why) => plain(file, ("ERROR", &why), true),
+        Err(why) => plain(file, ("ERROR", &why.to_string()), true),
     }
 }
 
-fn checked(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Result<Told, String> {
+fn checked(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Result<Told, Error> {
     let history = files::history_place(None, outside.env)?;
     let settings = plan::load(&history)?;
     let outcome = verify(&request(file, url, &settings), outside.env, outside.fetch)?;

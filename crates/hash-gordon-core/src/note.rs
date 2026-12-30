@@ -68,13 +68,25 @@ fn clock(seconds: u64) -> String {
 const fn civil(days: u64) -> (u64, u64, u64) {
     let since = days.saturating_add(719_468);
     let (era, day) = (since / 146_097, since % 146_097);
-    let year = (day - day / 1460 + day / 36_524 - day / 146_096) / 365;
-    let in_year = day - (365 * year + year / 4 - year / 100);
-    let shifted = (5 * in_year + 2) / 153;
-    let first = in_year - (153 * shifted + 2) / 5 + 1;
-    dated_from((year + era * 400, shifted), first)
+    let year = year_of_era(day);
+    let in_year = day.saturating_sub(before_year(year));
+    let shifted = in_year.saturating_mul(5).saturating_add(2) / 153;
+    let before_month = shifted.saturating_mul(153).saturating_add(2) / 5;
+    let first = in_year.saturating_sub(before_month).saturating_add(1);
+    dated_from((year.saturating_add(era.saturating_mul(400)), shifted), first)
+}
+
+const fn year_of_era(day: u64) -> u64 {
+    let leaps = day.saturating_sub(day / 1460).saturating_add(day / 36_524);
+    leaps.saturating_sub(day / 146_096) / 365
+}
+
+const fn before_year(year: u64) -> u64 {
+    year.saturating_mul(365).saturating_add(year / 4).saturating_sub(year / 100)
 }
 
 const fn dated_from((year, shifted): (u64, u64), day: u64) -> (u64, u64, u64) {
-    if shifted < 10 { (year, shifted + 3, day) } else { (year + 1, shifted - 9, day) }
+    let later = shifted >= 10;
+    let month = if later { shifted.saturating_sub(9) } else { shifted.saturating_add(3) };
+    (if later { year.saturating_add(1) } else { year }, month, day)
 }

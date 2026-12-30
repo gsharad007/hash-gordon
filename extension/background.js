@@ -1,55 +1,122 @@
 "use strict";
 
-const HOST = "hash_gordon";
 const KEPT = 30;
+const PROBE_EVERY = 30000;
 
-function unreachable(file, error) {
-    const reason = `the helper could not be asked: ${error.message}`;
-    return { file, word: "ERROR", reason, sha256: "", sources: [], alarm: true };
-}
+let listed = Promise.resolve();
 
-async function ask(file, url) {
-    try {
-        return await browser.runtime.sendNativeMessage(HOST, { type: "verify", file, url });
-    } catch (error) {
-        return unreachable(file, error);
-    }
-}
-
-async function keep(answer) {
+async function prepend(answer) {
     const { recent = [] } = await browser.storage.local.get("recent");
     await browser.storage.local.set({ recent: [answer, ...recent].slice(0, KEPT) });
 }
 
-async function show(answer) {
-    if (answer.alarm) {
-        await browser.browserAction.setBadgeBackgroundColor({ color: "#c00" });
-        await browser.browserAction.setBadgeText({ text: "!" });
-    }
-    const name = answer.file.split(/[\\/]/).pop();
-    await browser.notifications.create({
-        type: "basic",
-        iconUrl: "icon.svg",
-        title: `${answer.word}: ${name}`,
-        message: answer.reason,
-    });
+// WHY: the list is read and written whole, so two answers at once would lose one
+function keep(answer) {
+    const kept = listed.then(() => prepend(answer));
+    listed = kept.catch(() => {});
+    return kept;
 }
 
-let queue = Promise.resolve();
+async function raiseBadge() {
+    await browser.browserAction.setBadgeBackgroundColor({ color: "#c00" });
+    await browser.browserAction.setBadgeText({ text: "!" });
+}
+
+function notice(answer) {
+    const title = `${answer.word}: ${baseName(answer.file)}`;
+    return { type: "basic", iconUrl: "icon.svg", title, message: answer.reason };
+}
+
+async function show(answer, { incognito }) {
+    if (!incognito) {
+        await keep(answer);
+    }
+    if (answer.alarm) {
+        await raiseBadge();
+    }
+    await browser.notifications.create(notice(answer));
+}
+
+function notChecked(item) {
+    const reason = again.refused.delete(item.url)
+        ? "not checked: the server would not send it a second time"
+        : "not checked in this mode: install the app or drop your download folder";
+    return unchecked(item.filename, reason);
+}
+
+async function answerElsewhere(item) {
+    if (await probeHelper()) {
+        return askHelper(item);
+    }
+    return folder.entry ? checkFromFolder(item) : notChecked(item);
+}
+
+function answerFor(item) {
+    const url = again.started.get(item.id);
+    return url ? checkRestarted(item, url) : answerElsewhere(item);
+}
 
 async function check(id) {
     const [item] = await browser.downloads.search({ id });
-    if (!item) {
+    if (item) {
+        const answer = await answerFor(item).catch((error) => trouble(item.filename, error.message));
+        await show(answer, item);
+    }
+}
+
+function forgetRestart(id) {
+    const url = again.started.get(id);
+    again.started.delete(url);
+    return again.started.delete(id);
+}
+
+async function lost(id) {
+    if (!forgetRestart(id)) {
         return;
     }
-    const answer = await ask(item.filename, item.url);
-    queue = queue.then(() => keep(answer));
-    await queue;
-    await show(answer);
+    const [item] = await browser.downloads.search({ id });
+    if (item && item.error !== "USER_CANCELED") {
+        const reason = "the second download stopped part way: download it again";
+        await show(trouble(item.filename, reason), item);
+    }
 }
 
 browser.downloads.onChanged.addListener((delta) => {
     if (delta.state && delta.state.current === "complete") {
         check(delta.id);
+    } else if (delta.state && delta.state.current === "interrupted") {
+        lost(delta.id);
     }
 });
+
+browser.storage.onChanged.addListener((changes) => {
+    if (changes.again) {
+        again.wanted = changes.again.newValue;
+    }
+});
+
+async function start() {
+    const { again: wanted = true } = await browser.storage.local.get("again");
+    again.wanted = wanted;
+    await probeHelper();
+    await loadEngine();
+    setInterval(probeHelper, PROBE_EVERY);
+}
+
+start();
+
+function fallbackMode() {
+    if (folder.entry) {
+        return `Downloads are checked from your folder "${folder.entry.name}".`;
+    }
+    return again.wanted
+        ? "Downloads are checked by downloading each one a second time."
+        : "Downloads are not being checked.";
+}
+
+window.modeNow = async () =>
+    (await probeHelper()) ? "Downloads are checked by the installed app." : fallbackMode();
+window.keepFolder = (entry) => {
+    folder.entry = entry;
+};
+window.acceptChange = (file) => acceptChange(baseName(file));

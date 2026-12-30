@@ -678,11 +678,11 @@ criteria = "safe-to-run"
 
 [[exemptions.thiserror]]
 version = "2.0.24"
-criteria = "safe-to-run"
+criteria = "safe-to-deploy"
 
 [[exemptions.thiserror-impl]]
 version = "2.0.24"
-criteria = "safe-to-run"
+criteria = "safe-to-deploy"
 
 [[exemptions.tinystr]]
 version = "0.8.5"

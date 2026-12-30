@@ -1,18 +1,38 @@
 {
   "manifest_version": 2,
   "name": "Hash Gordon",
-  "version": "0.0.1",
-  "description": "Checks each finished download with the Hash Gordon program on this computer.",
+  "version": "0.1.0",
+  "description": "Checks each finished download, with the Hash Gordon program or on its own.",
   "browser_specific_settings": {
     "gecko": {
       "id": "hash-gordon@hash-gordon",
       "strict_min_version": "140.0",
-      "data_collection_permissions": { "required": ["browsingActivity"] }
+      "data_collection_permissions": { "required": ["browsingActivity", "websiteContent"] }
     }
   },
-  "permissions": ["downloads", "nativeMessaging", "notifications", "storage"],
+  "permissions": [
+    "cookies",
+    "downloads",
+    "nativeMessaging",
+    "notifications",
+    "storage",
+    "webRequest",
+    "webRequestBlocking",
+    "<all_urls>"
+  ],
+  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
   "icons": { "48": "icon.svg" },
-  "background": { "scripts": ["background.js"] },
+  "background": {
+    "scripts": [
+      "hash_gordon_web.js",
+      "engine.js",
+      "helper.js",
+      "folder.js",
+      "stream.js",
+      "again.js",
+      "background.js"
+    ]
+  },
   "browser_action": {
     "default_title": "Hash Gordon",
     "default_icon": "icon.svg",

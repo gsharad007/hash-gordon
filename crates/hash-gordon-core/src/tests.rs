@@ -148,6 +148,7 @@ fn checksum_lists_are_known_by_name() {
 }
 
 #[cfg(test)]
+mod checking;
 mod desk;
 #[cfg(test)]
 mod drawn;
@@ -159,6 +160,8 @@ mod marks;
 mod online;
 #[cfg(test)]
 mod reach;
+#[cfg(test)]
+mod saying;
 #[cfg(test)]
 mod served;
 #[cfg(test)]

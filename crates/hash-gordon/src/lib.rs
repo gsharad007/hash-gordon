@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
+// WHY: these crates size and judge what strangers wrote, so no sum may wrap or panic
+#![cfg_attr(not(test), deny(clippy::arithmetic_side_effects))]
 
 mod after;
 mod antivirus;
@@ -11,8 +13,10 @@ mod clock;
 mod desktop;
 mod emblem;
 mod entry;
+mod error;
 mod files;
 mod gather;
+mod held;
 mod icons;
 mod lanes;
 mod native;
@@ -26,6 +30,7 @@ mod request;
 mod signature;
 mod signing;
 mod site;
+mod waits;
 mod watch;
 mod watch_args;
 
@@ -40,9 +45,19 @@ use watch_args::Autostart;
 pub use antivirus::{Scan, antivirus};
 pub use attend::{Desk, Event, Hooks, attend};
 pub use desktop::{alert, open, quiet};
+pub use error::{Error, Unreadable, Usage};
 pub use icons::file_icons;
 pub use native::converse;
 pub use request::{Left, Outcome, Request, verify};
+
+#[doc = include_str!("../docs/api/change.md")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    #[doc = include_str!("../docs/api/change_install.md")]
+    Install,
+    #[doc = include_str!("../docs/api/change_remove.md")]
+    Remove,
+}
 
 #[doc = include_str!("../docs/api/report.md")]
 #[derive(Debug)]
@@ -58,7 +73,7 @@ pub struct Outside<'a> {
     #[doc = include_str!("../docs/api/outside_env.md")]
     pub env: &'a dyn Fn(&str) -> Option<OsString>,
     #[doc = include_str!("../docs/api/outside_fetch.md")]
-    pub fetch: &'a (dyn Fn(&str) -> Result<Option<String>, String> + Sync),
+    pub fetch: &'a (dyn Fn(&str) -> Result<Option<String>, Error> + Sync),
     #[doc = include_str!("../docs/api/outside_alert.md")]
     pub alert: &'a dyn Fn(&str),
     #[doc = include_str!("../docs/api/outside_pause.md")]
@@ -68,7 +83,7 @@ pub struct Outside<'a> {
     #[doc = include_str!("../docs/api/outside_scan.md")]
     pub scan: &'a dyn Fn(&Path) -> Scan,
     #[doc = include_str!("../docs/api/outside_icons.md")]
-    pub icons: &'a dyn Fn(bool) -> Result<String, String>,
+    pub icons: &'a dyn Fn(Change) -> Result<String, Error>,
 }
 
 #[doc = include_str!("../docs/api/run.md")]
@@ -102,7 +117,7 @@ fn usage() -> Report {
     Report { code: 0, text: USAGE.to_owned() }
 }
 
-fn dispatch(command: Command, outside: &Outside<'_>) -> Result<Report, String> {
+fn dispatch(command: Command, outside: &Outside<'_>) -> Result<Report, Error> {
     match command {
         Command::Help => Ok(usage()),
         Command::Verify(wanted, then) => verified(&wanted, then, outside),
@@ -112,11 +127,11 @@ fn dispatch(command: Command, outside: &Outside<'_>) -> Result<Report, String> {
     }
 }
 
-fn set_up(wanted: Setup, outside: &Outside<'_>) -> Result<Report, String> {
+fn set_up(wanted: Setup, outside: &Outside<'_>) -> Result<Report, Error> {
     match wanted {
         Setup::Autostart(wanted) => started(wanted, outside),
-        Setup::Browser(install) => browsed(install, outside),
-        Setup::Icons(install) => iconed(install, outside),
+        Setup::Browser(change) => browsed(change, outside),
+        Setup::Icons(change) => iconed(change, outside),
     }
 }
 
@@ -127,15 +142,18 @@ fn found(outside: &Outside<'_>) -> Report {
     Report { code: 0, text: lines.collect() }
 }
 
-fn browsed(install: bool, outside: &Outside<'_>) -> Result<Report, String> {
-    if install { browser::install(outside) } else { browser::remove(outside.env) }
+fn browsed(change: Change, outside: &Outside<'_>) -> Result<Report, Error> {
+    match change {
+        Change::Install => browser::install(outside),
+        Change::Remove => browser::remove(outside.env),
+    }
 }
 
-fn iconed(install: bool, outside: &Outside<'_>) -> Result<Report, String> {
-    (outside.icons)(install).map(|text| Report { code: 0, text })
+fn iconed(change: Change, outside: &Outside<'_>) -> Result<Report, Error> {
+    (outside.icons)(change).map(|text| Report { code: 0, text })
 }
 
-fn verified(wanted: &Request, then: Then, outside: &Outside<'_>) -> Result<Report, String> {
+fn verified(wanted: &Request, then: Then, outside: &Outside<'_>) -> Result<Report, Error> {
     let outcome = verify(wanted, outside.env, outside.fetch)?;
     Ok(followed(outside, (&wanted.file, &outcome), then))
 }
@@ -154,7 +172,7 @@ fn reported(mut report: Report, said: after::Said, already: usize) -> Report {
     report
 }
 
-fn started(wanted: Autostart, outside: &Outside<'_>) -> Result<Report, String> {
+fn started(wanted: Autostart, outside: &Outside<'_>) -> Result<Report, Error> {
     match wanted {
         Autostart::On(wanted) => autostart::on(&wanted, outside),
         Autostart::Off => autostart::off(outside.env),

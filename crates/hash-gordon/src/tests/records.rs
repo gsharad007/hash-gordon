@@ -5,13 +5,13 @@ use std::path::Path;
 
 use super::Desk;
 use super::watching::downloads;
-use crate::{Outside, Report, Scan, run};
+use crate::{Change, Outside, Report, Scan, run};
 
 pub(super) struct Seen {
     pub(super) report: Report,
     alerts: Vec<String>,
     scanned: usize,
-    icons: Vec<bool>,
+    icons: Vec<Change>,
 }
 
 fn heard(args: &[&str], scan: &Scan) -> Seen {
@@ -27,8 +27,8 @@ fn heard(args: &[&str], scan: &Scan) -> Seen {
             *scans.borrow_mut() += 1;
             scan.clone()
         },
-        icons: &|install| {
-            icons.borrow_mut().push(install);
+        icons: &|change| {
+            icons.borrow_mut().push(change);
             Ok("done\n".to_owned())
         },
     };
@@ -53,7 +53,7 @@ const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f2001
 fn the_record_says_what_was_checked_and_is_not_itself_checked() {
     let desk = downloads();
     let seen = watched(&desk, &Scan::Passed("av".to_owned()));
-    assert_eq!((seen.scanned, seen.icons), (1, vec![true]));
+    assert_eq!((seen.scanned, seen.icons), (1, vec![Change::Install]));
     let record = read(&desk, "in/app.hg-unverified");
     for part in ["# status: UNVERIFIED", "# antivirus av: nothing found", "SHA256 (app) = ba78"] {
         assert!(record.contains(part), "{part} in {record}");
@@ -125,9 +125,9 @@ fn verify_records_and_scans_only_when_asked() {
 
 #[test]
 fn icons_are_installed_and_removed_on_request() {
-    for (word, install) in [("install", true), ("remove", false)] {
+    for (word, change) in [("install", Change::Install), ("remove", Change::Remove)] {
         let seen = heard(&["icons", word], &Scan::Absent);
-        assert_eq!((seen.report.code, seen.icons), (0, vec![install]));
+        assert_eq!((seen.report.code, seen.icons), (0, vec![change]));
     }
     assert_eq!(heard(&["icons"], &Scan::Absent).report.code, 3);
 }

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Hash Gordon setup</title>
+        <link rel="stylesheet" href="popup.css" />
+    </head>
+    <body class="page">
+        <h1>Hash Gordon</h1>
+        <p id="mode"></p>
+        <div id="drop">
+            <p><strong>Drop your download folder here</strong></p>
+            <p>
+                New downloads in it are then read from your disk and checked, with no second
+                request. Keep this tab open: pin it. Drop the folder again after a restart.
+            </p>
+        </div>
+        <label><input type="checkbox" id="again" /> Without the app or a folder, download each
+            file a second time to check it (one-time links will not work)</label>
+        <label><input type="checkbox" id="online" /> Ask online services about each download: its
+            SHA-256 goes to CIRCL, deps.dev and Software Heritage, and the server it came from is
+            asked for checksums</label>
+        <p>
+            <a href="https://github.com/gsharad007/hash-gordon/releases" rel="noreferrer">Get the
+                app</a>
+            for folder watching, antivirus scans, signature checks and records beside each file.
+        </p>
+        <button id="forget">Forget remembered files</button>
+        <script src="modes.js"></script>
+        <script src="setup.js"></script>
+    </body>
+</html>

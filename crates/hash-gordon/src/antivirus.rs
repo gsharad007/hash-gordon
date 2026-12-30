@@ -1,8 +1,10 @@
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::desktop::quiet;
+use crate::waits::{self, SCAN};
 
 #[doc = include_str!("../docs/api/scan.md")]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,11 +55,19 @@ fn clamav((program, args): (&str, &'static [&'static str])) -> Scanner {
     Scanner { name: "ClamAV", program: program.into(), args, flagged: 1 }
 }
 
-// WHY: a scanner that cannot be started is not installed
 fn ran(scanner: &Scanner, file: &Path) -> Option<Scan> {
     let mut command = Command::new(&scanner.program);
-    let done = quiet(&mut command).args(scanner.args).arg(file).output().ok()?;
-    Some(judged(scanner, done.status.code()))
+    let command = quiet(&mut command).args(scanner.args).arg(file);
+    came_to(scanner, waits::output(command, SCAN).map(|done| done.status.code()))
+}
+
+// WHY: a scanner that cannot be started is not installed, one that never ends did run
+fn came_to(scanner: &Scanner, ended: io::Result<Option<i32>>) -> Option<Scan> {
+    match ended {
+        Ok(code) => Some(judged(scanner, code)),
+        Err(error) if error.kind() == io::ErrorKind::TimedOut => Some(judged(scanner, None)),
+        Err(_) => None,
+    }
 }
 
 fn judged(scanner: &Scanner, code: Option<i32>) -> Scan {

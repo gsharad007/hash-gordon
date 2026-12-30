@@ -42,7 +42,8 @@ pub(crate) fn bytes(hex: &str) -> Option<Vec<u8>> {
 }
 
 fn byte([high, low]: [u8; 2]) -> Option<u8> {
-    let value = char::from(high).to_digit(16)? * 16 + char::from(low).to_digit(16)?;
+    let digit = |one: u8| char::from(one).to_digit(16);
+    let value = digit(high)?.checked_mul(16)?.checked_add(digit(low)?)?;
     u8::try_from(value).ok()
 }
 

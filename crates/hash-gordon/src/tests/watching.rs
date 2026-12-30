@@ -24,7 +24,7 @@ pub(super) fn still(env: Env<'_>) -> Outside<'_> {
 pub(super) fn ran(
     args: &[OsString],
     env: &dyn Fn(&str) -> Option<OsString>,
-    fetch: &(dyn Fn(&str) -> Result<Option<String>, String> + Sync),
+    fetch: &(dyn Fn(&str) -> Result<Option<String>, crate::Error> + Sync),
 ) -> Report {
     let outside = Outside { fetch, pause: &|_| true, ..still(env) };
     run(args, &outside)

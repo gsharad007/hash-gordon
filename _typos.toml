@@ -2,6 +2,8 @@
 extend-exclude = ["quality/planted.txt", "quality/go/go.sum", "*.svg", "supply-chain/"]
 
 [default.extend-words]
+DOUT = "DOUT"
+DOU = "DOU"
 alls = "alls"
 ba = "ba"
 CPY = "CPY"

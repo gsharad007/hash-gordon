@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -62,6 +63,11 @@ FAKE_GH = """#!/usr/bin/env bash
 printf '%s\\n' "$@" > "$GH_ARGS"
 while [ $# -gt 1 ]; do if [ "$1" = --notes-file ]; then cp "$2" "$GH_NOTES"; fi; shift; done
 """
+PACKAGERS = {
+    "cargo": '#!/usr/bin/env bash\n[ "$1" = cyclonedx ] || exec "$REAL_CARGO" "$@"\n',
+    "7z": '#!/usr/bin/env bash\nprintf zipped > "$3"\n',
+    "makensis": '#!/usr/bin/env bash\nfor one; do case $one in -DOUT=*) printf setup > "${one#-DOUT=}" ;; esac; done\n',
+}
 
 
 def run(where: Path, *command: str, env: dict[str, str] = ENV) -> subprocess.CompletedProcess[str]:
@@ -393,6 +399,82 @@ def a_workspace_with_a_dependency_table(context: Context) -> None:
     CHECK.assertEqual(done.returncode, 0, done.stdout + done.stderr)
     git(WORLD.kit, "add", "-A")
     git(WORLD.kit, "commit", "-q", "-m", "Adding a workspace")
+
+
+@given("a copy of this repo with a built program")
+def a_built_program(context: Context) -> None:
+    a_workspace_with_a_dependency_table(context)
+    (WORLD.kit / "crates/app/src/main.rs").write_text("fn main() {}\n")
+    built = WORLD.kit / "target/release"
+    built.mkdir(parents=True)
+    for name in ("app", "app.exe"):
+        (built / name).write_text(name)
+
+
+@when("the copy packages it for {system}")
+def the_copy_packages(_context: Context, system: str) -> None:
+    fakes = WORLD.beside("fakes")
+    fakes.mkdir(exist_ok=True)
+    for tool, script in PACKAGERS.items():
+        (fakes / tool).write_text(script)
+        (fakes / tool).chmod(0o755)
+    env = {**ENV, "PATH": f"{fakes}{os.pathsep}{ENV['PATH']}", "REAL_CARGO": str(shutil.which("cargo"))}
+    suffix = [".exe"] if system == "windows" else []
+    shutil.rmtree(WORLD.kit / "dist", ignore_errors=True)
+    done = run(WORLD.kit, "scripts/package.sh", "main", system, *suffix, env=env)
+    CHECK.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
+@then("its checksums match the files made: {endings}")
+def checksums_match(_context: Context, endings: str) -> None:
+    files = [one for one in (WORLD.kit / "dist").iterdir() if one.is_file()]
+    listing = next(one for one in files if one.suffix == ".sha256")
+    listed = {name.lstrip("*"): value for value, name in map(str.split, listing.read_text().splitlines())}
+    made = {one.name: hashlib.sha256(one.read_bytes()).hexdigest() for one in files if one != listing}
+    CHECK.assertEqual(listed, made)
+    CHECK.assertEqual(len(made), len(endings.split(" and ")))
+    CHECK.assertTrue(all(any(name.endswith(end) for name in made) for end in endings.split(" and ")), made)
+
+
+@given("a package for Linux")
+def a_linux_package(_context: Context) -> None:
+    WORLD.start()
+    package = WORLD.beside("package")
+    package.mkdir()
+    shutil.copy2(WORLD.kit / "scripts/install-linux.sh", package / "install.sh")
+    for name in ("hash-gordon", "hash-gordon-host", "hash-gordon-watch", "hash-gordon-tray"):
+        (package / name).write_text("#!/bin/sh\n")
+
+
+def installed(home: str, *args: str) -> None:
+    where = WORLD.beside(home)
+    env = {**ENV, "HOME": str(where), "XDG_CONFIG_HOME": "", "XDG_DATA_HOME": ""}
+    done = run(WORLD.beside("package"), "bash", "install.sh", *args, env=env)
+    CHECK.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+    WORLD.left = {"entry": b""}
+    entry = where / ".config/autostart/hash-gordon.desktop"
+    if entry.is_file():
+        WORLD.left["entry"] = entry.read_bytes()
+
+
+@when("it is installed under a home named {home} with --no-start")
+def installed_without_start(_context: Context, home: str) -> None:
+    installed(home, "--no-start")
+
+
+@when("it is installed under a home named {home}")
+def installed_under(_context: Context, home: str) -> None:
+    installed(home)
+
+
+@then("it starts at login")
+def starts_at_login(_context: Context) -> None:
+    CHECK.assertIn(b'hash-gordon-tray"\n', WORLD.left["entry"])
+
+
+@then("it does not start at login")
+def does_not_start(_context: Context) -> None:
+    CHECK.assertEqual(WORLD.left["entry"], b"")
 
 
 @then("its Cargo.toml sets the workspace version to {version} and keeps the dependency at {dependency}")

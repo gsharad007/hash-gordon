@@ -14,9 +14,21 @@ rm -rf "dist/$name"
 mkdir -p "dist/$name"
 for bin in "${bins[@]}"; do cp "target/release/$bin$exe" "dist/$name/"; done
 for doc in README.md LICENSE*; do [ -f "$doc" ] && cp "$doc" "dist/$name/"; done
+xpi=$(find dist -maxdepth 1 -name '*.xpi' -print -quit)
+if [ "$os" = linux ]; then
+  cp scripts/install-linux.sh "dist/$name/install.sh"
+  [ -z "$xpi" ] || cp "$xpi" "dist/$name/hash-gordon.xpi"
+fi
 cargo cyclonedx --format json --all-features --no-build-deps --spec-version 1.5 -q
 mkdir -p "dist/$name/sbom"
 while IFS= read -r -d '' sbom; do mv "$sbom" "dist/$name/sbom/"; done < <(find . -name '*.cdx.json' -not -path './target/*' -not -path './dist/*' -print0)
-if [ "$os" = windows ]; then (cd dist && 7z a -bso0 "$name.zip" "$name"); else tar -czf "dist/$name.tar.gz" -C dist "$name"; fi
-(cd dist && sha256sum "$name".* > "$name.sha256")
+if [ "$os" = windows ]; then
+  made=("$name.zip" "$name-setup.exe")
+  (cd dist && 7z a -bso0 "$name.zip" "$name")
+  scripts/build-installer.sh "dist/$name-setup.exe" "target/release" "$xpi"
+else
+  made=("$name.tar.gz")
+  tar -czf "dist/$name.tar.gz" -C dist "$name"
+fi
+(cd dist && sha256sum "${made[@]}" > "$name.sha256")
 echo "dist/$name"

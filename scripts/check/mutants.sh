@@ -24,6 +24,7 @@ if [ "${1:-}" = "--diff" ]; then
   mutate target/mutants --workspace --in-diff target/mutants.diff
   exit
 fi
+mkdir -p target
 shard=()
 if [ "${1:-}" = "--shard" ]; then shard=(--shard "$2"); fi
 held=$(grep -v '^#' quality/mutants.txt || [ $? -eq 1 ])

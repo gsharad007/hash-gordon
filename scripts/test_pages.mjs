@@ -1,0 +1,97 @@
+import assert from "node:assert";
+import { test } from "node:test";
+
+import { page } from "./extension_page.mjs";
+import { settled } from "./extension_world.mjs";
+
+const CHANGED = {
+    file: "/home/user/Downloads/a.zip",
+    word: "FAILED",
+    reason: "why",
+    sha256: "ab",
+    sources: [" source x: differs\n"],
+    alarm: true,
+    changed: true,
+};
+
+const texts = (element) =>
+    element.children.map((child) => (typeof child === "string" ? child : child.textContent));
+
+function listed(popup) {
+    return popup.named.recent.children;
+}
+
+async function popupOf(answer, options = {}) {
+    return page("popup.js", { stored: { recent: [answer] }, ...options });
+}
+
+test("given recent answers, when the popup opens, then they are listed", async () => {
+    const popup = await popupOf(CHANGED);
+    const shown = ["FAILED", ` ${CHANGED.file}`, "why", "source x: differs", "SHA-256 ab"];
+    assert.deepEqual(texts(listed(popup)[0]).slice(0, 5), shown);
+    assert.equal(listed(popup)[0].className, "alarm");
+    assert.deepEqual([popup.named.empty.hidden, popup.badge], [true, [""]]);
+});
+
+test("given a changed file, when it is accepted, then the button says so", async () => {
+    const popup = await popupOf(CHANGED);
+    const button = listed(popup)[0].children.at(-1);
+    await button.heard.click();
+    assert.deepEqual(popup.accepted, [CHANGED.file]);
+    assert.deepEqual([button.disabled, button.textContent], [true, "Accepted: download it again"]);
+});
+
+test("given accepting that fails, then the button says why", async () => {
+    const popup = await popupOf(CHANGED, { refusal: "full" });
+    const button = listed(popup)[0].children.at(-1);
+    await button.heard.click();
+    assert.equal(button.textContent, "Could not accept: full");
+});
+
+test("given a failure that is not a change, then nothing is offered", async () => {
+    const popup = await popupOf({ ...CHANGED, changed: false });
+    assert.equal(listed(popup)[0].children.at(-1).tag, "small");
+});
+
+test("given the popup's settings button, then the setup page opens pinned", async () => {
+    const popup = await page("popup.js");
+    await popup.named.setup.heard.click();
+    assert.deepEqual([popup.tabs, popup.closed], [[{ url: "setup.html", pinned: true }], true]);
+});
+
+test("given a private window, then the page says to use another", async () => {
+    const popup = await page("popup.js", { incognito: true });
+    assert.equal(popup.named.mode.textContent, "Open this from a window that is not private.");
+});
+
+async function dropping(entry) {
+    const setup = await page("setup.js");
+    const item = { webkitGetAsEntry: () => entry };
+    const event = { preventDefault: () => {}, dataTransfer: { items: [item] } };
+    await setup.document.heard.drop(event);
+    return [setup.kept, setup.ports.length];
+}
+
+test("given a folder is dropped, then it is kept and held open", async () => {
+    assert.deepEqual(await dropping({ isDirectory: true, name: "Downloads" }), [["Downloads"], 1]);
+});
+
+test("given a file is dropped, then nothing is kept", async () => {
+    assert.deepEqual(await dropping({ isDirectory: false, name: "a.zip" }), [[], 0]);
+});
+
+test("given nothing set, then downloading again is on and asking online is off", async () => {
+    const setup = await page("setup.js");
+    assert.deepEqual([setup.named.again.checked, setup.named.online.checked], [true, false]);
+    setup.named.online.checked = true;
+    await setup.named.online.heard.change();
+    assert.equal(setup.stored.online, true);
+});
+
+test("given the forget button, then what was remembered is gone", async () => {
+    const stored = { history: "x", names: ["a"], recent: [], online: true };
+    const setup = await page("setup.js", { stored });
+    setup.named.forget.heard.click();
+    await settled();
+    assert.deepEqual(setup.stored, { online: true });
+});

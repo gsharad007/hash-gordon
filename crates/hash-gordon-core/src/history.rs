@@ -58,7 +58,7 @@ impl History {
     pub fn parse(text: &str) -> Result<Self, BadLine> {
         let mut history = Self::default();
         for (index, line) in text.split_inclusive('\n').enumerate() {
-            history.take(line).ok_or(BadLine(index + 1))?;
+            history.take(line).ok_or_else(|| BadLine(index.saturating_add(1)))?;
         }
         Ok(history)
     }
@@ -89,6 +89,11 @@ impl History {
     pub fn replaced(&self, name: &Name, file: &Fingerprint) -> Option<String> {
         let past = self.0.get(name).filter(|past| *past != file.value(Algorithm::Sha256));
         past.map(|past| hex(past))
+    }
+
+    #[doc = include_str!("../docs/api/history_forget.md")]
+    pub fn forget(&mut self, name: &Name) {
+        self.0.remove(name);
     }
 
     #[doc = include_str!("../docs/api/history_remember.md")]

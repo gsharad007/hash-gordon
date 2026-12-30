@@ -1,0 +1,81 @@
+pub mod hash_gordon_web
+#[non_exhaustive] pub enum hash_gordon_web::Error
+pub hash_gordon_web::Error::Damaged(usize)
+pub hash_gordon_web::Error::Unhashed
+impl core::clone::Clone for hash_gordon_web::Error
+pub fn hash_gordon_web::Error::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_web::Error
+impl core::cmp::PartialEq for hash_gordon_web::Error
+pub fn hash_gordon_web::Error::eq(&self, &Self) -> bool
+impl core::convert::From<hash_gordon_web::Error> for wasm_bindgen::JsValue
+pub fn wasm_bindgen::JsValue::from(hash_gordon_web::Error) -> Self
+impl core::error::Error for hash_gordon_web::Error
+impl core::fmt::Debug for hash_gordon_web::Error
+pub fn hash_gordon_web::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for hash_gordon_web::Error
+pub fn hash_gordon_web::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_web::Error
+impl core::marker::StructuralPartialEq for hash_gordon_web::Error
+pub struct hash_gordon_web::Check
+impl hash_gordon_web::Check
+pub fn hash_gordon_web::Check::absent(&mut self, usize)
+pub fn hash_gordon_web::Check::answered(&mut self, usize, &str)
+pub fn hash_gordon_web::Check::ask(&mut self, &str) -> alloc::string::String
+pub fn hash_gordon_web::Check::finish(&mut self, &str)
+pub fn hash_gordon_web::Check::judge(self, &str) -> core::result::Result<alloc::string::String, hash_gordon_web::Error>
+pub fn hash_gordon_web::Check::listed(&mut self, &str, &[u8])
+pub fn hash_gordon_web::Check::new() -> Self
+pub fn hash_gordon_web::Check::unanswered(&mut self, usize, &str)
+pub fn hash_gordon_web::Check::update(&mut self, &[u8])
+impl core::convert::From<hash_gordon_web::Check> for wasm_bindgen::JsValue
+pub fn wasm_bindgen::JsValue::from(hash_gordon_web::Check) -> Self
+impl core::default::Default for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::default() -> Self
+impl core::fmt::Debug for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl wasm_bindgen::__rt::marker::SupportsConstructor for hash_gordon_web::Check
+impl wasm_bindgen::__rt::marker::SupportsInstanceProperty for hash_gordon_web::Check
+impl wasm_bindgen::__rt::marker::SupportsStaticProperty for hash_gordon_web::Check
+impl wasm_bindgen::convert::traits::FromWasmAbi for hash_gordon_web::Check
+pub type hash_gordon_web::Check::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<hash_gordon_web::Check>>
+pub unsafe fn hash_gordon_web::Check::from_abi(Self::Abi) -> Self
+impl wasm_bindgen::convert::traits::IntoWasmAbi for hash_gordon_web::Check
+pub type hash_gordon_web::Check::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<hash_gordon_web::Check>>
+pub fn hash_gordon_web::Check::into_abi(self) -> Self::Abi
+impl wasm_bindgen::convert::traits::LongRefFromWasmAbi for hash_gordon_web::Check
+pub type hash_gordon_web::Check::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<hash_gordon_web::Check>>
+pub type hash_gordon_web::Check::Anchor = wasm_bindgen::__rt::RcRef<hash_gordon_web::Check>
+pub unsafe fn hash_gordon_web::Check::long_ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::NullableFromWasmAbi for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::is_null(&Self::MaybeAbi) -> bool
+impl wasm_bindgen::convert::traits::NullableIntoWasmAbi for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::null() -> Self::MaybeAbi
+impl wasm_bindgen::convert::traits::OptionFromWasmAbi for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::is_none(&Self::Abi) -> bool
+impl wasm_bindgen::convert::traits::OptionIntoWasmAbi for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::none() -> Self::Abi
+impl wasm_bindgen::convert::traits::RefFromWasmAbi for hash_gordon_web::Check
+pub type hash_gordon_web::Check::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<hash_gordon_web::Check>>
+pub type hash_gordon_web::Check::Anchor = wasm_bindgen::__rt::RcRef<hash_gordon_web::Check>
+pub unsafe fn hash_gordon_web::Check::ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::RefMutFromWasmAbi for hash_gordon_web::Check
+pub type hash_gordon_web::Check::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<hash_gordon_web::Check>>
+pub type hash_gordon_web::Check::Anchor = wasm_bindgen::__rt::RcRefMut<hash_gordon_web::Check>
+pub unsafe fn hash_gordon_web::Check::ref_mut_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::TryFromJsValue for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::try_from_js_value(wasm_bindgen::JsValue) -> core::result::Result<Self, wasm_bindgen::JsValue>
+pub fn hash_gordon_web::Check::try_from_js_value_ref(&wasm_bindgen::JsValue) -> core::option::Option<Self>
+impl wasm_bindgen::convert::traits::VectorFromWasmAbi for hash_gordon_web::Check
+pub type hash_gordon_web::Check::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::FromWasmAbi>::Abi
+pub unsafe fn hash_gordon_web::Check::vector_from_abi(Self::Abi) -> alloc::boxed::Box<[hash_gordon_web::Check]>
+impl wasm_bindgen::convert::traits::VectorIntoWasmAbi for hash_gordon_web::Check
+pub type hash_gordon_web::Check::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::IntoWasmAbi>::Abi
+pub fn hash_gordon_web::Check::vector_into_abi(alloc::boxed::Box<[hash_gordon_web::Check]>) -> Self::Abi
+impl wasm_bindgen::describe::WasmDescribe for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::describe()
+impl wasm_bindgen::describe::WasmDescribeVector for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::describe_vector()
+impl wasm_bindgen::exported_class::ExportedClass for hash_gordon_web::Check
+pub fn hash_gordon_web::Check::js_class() -> wasm_bindgen::JsValue
+pub fn hash_gordon_web::describes(&str, &str) -> bool
+pub fn hash_gordon_web::forgotten(&str, &str) -> core::result::Result<alloc::string::String, hash_gordon_web::Error>

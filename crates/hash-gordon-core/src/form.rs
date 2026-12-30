@@ -30,7 +30,7 @@ fn one(byte: u8, rest: &mut impl Iterator<Item = u8>) -> Option<u8> {
 
 fn hex_byte(high: u8, low: u8) -> Option<u8> {
     let digit = |byte| char::from(byte).to_digit(16);
-    u8::try_from(digit(high)? * 16 + digit(low)?).ok()
+    u8::try_from(digit(high)?.checked_mul(16)?.checked_add(digit(low)?)?).ok()
 }
 
 #[doc = include_str!("../docs/api/submitted.md")]

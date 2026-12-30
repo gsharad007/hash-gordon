@@ -56,6 +56,13 @@ fn seen_holding(world: &mut Judging, text: String) {
     remember(world, &text.into_bytes());
 }
 
+#[given("that change is accepted")]
+fn change_accepted(world: &mut Judging) {
+    if let Some(name) = Name::new("download") {
+        world.history.forget(&name);
+    }
+}
+
 #[when("it is judged")]
 fn it_is_judged(world: &mut Judging) {
     let published = world.list.as_deref().and_then(|list| listed(list, "download").ok());
