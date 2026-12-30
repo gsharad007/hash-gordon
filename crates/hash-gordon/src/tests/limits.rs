@@ -41,6 +41,14 @@ fn a_log_line_cut_short_by_a_crash_is_dropped_before_the_next() {
 }
 
 #[test]
+fn a_log_cut_inside_a_character_does_not_stop_the_watcher() {
+    let desk = downloads();
+    fs::write(desk.path("watch.tsv"), b"1\tUNVERIFIED\t-\t1\t2\tcaf\xc3").expect("written");
+    let report = watched(&desk);
+    assert_eq!(report.code, 0, "{}", report.text);
+}
+
+#[test]
 fn settings_that_cannot_be_written_whole_are_left_as_they_were() {
     let desk = Desk::new();
     let history = desk.path("history.tsv");

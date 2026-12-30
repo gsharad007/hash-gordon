@@ -16,7 +16,7 @@ use crate::{Change, Outside, Report, clock, files, plan};
 mod check;
 pub(crate) mod folder;
 mod log;
-mod names;
+pub(crate) mod names;
 mod tell;
 
 struct Watch<'a> {

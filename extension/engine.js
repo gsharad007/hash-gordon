@@ -112,8 +112,8 @@ async function forget(name) {
     await browser.storage.local.set({ history });
 }
 
-function acceptChange(name) {
-    return inTurn(() => forget(name));
+function acceptChange(file) {
+    return inTurn(() => forget(baseName(file)));
 }
 
 async function judged(check, item) {

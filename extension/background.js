@@ -37,11 +37,17 @@ async function show(answer, { incognito }) {
     await browser.notifications.create(notice(answer));
 }
 
-function notChecked(item) {
-    const reason = again.refused.delete(item.url)
+function whyNot(item) {
+    if (again.paused.delete(item.id)) {
+        return "not checked: it was paused, so not all of it was seen: download it again";
+    }
+    return again.refused.delete(item.url)
         ? "not checked: the server would not send it a second time"
         : "not checked in this mode: install the app or drop your download folder";
-    return unchecked(item.filename, reason);
+}
+
+function notChecked(item) {
+    return unchecked(item.filename, whyNot(item));
 }
 
 async function answerElsewhere(item) {
@@ -59,7 +65,9 @@ function answerFor(item) {
 async function check(id) {
     const [item] = await browser.downloads.search({ id });
     if (item) {
-        const answer = await answerFor(item).catch((error) => trouble(item.filename, error.message));
+        // WHY: the library throws its message itself, which is not an Error that carries one
+        const failed = (error) => trouble(item.filename, error.message ?? error);
+        const answer = await answerFor(item).catch(failed);
         await show(answer, item);
     }
 }
@@ -70,14 +78,25 @@ function forgetRestart(id) {
     return again.started.delete(id);
 }
 
-async function lost(id) {
-    if (!forgetRestart(id)) {
-        return;
-    }
+// WHY: Firefox calls a paused download interrupted, and it is checked no more once resumed
+function setAside(id) {
+    again.paused.add(id);
+    capped(again.paused, OPEN_KEPT);
+}
+
+async function interrupted(id) {
     const [item] = await browser.downloads.search({ id });
-    if (item && item.error !== "USER_CANCELED") {
+    if (item?.paused) {
+        setAside(id);
+    } else if (item && item.error !== "USER_CANCELED") {
         const reason = "the second download stopped part way: download it again";
         await show(trouble(item.filename, reason), item);
+    }
+}
+
+async function lost(id) {
+    if (forgetRestart(id)) {
+        await interrupted(id);
     }
 }
 
@@ -119,4 +138,3 @@ window.modeNow = async () =>
 window.keepFolder = (entry) => {
     folder.entry = entry;
 };
-window.acceptChange = (file) => acceptChange(baseName(file));

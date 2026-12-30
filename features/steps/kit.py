@@ -411,14 +411,31 @@ def a_built_program(context: Context) -> None:
         (built / name).write_text(name)
 
 
-@when("the copy packages it for {system}")
-def the_copy_packages(_context: Context, system: str) -> None:
+def faked(tools: dict[str, str]) -> dict[str, str]:
     fakes = WORLD.beside("fakes")
     fakes.mkdir(exist_ok=True)
-    for tool, script in PACKAGERS.items():
+    for tool, script in tools.items():
         (fakes / tool).write_text(script)
         (fakes / tool).chmod(0o755)
-    env = {**ENV, "PATH": f"{fakes}{os.pathsep}{ENV['PATH']}", "REAL_CARGO": str(shutil.which("cargo"))}
+    return {**ENV, "PATH": f"{fakes}{os.pathsep}{ENV['PATH']}", "REAL_CARGO": str(shutil.which("cargo"))}
+
+
+@when("the copy builds the extension")
+def the_copy_builds_the_extension(_context: Context) -> None:
+    env = faked({"cargo": "#!/usr/bin/env bash\n", "wasm-bindgen": "#!/usr/bin/env bash\n"})
+    done = run(WORLD.kit, "scripts/build-extension.sh", env=env)
+    CHECK.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
+@then("the extension it built says {version}")
+def the_extension_says(_context: Context, version: str) -> None:
+    manifest = json.loads((WORLD.kit / "dist/extension/manifest.json").read_text())
+    CHECK.assertEqual(manifest["version"], version)
+
+
+@when("the copy packages it for {system}")
+def the_copy_packages(_context: Context, system: str) -> None:
+    env = faked(PACKAGERS)
     suffix = [".exe"] if system == "windows" else []
     shutil.rmtree(WORLD.kit / "dist", ignore_errors=True)
     done = run(WORLD.kit, "scripts/package.sh", "main", system, *suffix, env=env)
@@ -443,7 +460,7 @@ def a_linux_package(_context: Context) -> None:
     package.mkdir()
     shutil.copy2(WORLD.kit / "scripts/install-linux.sh", package / "install.sh")
     for name in ("hash-gordon", "hash-gordon-host", "hash-gordon-watch", "hash-gordon-tray"):
-        (package / name).write_text("#!/bin/sh\n")
+        (package / name).write_text('#!/bin/sh\necho "$@" >> "$HOME/asked"\n')
 
 
 def installed(home: str, *args: str) -> None:
@@ -465,6 +482,16 @@ def installed_without_start(_context: Context, home: str) -> None:
 @when("it is installed under a home named {home}")
 def installed_under(_context: Context, home: str) -> None:
     installed(home)
+
+
+@when("it is uninstalled under a home named {home}")
+def uninstalled_under(_context: Context, home: str) -> None:
+    installed(home, "--uninstall")
+
+
+@then('the programs under {home} were last asked to "{first}" and "{second}"')
+def last_asked(_context: Context, home: str, first: str, second: str) -> None:
+    CHECK.assertEqual((WORLD.beside(home) / "asked").read_text().splitlines()[-2:], [first, second])
 
 
 @then("it starts at login")

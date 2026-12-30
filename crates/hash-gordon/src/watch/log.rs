@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::io;
 use std::path::Path;
 
 use hash_gordon_core::{Record, Tracker};
@@ -17,18 +18,23 @@ pub(super) fn trim(log: &Path) -> Result<(), Error> {
 
 // WHY: a line cut short by a crash would swallow the next one written after it
 pub(super) fn remembered(log: &Path) -> Result<Tracker, Error> {
-    let text = files::text_or_empty(log)?;
-    let kept = tidied(&text);
-    if kept != text {
+    let found = files::bytes_or_empty(log)?;
+    let kept = tidied(whole(&found).map_err(Error::at(log))?);
+    if kept.as_bytes() != found {
         files::replace(log, &kept).map_err(Error::at(log))?;
     }
     let damaged = |line| Error::DamagedLog { path: log.to_owned(), line };
     Tracker::read(&kept).map_err(|bad| damaged(bad.0))
 }
 
-fn tidied(text: &str) -> String {
-    let end = text.rfind('\n').map_or(0, |at| at.saturating_add(1));
-    let whole = text.get(..end).unwrap_or_default();
+// WHY: the torn line is cut off before decoding, for it may end inside a character
+fn whole(log: &[u8]) -> io::Result<&str> {
+    let end = log.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at.saturating_add(1));
+    let lines = log.get(..end).unwrap_or_default();
+    std::str::from_utf8(lines).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+fn tidied(whole: &str) -> String {
     let long = u64::try_from(whole.len()).is_ok_and(|length| length > LOG_MOST);
     if long { compacted(whole, LOG_KEPT) } else { whole.to_owned() }
 }
@@ -58,7 +64,7 @@ fn fitting<'a>(newest: impl Iterator<Item = &'a str>, most: usize) -> Vec<&'a st
 
 #[cfg(test)]
 mod tests {
-    use super::{LOG_MOST, compacted, tidied, trim};
+    use super::{LOG_MOST, compacted, tidied, trim, whole};
 
     const LINE: &str = "1\tUNVERIFIED\t-\t1\t2\ta\n";
 
@@ -90,7 +96,9 @@ mod tests {
     #[cfg_attr(miri, ignore)]
     fn a_log_is_cut_back_only_once_it_is_long() {
         let line = "1\tUNVERIFIED\t-\t1\t2\ta\n";
-        assert_eq!(tidied(&format!("{line}{line}torn")), format!("{line}{line}"));
+        let torn = [line.as_bytes(), line.as_bytes(), b"torn \xc3"].concat();
+        assert_eq!(whole(&torn).expect("text"), format!("{line}{line}"));
+        assert!(whole(b"\xc3\n").is_err(), "a whole line that is not text is damage");
         let many = line.repeat(usize::try_from(LOG_MOST).expect("fits") / line.len() + 1);
         assert_eq!(tidied(&many), line);
     }

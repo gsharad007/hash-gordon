@@ -21,7 +21,7 @@ async function accepted(file) {
         await background.acceptChange(file);
         return "Accepted: download it again";
     } catch (error) {
-        return `Could not accept: ${error.message}`;
+        return `Could not accept: ${error.message ?? error}`;
     }
 }
 

@@ -27,7 +27,7 @@ function documentOf(named) {
 function backgroundOf(seen, refusal) {
     const acceptChange = async (file) => {
         if (refusal) {
-            throw new Error(refusal);
+            throw refusal;
         }
         seen.accepted.push(file);
     };

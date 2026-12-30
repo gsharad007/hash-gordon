@@ -122,9 +122,17 @@ fn appended(place: &Path, line: &str) -> io::Result<()> {
 }
 
 pub(crate) fn text_or_empty(place: &Path) -> Result<String, Error> {
-    match held::text(place, LARGEST_KEPT) {
-        Ok(text) => Ok(text),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+    or_empty(place, held::text(place, LARGEST_KEPT))
+}
+
+pub(crate) fn bytes_or_empty(place: &Path) -> Result<Vec<u8>, Error> {
+    or_empty(place, held::bytes(place, LARGEST_KEPT))
+}
+
+fn or_empty<T: Default>(place: &Path, read: io::Result<T>) -> Result<T, Error> {
+    match read {
+        Ok(found) => Ok(found),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(T::default()),
         Err(error) => Err(Error::at(place)(error)),
     }
 }

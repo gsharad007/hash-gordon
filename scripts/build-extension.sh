@@ -9,6 +9,9 @@ cargo build --release --locked -p hash-gordon-web --target wasm32-unknown-unknow
 rm -rf dist/extension
 mkdir -p dist/extension
 cp extension/* dist/extension/
+# WHY: Mozilla signs a version once, so the extension takes the one each release has its own of
+version=$(scripts/workspace.py version)
+sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" dist/extension/manifest.json
 wasm-bindgen --target no-modules --no-typescript --out-dir dist/extension \
     "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/hash_gordon_web.wasm"
 echo dist/extension

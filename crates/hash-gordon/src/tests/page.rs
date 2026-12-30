@@ -94,3 +94,12 @@ fn a_log_that_cannot_be_read_is_said_on_the_page() {
     let shown = ask(&desk.page, &request(&desk.page, "GET", ""));
     assert!(shown.contains("ERROR: ") && shown.contains("watch.tsv"), "{shown}");
 }
+
+#[test]
+fn the_page_shows_an_odd_name_as_a_notification_would() {
+    let folder = downloads();
+    put(&folder, "watch.tsv", "1\tFAILED\t-\t3\t1\thex:2f642f610a62\n");
+    let desk = opened(&["--history", &folder.path("history.tsv")]);
+    let shown = ask(&desk.page, &request(&desk.page, "GET", ""));
+    assert!(shown.contains("/d/a?b") && !shown.contains("hex:"), "{shown}");
+}

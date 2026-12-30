@@ -9,6 +9,7 @@ use hash_gordon_core::{Head, Page, Record, Settings, Submitted};
 use crate::Error;
 use crate::autostart::text;
 use crate::places::places;
+use crate::watch::names::shown;
 use crate::watch_args::Watching;
 use crate::{autostart, files, plan};
 
@@ -114,7 +115,7 @@ fn recent(log: &Path) -> Vec<String> {
 
 fn lines(text: &str) -> Vec<String> {
     let lines = text.split_inclusive('\n').rev().filter_map(Record::read).take(RECENT);
-    lines.map(|record| format!("{:<13}{}", record.word, record.stamp.path)).collect()
+    lines.map(|record| format!("{:<13}{}", record.word, shown(&record.stamp.path))).collect()
 }
 
 fn head_text(reader: &mut dyn BufRead) -> io::Result<String> {
