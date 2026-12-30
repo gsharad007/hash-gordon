@@ -192,8 +192,9 @@ for your own installs, with no store page. It takes Node.js and a free account.
 
 The id `hash-gordon@hash-gordon` becomes yours on first signing; if someone else holds it, change it
 in `extension/manifest.json` and in `crates/hash-gordon-core/src/native.rs`. Each new signing needs a
-higher `version` in the manifest. The manifest declares `browsingActivity`, because the extension
-passes each download's address to the helper.
+higher version. The extension takes the workspace's, from `Cargo.toml`, which `scripts/release.sh`
+raises. The manifest declares `browsingActivity`, because the extension passes each download's
+address to the helper.
 
 The same can run on GitHub: add the two values as the repository secrets `AMO_API_KEY` and
 `AMO_API_SECRET`, then run the "Sign the extension" workflow and download its result. GitHub offers
