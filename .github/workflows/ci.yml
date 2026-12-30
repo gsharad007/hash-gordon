@@ -28,8 +28,9 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+  # WHY: a fork's push runs in the fork, and a skipped required check counts as passed here
   fast:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -72,7 +73,7 @@ jobs:
       - run: scripts/check/pins.sh
       - run: scripts/check/changelog.sh
   full:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -116,7 +117,7 @@ jobs:
         if: failure() && hashFiles('target/mutants/mutants.out/missed.txt') != ''
         with: { name: mutants-diff, path: target/mutants/mutants.out, retention-days: 7 }
   windows:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
