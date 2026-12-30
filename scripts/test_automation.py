@@ -16,7 +16,7 @@ def condition(job: str) -> str:
 
 class Automation(unittest.TestCase):
     def test_a_forks_pull_request_runs_the_required_checks(self) -> None:
-        for job in ("fast", "full", "windows"):
+        for job in ("fast", "full", "windows", "browser"):
             self.assertEqual(condition(job), FROM_A_FORK, job)
 
     def test_every_cargo_lockfile_is_watched_for_updates(self) -> None:

@@ -53,7 +53,8 @@ const scripts = (files, sourceType, globals) => ({
 export default [
     js.configs.recommended,
     { rules: BARS, linterOptions: { noInlineConfig: true } },
-    scripts(["extension/**/*.js"], "script", {
+    // WHY: the browser check's scenarios run beside the extension's scripts, in the same scope
+    scripts(["extension/**/*.js", "features/browser/**/*.js"], "script", {
         ...known(BROWSER, "readonly"),
         ...known(shared, "writable"),
     }),
