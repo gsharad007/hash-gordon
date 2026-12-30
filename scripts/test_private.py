@@ -12,6 +12,7 @@ from private import (
     allowed_email,
     cache_key,
     checked,
+    cited,
     commits,
     findings,
     line_kinds,
@@ -50,6 +51,13 @@ LOG = [
     "new file mode 100644",
     "index 0000000..e69de29",
 ]
+
+
+class Cited(unittest.TestCase):
+    def test_only_the_addresses_in_the_audit_lock_are_let_through(self) -> None:
+        found = [f"x:1: {EMAIL}: who", f"x:1: {HOME}: where"]
+        self.assertEqual(cited("supply-chain/imports.lock", found), found[1:])
+        self.assertEqual(cited("supply-chain/audits.toml", found), found)
 
 
 class LineKinds(unittest.TestCase):
