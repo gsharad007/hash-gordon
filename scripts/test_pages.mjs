@@ -69,6 +69,12 @@ test("given a private window, then the page says to use another", async () => {
     assert.equal(popup.named.mode.textContent, "Open this from a window that is not private.");
 });
 
+test("given private windows are not allowed, then the page says how to have them checked", async () => {
+    const popup = await page("popup.js", { allowed: false });
+    assert.match(popup.named.mode.textContent, /^a mode Private windows .*"Run in Private Windows"/);
+    assert.equal((await page("popup.js")).named.mode.textContent, "a mode");
+});
+
 async function dropping(entry) {
     const setup = await page("setup.js");
     const item = { webkitGetAsEntry: () => entry };
