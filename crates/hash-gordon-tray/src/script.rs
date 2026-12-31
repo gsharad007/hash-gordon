@@ -5,7 +5,9 @@ use std::thread::{self, JoinHandle};
 
 use hash_gordon::{Desk, Event};
 
-const SCRIPT: &str = include_str!("tray.ps1");
+#[cfg(all(test, windows))]
+const SETTINGS: &str = include_str!("settings.ps1");
+const SCRIPT: &str = concat!(include_str!("settings.ps1"), include_str!("tray.ps1"));
 
 // WHY: the icon says one short word a line, so a longer one is read in pieces and ignored
 const LONGEST_LINE: u64 = 64;
@@ -64,7 +66,9 @@ mod tests {
     #[cfg(unix)]
     use hash_gordon::Event;
 
-    use super::{MOST_LINES, command, line, show};
+    #[cfg(windows)]
+    use super::SETTINGS;
+    use super::{MOST_LINES, SCRIPT, command, line, show};
 
     fn desk() -> Desk {
         let history = PathBuf::from("/data/history.tsv");
@@ -103,6 +107,37 @@ mod tests {
         fake.arg("settings\\nnonsense\\n quit \\n");
         show(fake, events).expect("started").join().expect("read");
         assert_eq!(heard.try_iter().collect::<Vec<_>>(), [Event::Settings, Event::Quit]);
+    }
+
+    #[test]
+    fn settings_open_in_a_window_of_the_system_and_not_in_a_browser() {
+        assert!(SCRIPT.contains("function New-SettingsWindow"), "a window");
+        assert!(!SCRIPT.contains("'settings'"), "nothing asks for the page");
+    }
+
+    // WHY: the window writes the settings the watcher reads, so only real PowerShell can show both
+    #[cfg(windows)]
+    #[test]
+    fn what_the_window_saves_is_what_is_read() {
+        let folder =
+            std::env::temp_dir().join(format!("hash-gordon-window-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let settings = folder.join("settings.json");
+        std::fs::write(&settings, r#"{"interval":7,"paused":true}"#).expect("written");
+        let script = [SETTINGS, include_str!("tests/window.ps1")].concat();
+        let mut asked = Command::new("powershell");
+        asked.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
+        let done = asked.env("HASH_GORDON_SETTINGS", &settings).output().expect("run");
+        let said = String::from_utf8_lossy(&done.stdout);
+        assert_eq!(said.trim(), "kept", "{}", String::from_utf8_lossy(&done.stderr));
+        let history = folder.join("history.tsv");
+        let desk = Desk { history, program: PathBuf::from("tray"), page: String::new() };
+        assert!(desk.paused(), "the watcher reads what was written");
+        let text =
+            std::fs::read_to_string(&settings).expect("saved").replace([' ', '\r', '\n'], "");
+        for part in [r#""online":true"#, r#""passes":false"#, r#""interval":7"#] {
+            assert!(text.contains(part), "{part} in {text}");
+        }
     }
 
     #[test]

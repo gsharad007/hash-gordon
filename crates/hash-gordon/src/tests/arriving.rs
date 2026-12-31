@@ -110,3 +110,34 @@ fn the_download_folder_the_desktop_names_is_watched() {
     let text = command(&folder, &args).text;
     assert!(text.contains("neu"), "{text}");
 }
+
+// WHY: a first look at a full folder takes long, and the menu and new downloads cannot wait for it
+#[test]
+fn a_long_backlog_is_checked_one_file_at_a_time_and_new_downloads_first() {
+    let folder = Desk::new();
+    for name in ["in/a", "in/b", "in/c", "in/d", "in/e"] {
+        put(&folder, name, name);
+    }
+    let history = folder.path("history.tsv");
+    let log = folder.path("watch.tsv");
+    let seen = RefCell::new(Vec::new());
+    let pause = |_| {
+        let lines = fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+        if lines == 1 {
+            put(&folder, "in/new", "new");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        seen.borrow_mut().push(lines);
+        seen.borrow().len() < 8
+    };
+    let (env, alert) = (env(&folder), |_: &str| ());
+    let (chosen, flags) = (folder.path("in"), ["--settle", "0", "--interval", "1"]);
+    let args = [&["watch", "--history", &history, "--folder", &chosen][..], &flags].concat();
+    let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+    let report = crate::run(&args, &heard(&env, &alert, &pause));
+    let seen = seen.into_inner();
+    assert!(seen.windows(2).all(|two| two[1] <= two[0] + 1), "listened between files: {seen:?}");
+    let last = report.text.lines().last().expect("checked");
+    assert!(!last.ends_with("new"), "not left to the end: {}", report.text);
+    assert_eq!(report.text.lines().count(), 6, "{}", report.text);
+}

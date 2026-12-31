@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+
+- On Windows the settings are a window, not a web page. Both show only what most people choose,
+  with the rest under Advanced.
+
+### Fixed
+
+- A first look at a full folder no longer holds back the tray menu or new downloads: files are
+  checked one at a time, newest first.
+- Open log works on Windows where no program is set to open the log's kind of file.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added

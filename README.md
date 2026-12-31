@@ -79,7 +79,7 @@ that changes each start. It sets the folders, a publisher's key, the times, and:
   LibreWolf, Firefox, Chrome, Chromium, Brave, Edge, Vivaldi, qBittorrent, Transmission and aria2
   settings, and the Telegram, JDownloader and Steam folders under `Downloads`.
   `hash-gordon detect` lists what it finds.
-- **Ask online**: sends each download's SHA-256 to the three above, and asks the server it came
+- **Check files online** (`--online`): sends each download's SHA-256 to the three above, and asks the server it came
   from. Off unless you turn it on. Software Heritage answers about 120 anonymous questions an hour,
   and shows as unavailable past that.
 

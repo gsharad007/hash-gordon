@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::waits::{self, QUICK};
@@ -75,12 +76,20 @@ fn started(mut command: Command, told: &dyn Fn(&str)) {
     }
 }
 
-fn opener(windows: bool, target: &str) -> Command {
-    let mut command = Command::new(if windows { "rundll32" } else { "xdg-open" });
-    if windows {
-        command.arg("url.dll,FileProtocolHandler");
+// WHY: Windows often has no program for the log's kind of file, and then nothing happens
+fn viewer(windows: bool, target: &str) -> (&'static str, &'static [&'static str]) {
+    let log = Path::new(target).extension().is_some_and(|kind| kind == "tsv");
+    match windows {
+        true if log => ("notepad", &[]),
+        true => ("rundll32", &["url.dll,FileProtocolHandler"]),
+        false => ("xdg-open", &[]),
     }
-    quiet(&mut command).arg(target);
+}
+
+fn opener(windows: bool, target: &str) -> Command {
+    let (program, first) = viewer(windows, target);
+    let mut command = Command::new(program);
+    quiet(&mut command).args(first).arg(target);
     command
 }
 
@@ -138,5 +147,6 @@ mod tests {
     fn each_system_opens_in_the_users_program() {
         assert_eq!(said(&opener(false, "a b")), "xdg-open|a b");
         assert_eq!(said(&opener(true, "a")), "rundll32|url.dll,FileProtocolHandler|a");
+        assert_eq!(said(&opener(true, "a\\watch.tsv")), "notepad|a\\watch.tsv", "the log");
     }
 }

@@ -22,7 +22,8 @@ pub fn escaped(text: &str) -> String {
     named.replace('"', "&quot;").replace('\'', "&#39;")
 }
 
-const ASK_ONLINE: &str = "Ask online (sends each SHA-256 to CIRCL, deps.dev and Software Heritage)";
+const ASK_ONLINE: &str =
+    "Check files against online databases (sends a fingerprint, never the file)";
 
 const HEAD: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
 <meta name=\"viewport\" content=\"width=device-width\"><title>Hash Gordon</title><style>\
@@ -43,37 +44,43 @@ impl Page<'_> {
     }
 
     fn form(&self) -> String {
-        let parts = [self.places(), self.switches(), self.results(), self.numbers()];
+        let parts = [self.places(), self.switches(), self.advanced()];
         let button = "<button>Save</button></form>";
         format!("<form method=\"post\">{}{button}", parts.concat())
     }
 
     fn places(&self) -> String {
         let folders = escaped(&self.settings.folders.join("\n"));
-        let key = escaped(self.settings.key.as_deref().unwrap_or_default());
-        let area = "Folders to watch, one a line (none means Downloads)";
-        let area = format!(
-            "<label>{area}<textarea name=\"folders\" rows=\"4\">{folders}</textarea></label>"
-        );
-        let field = "Publisher's public key file (optional)";
-        format!("{area}<label>{field}<input type=\"text\" name=\"key\" value=\"{key}\"></label>")
+        let area = "Folders to check, one a line (with none, your Downloads folder)";
+        format!("<label>{area}<textarea name=\"folders\" rows=\"3\">{folders}</textarea></label>")
     }
 
     fn switches(&self) -> String {
-        let settings = self.settings;
-        let detect = tick("detect", settings.detect, "Also watch where download apps save");
-        let online = tick("online", settings.online, ASK_ONLINE);
-        let paused = tick("paused", settings.paused, "Paused");
+        let online = tick("online", self.settings.online, ASK_ONLINE);
         let start = tick("autostart", self.autostart, "Start when I log in");
-        [detect, online, paused, start].concat()
+        let passes = "Notify me about every checked download, not only problems";
+        [online, start, tick("passes", self.settings.then.passes, passes)].concat()
+    }
+
+    fn advanced(&self) -> String {
+        let parts = [self.results(), self.key(), self.numbers()].concat();
+        format!("<details><summary>Advanced</summary>{parts}</details>")
     }
 
     fn results(&self) -> String {
-        let settings = self.settings.then;
-        let record = tick("record", settings.record, "Keep a record file beside each download");
-        let scan = tick("scan", settings.scan, "Have the antivirus scan each download");
-        let passes = tick("passes", settings.passes, "Notify when a download passes too");
-        [record, scan, passes].concat()
+        let settings = self.settings;
+        let detect = tick("detect", settings.detect, "Also check where download apps save");
+        let paused = tick("paused", settings.paused, "Paused");
+        let record =
+            tick("record", settings.then.record, "Keep a report file next to each download");
+        let scan = tick("scan", settings.then.scan, "Scan each download with the antivirus");
+        [detect, paused, record, scan].concat()
+    }
+
+    fn key(&self) -> String {
+        let key = escaped(self.settings.key.as_deref().unwrap_or_default());
+        let field = "Publisher's public key file, for checking signed downloads";
+        format!("<label>{field}<input type=\"text\" name=\"key\" value=\"{key}\"></label>")
     }
 
     fn numbers(&self) -> String {

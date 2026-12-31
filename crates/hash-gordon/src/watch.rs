@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -17,6 +16,7 @@ mod check;
 pub(crate) mod folder;
 mod log;
 pub(crate) mod names;
+mod queue;
 mod tell;
 
 struct Watch<'a> {
@@ -28,6 +28,7 @@ struct Watch<'a> {
     trouble: String,
     running: clock::Stopwatch,
     roots: Vec<PathBuf>,
+    queue: queue::Queue,
 }
 
 fn startable(
@@ -85,7 +86,8 @@ impl<'a> Watch<'a> {
         (tracker, settings): (Tracker, Settings),
     ) -> Self {
         let (trouble, running, roots) = (String::new(), clock::Stopwatch::start(), Vec::new());
-        Self { wanted, outside, history, tracker, settings, trouble, running, roots }
+        let queue = queue::Queue::default();
+        Self { wanted, outside, history, tracker, settings, trouble, running, roots, queue }
     }
 
     fn rounds(&mut self) -> Result<Report, Error> {
@@ -97,7 +99,7 @@ impl<'a> Watch<'a> {
 
     fn repeat(&mut self, mut left: u64, report: &mut Report) -> Result<(), Error> {
         self.round(report)?;
-        while left > 1 && self.goes_on() {
+        while (left > 1 || self.queue.busy) && self.goes_on() {
             left = left.saturating_sub(1);
             self.round(report)?;
         }
@@ -105,7 +107,8 @@ impl<'a> Watch<'a> {
     }
 
     fn goes_on(&self) -> bool {
-        (self.outside.pause)(Duration::from_secs(self.settings.interval))
+        let wait = if self.queue.busy { 0 } else { self.settings.interval };
+        (self.outside.pause)(Duration::from_secs(wait))
     }
 
     fn replan(&mut self) -> bool {
@@ -132,23 +135,26 @@ impl<'a> Watch<'a> {
     }
 
     fn round(&mut self, report: &mut Report) -> Result<(), Error> {
-        let ready = if self.replan() { self.ready() } else { Vec::new() };
+        let listening = self.replan();
         report.code = report.code.max(u8::from(!self.trouble.is_empty()));
-        let passed = self.all(ready, report)?;
-        trim(&self.history.with_file_name("watch.tsv"))?;
-        if self.settings.then.passes {
-            tell::passes(&passed, self.outside.alert);
+        if listening {
+            self.looked_over();
+            self.next(report)?;
         }
-        Ok(())
+        self.queue.busy = listening && !self.queue.batches.is_empty();
+        trim(&self.history.with_file_name("watch.tsv"))
     }
 
-    fn all(&self, ready: Vec<Stamp>, report: &mut Report) -> Result<Vec<String>, Error> {
-        let paths: BTreeSet<String> = ready.iter().map(|stamp| stamp.path.clone()).collect();
-        let mut passed = Vec::new();
-        for stamp in ready {
-            passed.extend(self.settled((stamp, &paths), report)?);
+    // WHY: a walk over every folder between two files of a backlog would cost more than the files
+    fn looked_over(&mut self) {
+        let now = self.running.seconds();
+        let due =
+            self.queue.looked.is_none_or(|then| now.saturating_sub(then) >= self.settings.interval);
+        if due || self.queue.batches.is_empty() {
+            self.queue.looked = Some(now);
+            let ready = self.ready();
+            self.queue.batches.extend(queue::Batch::new(ready));
         }
-        Ok(passed)
     }
 
     fn ready(&mut self) -> Vec<Stamp> {

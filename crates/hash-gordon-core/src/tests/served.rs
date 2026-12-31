@@ -1,5 +1,5 @@
 use super::desk::chosen;
-use crate::{Head, Page, Submitted, decoded};
+use crate::{Head, Page, Settings, Submitted, decoded};
 
 #[test]
 fn a_form_decodes_and_fills_the_settings() {
@@ -75,4 +75,19 @@ fn the_page_shows_what_it_is_given_and_nothing_runs() {
         assert!(html.contains(part), "{part} in {html}");
     }
     assert!(!html.contains("<script>") && !html.contains("<app>"), "escaped");
+}
+
+#[test]
+fn the_page_keeps_what_few_need_under_advanced() {
+    let settings = Settings::default();
+    let page = Page { settings: &settings, watched: &[], recent: &[], autostart: false, said: "" };
+    let html = page.html();
+    let (plain, advanced) =
+        html.split_once("<details><summary>Advanced</summary>").expect("folded");
+    for name in ["folders", "online", "autostart", "passes"] {
+        assert!(plain.contains(&format!("name=\"{name}\"")), "{name} in {plain}");
+    }
+    for name in ["detect", "paused", "key", "record", "scan", "interval", "settle", "depth"] {
+        assert!(advanced.contains(&format!("name=\"{name}\"")), "{name} in {advanced}");
+    }
 }
