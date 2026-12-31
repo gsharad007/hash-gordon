@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    Algorithm, Hasher, Mark, Note, Origin, Proof, Verdict, Why, dated, describes, ico, is_record,
-    listed, may_describe, mime_package, shown_address, svg, zone_address,
+    Hasher, Mark, Note, Origin, Proof, Verdict, Why, dated, describes, ico, is_record,
+    may_describe, mime_package, shown_address, svg, zone_address,
 };
 
 #[test]
@@ -42,7 +42,7 @@ fn a_record_is_comments_and_hashes_that_read_back() {
     assert!(text.starts_with("# Hash Gordon record of a b\n# status: FAILED - "), "{text}");
     assert!(text.contains("# checked: 1970-01-01 00:00:00 UTC\n# source x: DIFFERS\n"));
     assert!(text.contains("\nSHA256 = ba7816bf") && text.contains("\nBLAKE2b = "));
-    assert_eq!(listed(&text, "a b").map(|found| found.len()), Ok(Algorithm::ALL.len()));
+    assert_eq!(text.matches("a b").count(), 1, "named once, at the top: {text}");
 }
 
 #[test]
