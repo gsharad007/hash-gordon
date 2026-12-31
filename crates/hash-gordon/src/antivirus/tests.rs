@@ -15,8 +15,24 @@ fn the_exit_status_says_what_was_found() {
     assert_eq!(ran(&program("/bin/true"), file), Some(Scan::Passed(av())));
     assert_eq!(ran(&program("/bin/false"), file), Some(Scan::Flagged(av())));
     assert_eq!(ran(&program("/nonexistent/av"), file), None, "not installed");
-    assert_eq!(judged(&program("x"), Some(2)), Scan::Failed(av()), "an error");
-    assert_eq!(judged(&program("x"), None), Scan::Failed(av()), "killed");
+    assert_eq!(judged(&program("x"), Some(2), ""), Scan::Failed(av()), "an error");
+    assert_eq!(judged(&program("x"), None, ""), Scan::Failed(av()), "killed");
+}
+
+fn printing(script: &'static [&'static str]) -> Option<Scan> {
+    ran(&Scanner { args: script, flagged: 2, ..program("/bin/sh") }, Path::new("x"))
+}
+
+// WHY: Defender exits with the same status for a scan that failed as for a threat it found
+#[test]
+fn a_scan_that_says_it_failed_is_not_taken_for_a_threat() {
+    let av = || "av".to_owned();
+    let failed = printing(&["-c", "echo 'CmdTool: Failed with hr = 0x80508023'; exit 2"]);
+    assert_eq!(failed, Some(Scan::Failed(av())));
+    let found =
+        printing(&["-c", "echo 'Threat : Eicar'; echo 'CmdTool: Failed with hr = 0x1'; exit 2"]);
+    assert_eq!(found, Some(Scan::Flagged(av())), "a named threat is never dropped");
+    assert_eq!(printing(&["-c", "exit 2"]), Some(Scan::Flagged(av())), "nothing said");
 }
 
 #[test]
