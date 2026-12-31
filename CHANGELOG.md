@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-31
+
 ### Added
 
 - A Windows installer and a Linux install script: per user, with the extension and starting in the

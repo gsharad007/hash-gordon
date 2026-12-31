@@ -370,9 +370,8 @@ def copy_with_a_change(_context: Context) -> None:
     WORLD.start()
     (WORLD.kit / "Cargo.toml").unlink(missing_ok=True)
     changelog = WORLD.kit / "CHANGELOG.md"
-    added = f"{UNRELEASED}\n### Fixed\n\n{PLANTED_CHANGE}\n"
-    CHECK.assertIn(UNRELEASED, changelog.read_text())
-    changelog.write_text(changelog.read_text().replace(UNRELEASED, added, 1))
+    # WHY: what this repo has released must not decide which versions the copy may release
+    changelog.write_text(f"# Changelog\n\n{UNRELEASED}\n### Fixed\n\n{PLANTED_CHANGE}\n")
     git(WORLD.kit, "add", "-A")
     git(WORLD.kit, "commit", "-q", "-m", "Planting a change")
 
