@@ -1,3 +1,4 @@
+use crate::Records;
 use crate::Settings;
 
 #[doc = include_str!("../docs/api/page.md")]
@@ -71,10 +72,15 @@ impl Page<'_> {
         let settings = self.settings;
         let detect = tick("detect", settings.detect, "Also check where download apps save");
         let paused = tick("paused", settings.paused, "Paused");
-        let record =
-            tick("record", settings.then.record, "Keep a report file next to each download");
+        let record = self.records();
         let scan = tick("scan", settings.then.scan, "Scan each download with the antivirus");
         [detect, paused, record, scan].concat()
+    }
+
+    fn records(&self) -> String {
+        let Records { keep, hide } = self.settings.then.record;
+        let kept = tick("record", keep, "Keep a report file next to each download");
+        [kept, tick("hide", hide, "Hide the report files")].concat()
     }
 
     fn key(&self) -> String {

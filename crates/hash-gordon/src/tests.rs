@@ -178,6 +178,7 @@ mod bounds;
 mod browser;
 mod codes;
 mod desk;
+mod hidden;
 #[cfg(not(miri))]
 mod limits;
 mod menu;

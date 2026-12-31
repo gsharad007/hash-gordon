@@ -3,7 +3,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
 function Read-Choices($path) {
     $choices = [pscustomobject]@{ folders = @(); online = $false; passes = $true; detect = $false
-        record = $true; scan = $true; key = $null; paused = $false }
+        record = $true; hide = $true; scan = $true; key = $null; paused = $false }
     if (Test-Path -LiteralPath $path) {
         $kept = [IO.File]::ReadAllText($path) | ConvertFrom-Json
         foreach ($one in $kept.PSObject.Properties) {
@@ -83,6 +83,7 @@ function Add-Advanced($ui, $choices) {
     $ui.advanced.Visible = $false
     $ui.detect = New-Tick $ui.advanced 'Also check where download apps save' $choices.detect
     $ui.record = New-Tick $ui.advanced 'Keep a report file next to each download' $choices.record
+    $ui.hide = New-Tick $ui.advanced 'Hide the report files' $choices.hide
     $ui.scan = New-Tick $ui.advanced 'Scan each download with the antivirus' $choices.scan
     $null = New-Control $ui.advanced 'Label' 'Publisher''s public key file, for checking signed downloads'
     $row = New-Panel $ui.advanced 'LeftToRight'
@@ -132,6 +133,7 @@ function Get-Choices($ui, $choices) {
     $choices.passes = $ui.every.Checked
     $choices.detect = $ui.detect.Checked
     $choices.record = $ui.record.Checked
+    $choices.hide = $ui.hide.Checked
     $choices.scan = $ui.scan.Checked
     $key = $ui.key.Text.Trim()
     $choices.key = if ($key) { $key } else { $null }

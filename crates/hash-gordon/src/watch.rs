@@ -59,7 +59,7 @@ pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, 
 
 // WHY: a desktop that will not take the icons still gets the records
 fn prepared(settings: &Settings, outside: &Outside<'_>) {
-    if settings.then.record {
+    if settings.then.record.keep {
         drop((outside.icons)(Change::Install));
     }
 }

@@ -55,14 +55,14 @@ pub(crate) fn after(outside: &Outside<'_>, (file, outcome): Checked<'_>, then: T
     if then.scan {
         said.scanned((outside.scan)(file));
     }
-    if then.record {
-        recorded(file, outcome, &mut said);
+    if then.record.keep {
+        recorded((file, then.record.hide), outcome, &mut said);
     }
     said
 }
 
-fn recorded(file: &Path, outcome: &Outcome, said: &mut Said) {
-    match written(file, &text(file, outcome, said), said.mark) {
+fn recorded((file, hide): (&Path, bool), outcome: &Outcome, said: &mut Said) {
+    match written((file, hide), &text(file, outcome, said), said.mark) {
         Ok(()) => emblem::set(Path::new("gio"), file, said.mark),
         Err(error) => said.details.push(format!("record not written: {error}\n")),
     }
@@ -75,13 +75,25 @@ fn text(file: &Path, outcome: &Outcome, said: &Said) -> String {
     Note { name: &name, word, reason, at, details, file: &outcome.file }.text()
 }
 
-fn written(file: &Path, text: &str, mark: Mark) -> io::Result<()> {
+// WHY: a name that starts with a dot is what hides a file everywhere but on Windows
+fn named(record: String, hide: bool) -> String {
+    if hide && !cfg!(windows) { format!(".{record}") } else { record }
+}
+
+// WHY: an earlier answer, or the same one under the other kind of name, would contradict this
+fn cleared(file: &Path, name: &str, kept: &Path) -> io::Result<()> {
+    let records = Mark::ALL.into_iter().map(|mark| mark.record(name));
+    let either = records.flat_map(|record| [format!(".{record}"), record]);
+    let others = either.map(|one| file.with_file_name(one)).filter(|place| place != kept);
+    others.into_iter().try_for_each(|place| gone(&place))
+}
+
+fn written((file, hide): (&Path, bool), text: &str, mark: Mark) -> io::Result<()> {
     let name = file.file_name().and_then(|name| name.to_str());
     let name = name.ok_or(io::ErrorKind::InvalidFilename)?;
-    for other in Mark::ALL.into_iter().filter(|&other| other != mark) {
-        gone(&file.with_file_name(other.record(name)))?;
-    }
-    replaced(&file.with_file_name(mark.record(name)), text)
+    let place = file.with_file_name(named(mark.record(name), hide));
+    cleared(file, name, &place)?;
+    replaced((&place, hide), text)
 }
 
 fn gone(place: &Path) -> io::Result<()> {
@@ -90,14 +102,33 @@ fn gone(place: &Path) -> io::Result<()> {
 }
 
 // WHY: a download folder may hold a link planted under either name, which must not be followed
-fn replaced(place: &Path, text: &str) -> io::Result<()> {
+fn replaced((place, hide): (&Path, bool), text: &str) -> io::Result<()> {
     let mut fresh = place.as_os_str().to_owned();
     fresh.push(".part");
     let fresh = Path::new(&fresh);
     gone(fresh)?;
-    File::options().write(true).create_new(true).open(fresh)?.write_all(text.as_bytes())?;
+    created(fresh, hide)?.write_all(text.as_bytes())?;
     fs::rename(fresh, place)
 }
+
+fn created(place: &Path, hide: bool) -> io::Result<File> {
+    let mut wanted = File::options();
+    wanted.write(true).create_new(true);
+    if hide {
+        marked_hidden(&mut wanted);
+    }
+    wanted.open(place)
+}
+
+// WHY: the attribute Explorer leaves out of a folder unless hidden items are shown
+#[cfg(windows)]
+fn marked_hidden(wanted: &mut std::fs::OpenOptions) {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    wanted.attributes(2);
+}
+
+#[cfg(not(windows))]
+const fn marked_hidden(_: &mut std::fs::OpenOptions) {}
 
 #[cfg(test)]
 #[cfg(not(miri))]

@@ -11,6 +11,8 @@
 - What the browser extension checks is written to the same log, wherever the file was saved.
 - The extension says when a check is taking a while.
 - The report beside a download names the file once, at the top, and not on every hash line.
+- Report files are hidden, unless you untick "Hide the report files" or ask for one with
+  `verify --record`.
 
 ### Fixed
 

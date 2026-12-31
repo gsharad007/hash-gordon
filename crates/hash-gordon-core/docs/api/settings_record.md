@@ -1,1 +1,1 @@
-Keep a record of each check in a file beside the download.
+Whether a report is kept beside each download, and whether it is hidden.

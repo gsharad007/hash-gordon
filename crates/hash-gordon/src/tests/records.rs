@@ -47,6 +47,12 @@ fn read(desk: &Desk, name: &str) -> String {
     fs::read_to_string(desk.path(name)).unwrap_or_default()
 }
 
+// WHY: Windows hides a file by its attribute, and the rest by its name
+pub(super) fn report(mark: &str) -> String {
+    let dot = if cfg!(windows) { "" } else { "." };
+    format!("in/{dot}app.hg-{mark}")
+}
+
 const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
 #[test]
@@ -54,8 +60,8 @@ fn the_record_says_what_was_checked_and_is_not_itself_checked() {
     let desk = downloads();
     let seen = watched(&desk, &Scan::Passed("av".to_owned()));
     assert_eq!((seen.scanned, seen.icons), (1, vec![Change::Install]));
-    let record = read(&desk, "in/app.hg-unverified");
-    for part in ["# status: UNVERIFIED", "# antivirus av: nothing found", "SHA256 (app) = ba78"] {
+    let record = read(&desk, &report("unverified"));
+    for part in ["# status: UNVERIFIED", "# antivirus av: nothing found", "\nSHA256 = ba78"] {
         assert!(record.contains(part), "{part} in {record}");
     }
     assert_eq!(watched(&desk, &Scan::Absent).report.text, "", "the record is not a download");
@@ -69,8 +75,8 @@ fn a_list_that_arrives_later_has_its_download_checked_again_and_marked() {
     let second = watched(&desk, &Scan::Absent);
     assert!(second.report.text.contains("\tLIST\t"), "{}", second.report.text);
     assert!(second.report.text.contains("\tMATCHES\t"), "{}", second.report.text);
-    assert!(read(&desk, "in/app.hg-matched").contains("app.sha256: agrees"));
-    assert!(!Path::new(&desk.path("in/app.hg-unverified")).exists(), "replaced");
+    assert!(read(&desk, &report("matched")).contains("app.sha256: agrees"));
+    assert!(!Path::new(&desk.path(&report("unverified"))).exists(), "replaced");
     assert!(!Path::new(&desk.path("in/app.sha256.hg-unverified")).exists(), "evidence only");
     assert_eq!(watched(&desk, &Scan::Absent).report.text, "", "settled");
 }
@@ -93,7 +99,7 @@ fn what_the_antivirus_flags_fails_whatever_the_hashes_say() {
     assert_eq!(seen.report.code, 1, "{}", seen.report.text);
     assert!(seen.report.text.contains("\tMALWARE\t"));
     assert!(seen.alerts.iter().any(|one| one.starts_with("MALWARE ")), "{:?}", seen.alerts);
-    assert!(read(&desk, "in/app.hg-failed").contains("av: DID NOT PASS IT"));
+    assert!(read(&desk, &report("failed")).contains("av: DID NOT PASS IT"));
 }
 
 #[test]
@@ -103,7 +109,7 @@ fn records_scans_and_passing_notices_can_be_turned_off() {
     fs::write(desk.path("settings.json"), quiet).expect("written");
     let seen = watched(&desk, &Scan::Flagged("av".to_owned()));
     assert_eq!((seen.scanned, seen.icons, seen.alerts.len()), (0, vec![], 0));
-    assert!(!Path::new(&desk.path("in/app.hg-unverified")).exists());
+    assert!(!Path::new(&desk.path(&report("unverified"))).exists());
 }
 
 #[test]
@@ -113,7 +119,7 @@ fn verify_records_and_scans_only_when_asked() {
     let plain = ["verify", &file, "--history", &history];
     let seen = heard(&plain, &Scan::Flagged("av".to_owned()));
     assert_eq!((seen.report.code, seen.scanned), (2, 0));
-    assert!(!Path::new(&desk.path("in/app.hg-unverified")).exists());
+    assert!(!Path::new(&desk.path(&report("unverified"))).exists());
     let args = [&plain[..], &["--record", "--scan"]].concat();
     let seen = heard(&args, &Scan::Flagged("av".to_owned()));
     assert_eq!(seen.report.code, 1, "{}", seen.report.text);
@@ -141,7 +147,8 @@ fn subfolders_are_watched_as_deep_as_set_and_hidden_ones_left_alone() {
     }
     let text = watched(&desk, &Scan::Absent).report.text;
     assert_eq!(text.lines().count(), 2, "app and one/two/file: {text}");
-    assert!(Path::new(&desk.path("in/one/two/file.hg-unverified")).is_file());
+    let dot = if cfg!(windows) { "" } else { "." };
+    assert!(Path::new(&desk.path(&format!("in/one/two/{dot}file.hg-unverified"))).is_file());
     fs::write(desk.path("in/one/two/new"), "y").expect("written");
     let (folder, history) = (desk.path("in"), desk.path("history.tsv"));
     let shallow = ["watch", "--folder", &folder, "--history", &history, "--settle", "0", "--once"];
@@ -167,7 +174,7 @@ fn where_a_download_came_from_is_noted_and_asked_only_online() {
     let address = "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz?t=secret";
     xattr::set(desk.path("in/app"), "user.xdg.origin.url", address.as_bytes()).expect("marked");
     watched(&desk, &Scan::Absent);
-    let record = read(&desk, "in/app.hg-unverified");
+    let record = read(&desk, &report("unverified"));
     assert!(
         record.contains("# downloaded from https://registry.npmjs.org/left-pad/-/"),
         "{record}"

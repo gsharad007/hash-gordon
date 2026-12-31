@@ -1,8 +1,8 @@
 use proptest::prelude::*;
 
 use crate::{
-    Answer, Format, Head, KNOWN_FOLDERS, Message, Platform, Settings, Submitted, Then, escaped,
-    native_manifest,
+    Answer, Format, Head, KNOWN_FOLDERS, Message, Platform, Records, Settings, Submitted, Then,
+    escaped, native_manifest,
 };
 
 pub(super) fn chosen() -> Settings {
@@ -15,7 +15,7 @@ pub(super) fn chosen() -> Settings {
         interval: 9,
         settle: 0,
         depth: 3,
-        then: Then { record: false, scan: true, passes: false },
+        then: Then { record: Records { keep: false, hide: false }, scan: true, passes: false },
     }
 }
 

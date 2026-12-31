@@ -23,11 +23,20 @@ pub struct Settings {
     pub then: Then,
 }
 
+#[doc = include_str!("../docs/api/records.md")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Records {
+    #[doc = include_str!("../docs/api/records_keep.md")]
+    pub keep: bool,
+    #[doc = include_str!("../docs/api/records_hide.md")]
+    pub hide: bool,
+}
+
 #[doc = include_str!("../docs/api/then.md")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Then {
     #[doc = include_str!("../docs/api/settings_record.md")]
-    pub record: bool,
+    pub record: Records,
     #[doc = include_str!("../docs/api/settings_scan.md")]
     pub scan: bool,
     #[doc = include_str!("../docs/api/settings_passes.md")]
@@ -38,7 +47,8 @@ impl Default for Settings {
     fn default() -> Self {
         let (folders, key) = (Vec::new(), None);
         let (detect, online, paused) = (false, false, false);
-        let then = Then { record: true, scan: true, passes: true };
+        let record = Records { keep: true, hide: true };
+        let then = Then { record, scan: true, passes: true };
         let (interval, settle, depth) = (5, 30, 8);
         Self { folders, detect, online, paused, key, interval, settle, depth, then }
     }
@@ -70,7 +80,8 @@ impl Settings {
     fn switches(&self) -> Map<String, Value> {
         let asked = [("detect", self.detect), ("online", self.online), ("paused", self.paused)];
         let Then { record, scan, passes } = self.then;
-        let done = [("record", record), ("scan", scan), ("passes", passes)];
+        let kept = [("record", record.keep), ("hide", record.hide)];
+        let done = kept.into_iter().chain([("scan", scan), ("passes", passes)]);
         asked.into_iter().chain(done).map(|(name, on)| (name.to_owned(), Value::Bool(on))).collect()
     }
 
@@ -110,7 +121,8 @@ impl Settings {
 
     fn after(&mut self, name: &str) -> Option<&mut bool> {
         match name {
-            "record" => Some(&mut self.then.record),
+            "record" => Some(&mut self.then.record.keep),
+            "hide" => Some(&mut self.then.record.hide),
             "scan" => Some(&mut self.then.scan),
             "passes" => Some(&mut self.then.passes),
             _ => None,

@@ -3,7 +3,7 @@ use std::mem::replace;
 use std::path::PathBuf;
 use std::slice::Iter;
 
-use hash_gordon_core::Then;
+use hash_gordon_core::{Records, Then};
 
 use crate::watch_args::{Autostart, Watching, autostart, watching};
 use crate::{Change, Request};
@@ -92,7 +92,9 @@ fn installing(what: &'static str, args: &[OsString]) -> Result<Change, Error> {
 
 fn verifying(args: &[OsString]) -> Result<Command, Error> {
     let has = |flag: &str| args.iter().any(|arg| arg == flag);
-    let then = Then { record: has("--record"), scan: has("--scan"), passes: false };
+    // WHY: a report asked for by name on the command line is one to be seen
+    let record = Records { keep: has("--record"), hide: false };
+    let then = Then { record, scan: has("--scan"), passes: false };
     let rest = args.iter().filter(|arg| *arg != "--record" && *arg != "--scan");
     let rest: Vec<OsString> = rest.cloned().collect();
     verify(&rest).map(|wanted| Command::Verify(Box::new(wanted), then))
