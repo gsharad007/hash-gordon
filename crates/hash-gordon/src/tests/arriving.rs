@@ -46,6 +46,15 @@ fn a_download_replaced_under_its_name_still_fails() {
 }
 
 #[test]
+fn a_download_at_the_top_of_a_watched_folder_is_remembered_by_its_name() {
+    let folder = Desk::new();
+    put(&folder, "in/setup.exe", "first");
+    assert_eq!(watched(&folder).code, 0, "seen");
+    let history = fs::read_to_string(folder.path("history.tsv")).expect("a history");
+    assert!(history.ends_with("\tsetup.exe\n"), "{history}");
+}
+
+#[test]
 fn the_log_is_there_to_open_before_anything_is_checked() {
     let folder = Desk::new();
     assert_eq!(watched(&folder).text, "", "nothing to check");
