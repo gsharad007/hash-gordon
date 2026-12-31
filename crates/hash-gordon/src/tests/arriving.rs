@@ -175,3 +175,26 @@ fn only_what_arrives_is_checked_until_a_scan_of_everything_is_asked_for() {
     );
     assert!(fs::metadata(folder.path("scan.now")).is_err(), "answered once");
 }
+
+// WHY: walking every folder again between two files of a backlog would cost more than the files
+#[test]
+fn folders_are_not_walked_again_before_the_time_between_looks_is_up() {
+    let folder = Desk::new();
+    for name in ["in/a", "in/b", "in/c", "in/d", "in/e"] {
+        put(&folder, name, name);
+    }
+    put(&folder, "scan.now", "");
+    put(&folder, "settings.json", "{\"interval\":3600}");
+    let rounds = RefCell::new(0);
+    let pause = |_| {
+        let mut rounds = rounds.borrow_mut();
+        *rounds += 1;
+        if *rounds == 1 {
+            put(&folder, "in/new", "new");
+        }
+        *rounds < 12
+    };
+    let report = run_rounds(&folder, &pause);
+    let last = report.text.lines().last().expect("checked");
+    assert!(last.ends_with("new"), "found only after the backlog: {}", report.text);
+}

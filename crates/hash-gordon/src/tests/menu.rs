@@ -121,3 +121,14 @@ fn menu_words_name_events() {
     assert_eq!(events[..5], expected.map(Some));
     assert_eq!((events[5], Event::parse("Quit")), (Some(Event::Quit), None));
 }
+
+#[test]
+fn asking_for_a_scan_checks_what_was_there_already() {
+    let folder = downloads();
+    let done = attended(&folder, |events| {
+        for one in [Event::Scan, Event::Quit] {
+            events.send(one).expect("sent");
+        }
+    });
+    assert_eq!(done.report.text.matches("UNVERIFIED").count(), 1, "{}", done.report.text);
+}

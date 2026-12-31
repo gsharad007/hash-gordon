@@ -83,3 +83,14 @@ fn startup_entries_quote_each_word_or_are_refused() {
         assert_eq!(run_value(&words(&[bad])), None, "{bad:?}");
     }
 }
+
+#[test]
+fn what_is_skipped_is_ready_only_once_it_changes() {
+    let stamp = |size| Stamp { path: "a".to_owned(), size, modified: 1 };
+    let mut tracker = Tracker::default();
+    tracker.skip(&[stamp(1)]);
+    let moment = Moment { now: 9, settle: 0 };
+    assert!(tracker.observe(moment, vec![stamp(1)]).is_empty(), "seen");
+    assert!(tracker.observe(moment, vec![stamp(2)]).is_empty(), "settling");
+    assert_eq!(tracker.observe(moment, vec![stamp(2)]), [stamp(2)], "changed");
+}
