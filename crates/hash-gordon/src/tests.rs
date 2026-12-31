@@ -171,6 +171,7 @@ fn only_a_whole_good_signature_counts() {
     }
 }
 
+mod arriving;
 #[cfg(unix)]
 mod autostart;
 mod bounds;

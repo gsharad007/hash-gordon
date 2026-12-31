@@ -156,3 +156,12 @@ test("given a second download that was paused, then it is said once it ends", as
     await settled();
     assert.match(browser.stored.recent[0].reason, /was paused/);
 });
+
+test("given a download the page made itself, then its address is not sent to the helper", async () => {
+    const browser = await world({ helper: true });
+    browser.complete({ ...ITEM, url: `data:text/csv,${"a,".repeat(100_000)}` });
+    browser.complete({ ...ITEM, id: 2 });
+    await settled();
+    const addresses = browser.sent.filter(({ type }) => type === "verify").map(({ url }) => url);
+    assert.deepEqual(addresses, [undefined, ITEM.url]);
+});

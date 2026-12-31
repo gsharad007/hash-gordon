@@ -6,7 +6,10 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePath
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from io import BufferedWriter, TextIOWrapper
 
 type Metadata = dict[str, Any]
 
@@ -156,6 +159,8 @@ def version(args: list[str]) -> None:
 
 
 def main(args: list[str]) -> None:
+    # WHY: a shell takes a Windows line ending's carriage return for part of the last word
+    cast("TextIOWrapper[BufferedWriter]", sys.stdout).reconfigure(newline="\n")
     if args[:1] == ["version"] and len(args) <= len(["version", "X.Y.Z"]):
         version(args[1:])
         return

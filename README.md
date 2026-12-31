@@ -56,7 +56,9 @@ antivirus scan after ten minutes), a list or signature over 16 MiB is refused an
 over 64 MiB.
 
 Every file name is remembered with its SHA-256, so the same name with new bytes fails until you pass
-`--accept-change`, which is logged beside the history. `--help` lists the options.
+`--accept-change`, which is logged beside the history. The background app remembers a file inside a
+subfolder by its whole place instead, so that two files of one name in different folders are not
+taken for one. `--help` lists the options.
 
 ## The background app
 
@@ -81,8 +83,9 @@ that changes each start. It sets the folders, a publisher's key, the times, and:
   from. Off unless you turn it on. Software Heritage answers about 120 anonymous questions an hour,
   and shows as unavailable past that.
 
-It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden and partly
-downloaded files alone. Subfolders are looked into eight levels down (the setting, or `--depth`; 0
+It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden, empty and
+partly downloaded files alone. With no folder chosen it watches the download folder your desktop
+names, else `Downloads`. Subfolders are looked into eight levels down (the setting, or `--depth`; 0
 for none), following no links. A folder watched for the first time has all its files checked, so an
 unpacked archive under `Downloads` gets a record beside each of its files: set the depth to 0 or
 turn records off if that is in the way.
@@ -96,7 +99,7 @@ could not check raises an urgent desktop notification, and a pass an ordinary on
 On Linux the icon needs a tray that shows `StatusNotifierItem`s; GNOME needs the `AppIndicator`
 extension. Without a window system to look at, `hash-gordon watch` does the same in a terminal and
 `hash-gordon-watch` in the background. Where the tray finds nowhere to
-put its icon, a notification says so and the watching goes on.
+put its icon, a notification says so, the watching goes on, and the icon appears if a tray comes.
 
 ## What is left beside each download
 
@@ -131,11 +134,12 @@ many downloads pass at once you get one notice with their number.
 ## Install
 
 A release has a Windows installer (`...-setup.exe`) and, for Linux, an archive with `install.sh`.
-Both install for your user only, register the browser helper, start the app in the taskbar at login
-and offer the extension to LibreWolf or Firefox, which asks you once before adding it. Untick the
-last two in the Windows installer, or pass `--no-start` and `--no-extension` to `install.sh`
-(`/NOSTART` and `/NOEXT` to a silent `setup.exe /S`). `install.sh --uninstall` and the Windows
-"Installed apps" list remove it again. The extension is in a release only when it was signed for it.
+Both install for your user only, register the browser helper, add the app to the Start menu or the
+applications menu, start it in the taskbar at login and offer the extension to LibreWolf or Firefox,
+which asks you once before adding it. Untick the last two in the Windows installer, or pass
+`--no-start` and `--no-extension` to `install.sh` (`/NOSTART` and `/NOEXT` to a silent `setup.exe
+/S`). `install.sh --uninstall` and the Windows "Installed apps" list remove it again. The extension
+is in a release only when it was signed for it.
 
 ## LibreWolf and Firefox extension
 

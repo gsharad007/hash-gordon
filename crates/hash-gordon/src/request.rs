@@ -18,6 +18,8 @@ pub struct Request {
     pub expect: Option<PathBuf>,
     #[doc = include_str!("../docs/api/request_name.md")]
     pub name: Option<PathBuf>,
+    #[doc = include_str!("../docs/api/request_known_as.md")]
+    pub known_as: Option<PathBuf>,
     #[doc = include_str!("../docs/api/request_history.md")]
     pub history: Option<PathBuf>,
     #[doc = include_str!("../docs/api/request_accept_change.md")]

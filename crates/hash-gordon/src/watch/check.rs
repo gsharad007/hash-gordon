@@ -79,7 +79,13 @@ impl Watch<'_> {
         let file = real(&stamp.path);
         let url = asked_address(&file).filter(|_| online);
         let name = file.file_name().and_then(unclean);
-        Request { file, name, url, online, ..self.asked() }
+        let known_as = self.nested(&file).then(|| PathBuf::from(&stamp.path));
+        Request { file, name, known_as, url, online, ..self.asked() }
+    }
+
+    // WHY: one name in two unpacked folders is two files, so only what lies on top goes by name
+    fn nested(&self, file: &Path) -> bool {
+        !self.roots.iter().any(|root| file.parent() == Some(root.as_path()))
     }
 
     // WHY: a download without a signature of its own is no error to the watcher

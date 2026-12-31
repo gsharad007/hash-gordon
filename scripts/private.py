@@ -19,6 +19,8 @@ ADVICE = (
     "a repo that keeps private data says private in quality/visibility.txt"
 )
 RULEBOOKS = frozenset({"quality/planted.txt", "scripts/private.py", "scripts/test_private.py"})
+# WHY: cargo vet copies in the audits of others, signed by the addresses they publish them under
+CITED = frozenset({"supply-chain/imports.lock"})
 GENERIC_HOMES = "runner|user|username|example|you|name|me|linuxbrew|Shared|vscode|codespace|ubuntu"
 OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
 KNOWN_HOSTS = frozenset({"host.docker.internal", "metadata.google.internal"})
@@ -104,6 +106,10 @@ def findings(where: str, line: str, terms: list[str], *, patterns: bool = True) 
     return [f"{where}: {kind}: {text}" for kind in kinds]
 
 
+def cited(path: str, found: list[str]) -> list[str]:
+    return [one for one in found if path not in CITED or f": {EMAIL}: " not in one]
+
+
 def header_path(line: str) -> str:
     sides = line.removeprefix("diff --git ")
     return sides[(len(sides) - 1) // 2 + 1 :].removeprefix("b/")
@@ -164,7 +170,7 @@ def tree_findings(terms: list[str]) -> list[str]:
         if b"\0" in data:
             continue
         for n, line in enumerate(data.decode(errors="replace").splitlines(), 1):
-            found += findings(f"{name}:{n}", line, terms, patterns=name not in RULEBOOKS)
+            found += cited(name, findings(f"{name}:{n}", line, terms, patterns=name not in RULEBOOKS))
     return found
 
 
@@ -186,7 +192,8 @@ def history_findings(terms: list[str], revisions: list[str]) -> list[str]:
     log = git("log", "-p", *LOG_OPTIONS, "--format=commit %H", *revisions, "--").splitlines()
     found += [f"commit {sha[:12]} added to {path}: local-only file" for sha, path in written(log) if local_only(path)]
     for sha, path, line in added(log):
-        found += findings(f"commit {sha[:12]} added to {path}", line, terms, patterns=path not in RULEBOOKS)
+        where = f"commit {sha[:12]} added to {path}"
+        found += cited(path, findings(where, line, terms, patterns=path not in RULEBOOKS))
     shape = FIELD.join(["%H", "%an", "%cn", "%B"]) + RECORD
     for commit in commits(git("log", f"--format={shape}", *revisions, "--")):
         where = f"commit {commit.sha[:12]}"

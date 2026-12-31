@@ -121,7 +121,7 @@ function driven(seen, context) {
 }
 
 export async function world(options = {}) {
-    const seen = { stored: { ...options.stored }, notified: [], filters: [], items: new Map() };
+    const seen = { stored: { ...options.stored }, notified: [], filters: [], items: new Map(), sent: [] };
     seen.asked = { unanswered: [], signal: null };
     const context = contextOf(seen, options);
     started(context);

@@ -3,7 +3,7 @@ use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf, absolute};
 
-use hash_gordon_core::{App, KNOWN_FOLDERS, Platform, Settings};
+use hash_gordon_core::{App, Format, KNOWN_FOLDERS, Platform, Settings};
 
 const LARGEST_SETTINGS: u64 = 8 << 20;
 
@@ -24,7 +24,29 @@ fn home_of(env: Env<'_>) -> Option<PathBuf> {
 }
 
 fn usual(env: Env<'_>) -> Option<PathBuf> {
-    set(env, "XDG_DOWNLOAD_DIR").or_else(|| home_of(env).map(|home| home.join("Downloads")))
+    let home = || home_of(env).map(|home| home.join("Downloads"));
+    set(env, "XDG_DOWNLOAD_DIR").or_else(|| named_by_desktop(env)).or_else(home)
+}
+
+// WHY: a desktop in another language names the folder in this file, and not in the environment
+fn named_by_desktop(env: Env<'_>) -> Option<PathBuf> {
+    let home = home_of(env)?;
+    let config = set(env, "XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
+    let text = small_text(&config.join("user-dirs.dirs"))?;
+    let named = Format::UserDirs.folders(&text, &home.to_string_lossy()).pop()?;
+    Some(PathBuf::from(named)).filter(|folder| folder.is_dir())
+}
+
+// WHY: the settings page takes a folder as it is typed, where no shell has read the ~
+fn expanded(folder: &str, env: Env<'_>) -> PathBuf {
+    let rest = folder
+        .strip_prefix('~')
+        .filter(|rest| matches!(rest.chars().next(), None | Some('/' | '\\')));
+    let under = rest.zip(home_of(env));
+    under.map_or_else(
+        || folder.into(),
+        |(rest, home)| home.join(rest.trim_start_matches(['/', '\\'])),
+    )
 }
 
 pub(crate) fn places(settings: &Settings, env: Env<'_>) -> Vec<Place> {
@@ -48,7 +70,7 @@ fn chosen(settings: &Settings, env: Env<'_>) -> Vec<Place> {
         return usual(env).map(|folder| ("Downloads".to_owned(), folder)).into_iter().collect();
     }
     // WHY: only an empty entry has no whole path, and it names no folder
-    let whole = |folder: &String| absolute(folder).ok();
+    let whole = |folder: &String| absolute(expanded(folder, env)).ok();
     let folders = settings.folders.iter().filter_map(whole);
     folders.map(|folder| ("chosen".to_owned(), folder)).collect()
 }

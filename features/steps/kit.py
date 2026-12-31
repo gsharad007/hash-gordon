@@ -469,6 +469,7 @@ def installed(home: str, *args: str) -> None:
     done = run(WORLD.beside("package"), "bash", "install.sh", *args, env=env)
     CHECK.assertEqual(done.returncode, 0, done.stdout + done.stderr)
     WORLD.left = {"entry": b""}
+    WORLD.out = done.stdout
     entry = where / ".config/autostart/hash-gordon.desktop"
     if entry.is_file():
         WORLD.left["entry"] = entry.read_bytes()
@@ -1003,3 +1004,45 @@ def database_downloaded_again(_context: Context) -> None:
     made = calls()
     CHECK.assertEqual(made[:2], ["audit update-db", "audit update-db"])
     CHECK.assertTrue(made[2].startswith("audit --no-fetch "), made)
+
+
+APPLICATION = ".local/share/applications/hash-gordon.desktop"
+RUNNING: list[subprocess.Popen[bytes]] = []
+
+
+@then("it is listed in the applications menu of {home}")
+def listed_in_the_menu(_context: Context, home: str) -> None:
+    CHECK.assertIn(b'hash-gordon-tray"\n', (WORLD.beside(home) / APPLICATION).read_bytes())
+
+
+@then("it is not listed in the applications menu of {home}")
+def not_listed_in_the_menu(_context: Context, home: str) -> None:
+    CHECK.assertFalse((WORLD.beside(home) / APPLICATION).exists())
+
+
+@then("it gives the whole path that starts it under {home}")
+def gives_the_whole_path(_context: Context, home: str) -> None:
+    CHECK.assertIn(str(WORLD.beside(home) / ".local/bin/hash-gordon-tray"), WORLD.out)
+
+
+@given("a Snap Firefox under a home named {home}")
+def a_snap_firefox(_context: Context, home: str) -> None:
+    (WORLD.beside(home) / "snap/firefox").mkdir(parents=True)
+
+
+@then("it warns that the browser cannot start the helper")
+def warns_of_the_browser(_context: Context) -> None:
+    CHECK.assertIn("cannot start the helper", WORLD.out)
+
+
+@when("its tray is left running under {home}")
+def left_running(_context: Context, home: str) -> None:
+    # WHY: a program that only waits stands in for the tray, run from where the tray is installed
+    tray = WORLD.beside(home) / ".local/share/hash-gordon/app/hash-gordon-tray"
+    shutil.copy(str(shutil.which("sleep")), tray)
+    RUNNING[:] = [subprocess.Popen([tray, "60"])]
+
+
+@then("the tray left running has stopped")
+def has_stopped(_context: Context) -> None:
+    CHECK.assertIsNotNone(RUNNING[0].wait(timeout=10))
