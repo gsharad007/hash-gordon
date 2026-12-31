@@ -17,7 +17,7 @@ function Add-Item($text, $word) {
 
 $menu.Items.Add('Settings...').Add_Click({ Show-Settings })
 $null = Add-Item 'Open log' 'log'
-$null = Add-Item 'Scan now' 'scan'
+$null = Add-Item 'Scan all downloads' 'scan'
 $pause = Add-Item 'Pause' 'pause'
 $start = Add-Item 'Start at login' 'autostart'
 $quit = $menu.Items.Add('Quit')

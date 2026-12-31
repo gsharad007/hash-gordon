@@ -60,6 +60,11 @@ impl Tracker {
         }
     }
 
+    #[doc = include_str!("../docs/api/tracker_skip.md")]
+    pub fn skip(&mut self, found: &[Stamp]) {
+        self.done.extend(found.iter().map(|stamp| (stamp.path.clone(), stamp.clone())));
+    }
+
     #[doc = include_str!("../docs/api/tracker_checked.md")]
     #[must_use]
     pub fn checked(&self, path: &str) -> Option<&Stamp> {

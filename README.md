@@ -86,9 +86,9 @@ that changes each start. It sets the folders, a publisher's key, the times, and:
 It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden, empty and
 partly downloaded files alone. With no folder chosen it watches the download folder your desktop
 names, else `Downloads`. Subfolders are looked into eight levels down (the setting, or `--depth`; 0
-for none), following no links. A folder watched for the first time has all its files checked, so an
-unpacked archive under `Downloads` gets a record beside each of its files: set the depth to 0 or
-turn records off if that is in the way.
+for none), following no links. Only what arrives or changes while the app is running is checked:
+what a folder already holds is left alone until you choose "Scan all downloads" from the icon's menu.
+`hash-gordon watch --once` checks everything it finds.
 
 Where Windows or the browser marked a file with the address it came from (the `Zone.Identifier`
 stream, or the `user.xdg.origin.url` attribute that Chrome sets), the record shows it without its

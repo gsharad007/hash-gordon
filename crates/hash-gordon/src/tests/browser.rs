@@ -47,6 +47,9 @@ fn the_browser_is_answered_message_by_message() {
     assert!(answers[1].contains("\"word\":\"UNVERIFIED\"") && answers[1].contains("ba7816bf"));
     assert!(answers[1].contains("\"alarm\":false"), "{}", answers[1]);
     assert!(answers[2].contains("not understood"), "{}", answers[2]);
+    let log = fs::read_to_string(folder.path("data/hash-gordon/watch.tsv")).expect("logged");
+    let entry = log.lines().next().expect("one");
+    assert!(entry.contains("\tUNVERIFIED\tba7816bf") && entry.ends_with("app"), "{log}");
     let missing = talk(&folder, &message("{\"type\":\"verify\",\"file\":\"/nonexistent\"}"));
     assert!(missing[0].contains("\"alarm\":true") && missing[0].contains("ERROR"), "{missing:?}");
 }

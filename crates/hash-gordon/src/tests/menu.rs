@@ -99,8 +99,11 @@ fn a_menu_choice_that_does_not_take_is_told() {
 #[test]
 fn it_looks_again_when_nothing_is_heard() {
     let folder = downloads();
+    let arriving = folder.path("in/arrived");
     let done = attended(&folder, |events| {
         std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            std::fs::write(arriving, "abc").expect("arrived");
             std::thread::sleep(Duration::from_millis(300));
             events.send(Event::Quit).expect("sent");
         });

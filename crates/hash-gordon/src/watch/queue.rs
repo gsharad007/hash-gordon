@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use hash_gordon_core::Stamp;
 
@@ -18,6 +19,7 @@ pub(super) struct Queue {
     pub(super) batches: Vec<Batch>,
     pub(super) looked: Option<u64>,
     pub(super) busy: bool,
+    pub(super) known: BTreeSet<PathBuf>,
 }
 
 impl Batch {

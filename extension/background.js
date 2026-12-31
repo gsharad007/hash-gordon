@@ -62,12 +62,30 @@ function answerFor(item) {
     return url ? checkRestarted(item, url) : answerElsewhere(item);
 }
 
+const SLOW = 2000;
+
+function underWay({ filename }) {
+    const title = `Checking: ${baseName(filename)}`;
+    const message = "A large file takes a while.";
+    return browser.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message });
+}
+
+// WHY: silence until a large file has been read looks like nothing is happening
+async function waited(item, asked) {
+    const timer = setTimeout(underWay, SLOW, item);
+    try {
+        return await asked;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 async function check(id) {
     const [item] = await browser.downloads.search({ id });
     if (item) {
         // WHY: the library throws its message itself, which is not an Error that carries one
         const failed = (error) => trouble(item.filename, error.message ?? error);
-        const answer = await answerFor(item).catch(failed);
+        const answer = await waited(item, answerFor(item).catch(failed));
         await show(answer, item);
     }
 }

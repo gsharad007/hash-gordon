@@ -145,7 +145,6 @@ function Edit-Settings {
     if ($ui.form.ShowDialog() -eq 'OK') {
         Save-Choices $path (Get-Choices $ui (Read-Choices $path))
         if ($ui.start.Checked -ne $starts) { Say 'autostart' }
-        Say 'scan'
     }
     $ui.form.Dispose()
 }

@@ -5,6 +5,7 @@ use hash_gordon_core::{Algorithm, Answer, Message, Settings};
 
 use crate::Error;
 use crate::after::{Said, after};
+use crate::watch::log::noted;
 use crate::{Outside, Request, files, plan, verify};
 
 const LARGEST_MESSAGE: usize = 64 << 10;
@@ -70,7 +71,9 @@ fn checked(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Result<Told,
     let settings = plan::load(&history)?;
     let outcome = verify(&request(file, url, &settings), outside.env, outside.fetch)?;
     let sha256 = outcome.file.hex(Algorithm::Sha256);
-    Ok(Told { said: after(outside, (Path::new(file), &outcome), settings.then), sha256 })
+    let said = after(outside, (Path::new(file), &outcome), settings.then);
+    noted(&history, Path::new(file), (said.word, &sha256));
+    Ok(Told { said, sha256 })
 }
 
 struct Told {

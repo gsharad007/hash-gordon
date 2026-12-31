@@ -8,6 +8,7 @@ use std::time::Duration;
 use crate::Error;
 use crate::autostart::text;
 use crate::site::{self, Site};
+use crate::watch::SCAN_ASKED;
 use crate::watch_args::{Watching, watching};
 use crate::{Outside, Report, autostart, files, plan, run};
 
@@ -136,7 +137,8 @@ impl Attendant<'_> {
             Event::Log => (self.open)(&self.log()),
             Event::Pause => self.told(self.flip_pause()),
             Event::Autostart => self.told(self.flip_autostart()),
-            Event::Scan | Event::Quit => {}
+            Event::Scan => self.told(self.ask_for_a_scan()),
+            Event::Quit => {}
         }
     }
 
@@ -149,6 +151,12 @@ impl Attendant<'_> {
         if let Err(why) = done {
             (self.alert)(&format!("ERROR: {why}"));
         }
+    }
+
+    // WHY: the watcher runs between these clicks, and takes what is left beside its history
+    fn ask_for_a_scan(&self) -> Result<(), Error> {
+        let asked = self.desk.history.with_file_name(SCAN_ASKED);
+        files::replace(&asked, "").map_err(Error::at(&asked))
     }
 
     fn flip_pause(&self) -> Result<(), Error> {

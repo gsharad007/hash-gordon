@@ -6,6 +6,10 @@
 
 - On Windows the settings are a window, not a web page. Both show only what most people choose,
   with the rest under Advanced.
+- The app checks only what arrives while it is running. What a folder already holds is left alone
+  until you choose "Scan all downloads".
+- What the browser extension checks is written to the same log, wherever the file was saved.
+- The extension says when a check is taking a while.
 
 ### Fixed
 

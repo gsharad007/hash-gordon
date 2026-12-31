@@ -62,7 +62,7 @@ impl Icon {
     fn actions() -> Vec<MenuItem<Self>> {
         let settings = Self::item("Settings...", Event::Settings);
         let log = Self::item("Open log", Event::Log);
-        vec![settings, log, Self::item("Scan now", Event::Scan), MenuItem::Separator]
+        vec![settings, log, Self::item("Scan all downloads", Event::Scan), MenuItem::Separator]
     }
 
     fn switches(&self) -> [MenuItem<Self>; 2] {
@@ -140,7 +140,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(labels, ["Settings...", "Open log", "Scan now", "Quit"]);
+        assert_eq!(labels, ["Settings...", "Open log", "Scan all downloads", "Quit"]);
         let said: Vec<Event> = heard.try_iter().collect();
         let entries = [Event::Settings, Event::Log, Event::Scan, Event::Pause, Event::Autostart];
         assert_eq!(said, [&entries[..], &[Event::Quit, Event::Settings]].concat());

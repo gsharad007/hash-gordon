@@ -3,7 +3,7 @@ use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use hash_gordon_core::{Moment, Settings, Stamp, Tracker};
+use hash_gordon_core::{Settings, Tracker};
 
 use log::{remembered, trim};
 
@@ -14,10 +14,13 @@ use crate::{Change, Outside, Report, clock, files, plan};
 
 mod check;
 pub(crate) mod folder;
-mod log;
+pub(crate) mod log;
+mod look;
 pub(crate) mod names;
 mod queue;
 mod tell;
+
+pub(crate) const SCAN_ASKED: &str = "scan.now";
 
 struct Watch<'a> {
     wanted: &'a Watching,
@@ -143,26 +146,6 @@ impl<'a> Watch<'a> {
         }
         self.queue.busy = listening && !self.queue.batches.is_empty();
         trim(&self.history.with_file_name("watch.tsv"))
-    }
-
-    // WHY: a walk over every folder between two files of a backlog would cost more than the files
-    fn looked_over(&mut self) {
-        let now = self.running.seconds();
-        let due =
-            self.queue.looked.is_none_or(|then| now.saturating_sub(then) >= self.settings.interval);
-        if due || self.queue.batches.is_empty() {
-            self.queue.looked = Some(now);
-            let ready = self.ready();
-            self.queue.batches.extend(queue::Batch::new(ready));
-        }
-    }
-
-    fn ready(&mut self) -> Vec<Stamp> {
-        let places = places(&self.settings, self.outside.env);
-        self.roots = places.into_iter().map(|(_, folder)| folder).collect();
-        let found = folder::all(self.roots.iter().map(PathBuf::as_path), self.settings.depth);
-        let moment = Moment { now: self.running.seconds(), settle: self.settings.settle };
-        self.tracker.observe(moment, found)
     }
 }
 

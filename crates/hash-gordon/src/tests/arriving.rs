@@ -73,10 +73,13 @@ fn a_chosen_folder_that_is_missing_is_told_once_and_waited_for() {
     let (alerts, rounds) = (RefCell::new(Vec::new()), RefCell::new(0));
     let pause = |_| {
         *rounds.borrow_mut() += 1;
-        if *rounds.borrow() == 3 {
+        if *rounds.borrow() == 2 {
+            std::fs::create_dir_all(folder.path("later")).expect("plugged in");
+        }
+        if *rounds.borrow() == 4 {
             put(&folder, "later/new", "abc");
         }
-        *rounds.borrow() < 6
+        *rounds.borrow() < 9
     };
     let (env, alert) = (env(&folder), |text: &str| alerts.borrow_mut().push(text.to_owned()));
     let history = folder.path("history.tsv");
@@ -111,6 +114,15 @@ fn the_download_folder_the_desktop_names_is_watched() {
     assert!(text.contains("neu"), "{text}");
 }
 
+fn run_rounds(folder: &Desk, pause: &dyn Fn(std::time::Duration) -> bool) -> crate::Report {
+    let (env, alert) = (env(folder), |_: &str| ());
+    let (history, chosen) = (folder.path("history.tsv"), folder.path("in"));
+    let flags = ["--settle", "0", "--interval", "1"];
+    let args = [&["watch", "--history", &history, "--folder", &chosen][..], &flags].concat();
+    let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+    crate::run(&args, &heard(&env, &alert, pause))
+}
+
 // WHY: a first look at a full folder takes long, and the menu and new downloads cannot wait for it
 #[test]
 fn a_long_backlog_is_checked_one_file_at_a_time_and_new_downloads_first() {
@@ -118,7 +130,7 @@ fn a_long_backlog_is_checked_one_file_at_a_time_and_new_downloads_first() {
     for name in ["in/a", "in/b", "in/c", "in/d", "in/e"] {
         put(&folder, name, name);
     }
-    let history = folder.path("history.tsv");
+    put(&folder, "scan.now", "");
     let log = folder.path("watch.tsv");
     let seen = RefCell::new(Vec::new());
     let pause = |_| {
@@ -130,14 +142,36 @@ fn a_long_backlog_is_checked_one_file_at_a_time_and_new_downloads_first() {
         seen.borrow_mut().push(lines);
         seen.borrow().len() < 8
     };
-    let (env, alert) = (env(&folder), |_: &str| ());
-    let (chosen, flags) = (folder.path("in"), ["--settle", "0", "--interval", "1"]);
-    let args = [&["watch", "--history", &history, "--folder", &chosen][..], &flags].concat();
-    let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-    let report = crate::run(&args, &heard(&env, &alert, &pause));
+    let report = run_rounds(&folder, &pause);
     let seen = seen.into_inner();
     assert!(seen.windows(2).all(|two| two[1] <= two[0] + 1), "listened between files: {seen:?}");
     let last = report.text.lines().last().expect("checked");
     assert!(!last.ends_with("new"), "not left to the end: {}", report.text);
     assert_eq!(report.text.lines().count(), 6, "{}", report.text);
+}
+
+// WHY: a folder is full of files nobody just downloaded, and only a person can ask for those
+#[test]
+fn only_what_arrives_is_checked_until_a_scan_of_everything_is_asked_for() {
+    let folder = Desk::new();
+    put(&folder, "in/old.iso", "was there");
+    let rounds = RefCell::new(0);
+    let pause = |_| {
+        let mut rounds = rounds.borrow_mut();
+        *rounds += 1;
+        match *rounds {
+            2 => put(&folder, "in/new.iso", "arrived"),
+            6 => put(&folder, "scan.now", ""),
+            _ => {}
+        }
+        *rounds < 12
+    };
+    let report = run_rounds(&folder, &pause);
+    let checked = |name: &str| report.text.lines().filter(|line| line.ends_with(name)).count();
+    assert_eq!((checked("new.iso"), checked("old.iso")), (2, 1), "{}", report.text);
+    assert!(
+        report.text.lines().next().is_some_and(|line| line.ends_with("new.iso")),
+        "not the old"
+    );
+    assert!(fs::metadata(folder.path("scan.now")).is_err(), "answered once");
 }

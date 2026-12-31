@@ -165,3 +165,11 @@ test("given a download the page made itself, then its address is not sent to the
     const addresses = browser.sent.filter(({ type }) => type === "verify").map(({ url }) => url);
     assert.deepEqual(addresses, [undefined, ITEM.url]);
 });
+
+test("given a check that takes long, then it is said to be under way", async () => {
+    const browser = await world({ helper: "silent", due: true });
+    browser.complete(ITEM);
+    await settled();
+    assert.equal(browser.notified[0].title, "Checking: a.zip");
+    assert.equal(browser.notified.at(-1).title, "ERROR: a.zip");
+});
