@@ -58,23 +58,31 @@ fn clamav((program, args): (&str, &'static [&'static str])) -> Scanner {
 fn ran(scanner: &Scanner, file: &Path) -> Option<Scan> {
     let mut command = Command::new(&scanner.program);
     let command = quiet(&mut command).args(scanner.args).arg(file);
-    came_to(scanner, waits::output(command, SCAN).map(|done| done.status.code()))
+    let ended = waits::output(command, SCAN);
+    let said = |out: &[u8]| String::from_utf8_lossy(out).into_owned();
+    came_to(scanner, ended.map(|done| (done.status.code(), said(&done.stdout))))
 }
 
 // WHY: a scanner that cannot be started is not installed, one that never ends did run
-fn came_to(scanner: &Scanner, ended: io::Result<Option<i32>>) -> Option<Scan> {
+fn came_to(scanner: &Scanner, ended: io::Result<(Option<i32>, String)>) -> Option<Scan> {
     match ended {
-        Ok(code) => Some(judged(scanner, code)),
-        Err(error) if error.kind() == io::ErrorKind::TimedOut => Some(judged(scanner, None)),
+        Ok((code, said)) => Some(judged(scanner, code, &said)),
+        Err(error) if error.kind() == io::ErrorKind::TimedOut => Some(judged(scanner, None, "")),
         Err(_) => None,
     }
 }
 
-fn judged(scanner: &Scanner, code: Option<i32>) -> Scan {
+// WHY: Defender's status for a threat is also its status for a scan that failed
+fn only_failed(said: &str) -> bool {
+    let starts = |start| said.lines().any(|line| line.trim_start().starts_with(start));
+    starts("CmdTool: Failed") && !starts("Threat ")
+}
+
+fn judged(scanner: &Scanner, code: Option<i32>, said: &str) -> Scan {
     let name = scanner.name.to_owned();
     match code {
         Some(0) => Scan::Passed(name),
-        Some(code) if code == scanner.flagged => Scan::Flagged(name),
+        Some(code) if code == scanner.flagged && !only_failed(said) => Scan::Flagged(name),
         _ => Scan::Failed(name),
     }
 }
