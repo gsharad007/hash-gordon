@@ -205,6 +205,7 @@ pub hash_gordon::Request::expect: core::option::Option<std::path::PathBuf>
 pub hash_gordon::Request::file: std::path::PathBuf
 pub hash_gordon::Request::history: core::option::Option<std::path::PathBuf>
 pub hash_gordon::Request::key: core::option::Option<std::path::PathBuf>
+pub hash_gordon::Request::known_as: core::option::Option<std::path::PathBuf>
 pub hash_gordon::Request::name: core::option::Option<std::path::PathBuf>
 pub hash_gordon::Request::online: bool
 pub hash_gordon::Request::signature: core::option::Option<std::path::PathBuf>
