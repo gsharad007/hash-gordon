@@ -9,7 +9,8 @@
 - The app checks only what arrives while it is running. What a folder already holds is left alone
   until you choose "Scan all downloads".
 - What the browser extension checks is written to the same log, wherever the file was saved.
-- The extension says when a check is taking a while.
+- The extension says when a check is taking a while, and lists private downloads until the
+  browser closes, without storing them.
 - The report beside a download names the file once, at the top, and not on every hash line.
 - Report files are hidden, unless you untick "Hide the report files" or ask for one with
   `verify --record`.

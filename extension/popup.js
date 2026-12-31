@@ -43,8 +43,15 @@ function entry(answer) {
     return item;
 }
 
-async function fill() {
+// WHY: there is no background page to ask from a private window
+async function answers() {
     const { recent = [] } = await browser.storage.local.get("recent");
+    const background = await browser.runtime.getBackgroundPage();
+    return [...(background?.unkeptNow() ?? []), ...recent];
+}
+
+async function fill() {
+    const recent = await answers();
     document.getElementById("empty").hidden = recent.length > 0;
     document.getElementById("recent").append(...recent.map(entry));
     await browser.browserAction.setBadgeText({ text: "" });

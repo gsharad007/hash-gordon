@@ -106,3 +106,9 @@ test("given the forget button, then what was remembered is gone", async () => {
     await settled();
     assert.deepEqual(setup.stored, { online: true });
 });
+
+test("given a private download, then the popup lists it first", async () => {
+    const popup = await popupOf(CHANGED, { unkept: [{ ...CHANGED, file: "/f/private.iso" }] });
+    assert.equal(listed(popup).length, 2);
+    assert.ok(texts(listed(popup)[0]).join(" ").includes("/f/private.iso"));
+});

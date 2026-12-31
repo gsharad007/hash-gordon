@@ -17,6 +17,19 @@ function keep(answer) {
     return kept;
 }
 
+// WHY: what a private window downloads is listed until the browser closes, and is never stored
+const unkept = [];
+
+window.unkeptNow = () => unkept;
+
+function listedFor(answer, incognito) {
+    if (!incognito) {
+        return keep(answer);
+    }
+    unkept.unshift(answer);
+    return unkept.splice(KEPT);
+}
+
 async function raiseBadge() {
     await browser.browserAction.setBadgeBackgroundColor({ color: "#c00" });
     await browser.browserAction.setBadgeText({ text: "!" });
@@ -28,9 +41,7 @@ function notice(answer) {
 }
 
 async function show(answer, { incognito }) {
-    if (!incognito) {
-        await keep(answer);
-    }
+    await listedFor(answer, incognito);
     if (answer.alarm) {
         await raiseBadge();
     }

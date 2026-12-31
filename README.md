@@ -161,7 +161,8 @@ older ones are forgotten and count as new if they come again.
 
 Firefox shows the extension nothing from a private window until you allow it: in `about:addons`,
 choose Hash Gordon and set "Run in Private Windows" to Allow. Those downloads are then checked like
-any other, since the file stays on your computer. The extension neither lists nor remembers them.
+any other, since the file stays on your computer. The extension lists them in its popup until the
+browser closes and does not store them.
 The app, when installed, records them.
 
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.

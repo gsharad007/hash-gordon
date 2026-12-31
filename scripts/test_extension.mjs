@@ -80,6 +80,7 @@ test("given a private download, then nothing about it is kept", async () => {
     await settled();
     assert.equal(browser.notified.length, 1);
     assert.equal(browser.stored.recent, undefined);
+    assert.equal(browser.run("unkeptNow()[0].file"), ITEM.filename, "listed until it closes");
 });
 
 test("given a download outside the dropped folder, then it is unchecked, not an alarm", async () => {

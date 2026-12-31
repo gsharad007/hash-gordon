@@ -31,8 +31,8 @@ function backgroundOf(seen, refusal) {
         }
         seen.accepted.push(file);
     };
-    const keepFolder = (entry) => seen.kept.push(entry.name);
-    return { modeNow: () => "a mode", acceptChange, keepFolder };
+    const [keepFolder, unkeptNow] = [(entry) => seen.kept.push(entry.name), () => seen.unkept];
+    return { modeNow: () => "a mode", acceptChange, keepFolder, unkeptNow };
 }
 
 function runtimeOf(seen, { refusal = "", incognito = false }) {
@@ -68,6 +68,7 @@ function loaded(context, names) {
 
 export async function page(script, options = {}) {
     const seen = seenOf(options.stored);
+    seen.unkept = options.unkept ?? [];
     const document = documentOf(seen.named);
     const window = { close: () => (seen.closed = true) };
     const context = vm.createContext({ document, window, browser: browserOf(seen, options) });
