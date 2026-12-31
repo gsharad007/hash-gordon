@@ -19,6 +19,11 @@ class Automation(unittest.TestCase):
         for job in ("fast", "full", "windows", "browser"):
             self.assertEqual(condition(job), FROM_A_FORK, job)
 
+    def test_windows_packages_a_release_before_one_is_tagged(self) -> None:
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        windows = workflow.split("\n  windows:\n")[1].split("\n  browser:\n")[0]
+        self.assertIn("run: scripts/build-release.sh ci windows .exe", windows)
+
     def test_every_cargo_lockfile_is_watched_for_updates(self) -> None:
         watched = (ROOT / ".github/dependabot.yml").read_text()
         for place in ("/", "/fuzz"):

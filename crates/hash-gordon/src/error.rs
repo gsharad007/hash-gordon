@@ -156,7 +156,7 @@ pub enum Error {
     #[error("the signed data: {0}")]
     SignedData(#[source] io::Error),
     #[doc = include_str!("../docs/errors/nothing_to_watch.md")]
-    #[error("no such folder to watch: give --folder")]
+    #[error("no such folder to watch: check the folders on the settings page, or give --folder")]
     NothingToWatch,
     #[doc = include_str!("../docs/errors/already_watching.md")]
     #[error("a watcher is already running")]

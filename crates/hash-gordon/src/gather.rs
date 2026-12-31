@@ -33,8 +33,8 @@ pub(crate) fn gather(wanted: &Request, fetch: Fetch<'_>) -> Result<Gathered, Err
     let mut lists = found_lists(wanted)?;
     let checked = signing::check(wanted, &mut lists)?;
     let sources = sources((wanted, &name), (&lists, &checked.file), fetch)?;
-    let claim =
-        Claim { name, sources, accept_change: wanted.accept_change, signed: checked.signed };
+    let (name, accept_change, signed) = (known(wanted, name), wanted.accept_change, checked.signed);
+    let claim = Claim { name, sources, accept_change, signed };
     Ok(gathered(wanted, &lists, (claim, checked.file)))
 }
 
@@ -48,6 +48,11 @@ fn name_of(wanted: &Request) -> Result<Name, Error> {
     let chosen = wanted.name.as_deref().or_else(own);
     let name = chosen.and_then(Path::to_str).and_then(Name::new);
     name.ok_or(Error::NoName)
+}
+
+// WHY: lists still name the file as it is called, whatever the history knows it by
+fn known(wanted: &Request, name: Name) -> Name {
+    wanted.known_as.as_deref().and_then(Path::to_str).and_then(Name::new).unwrap_or(name)
 }
 
 fn folder_of(path: &Path) -> &Path {

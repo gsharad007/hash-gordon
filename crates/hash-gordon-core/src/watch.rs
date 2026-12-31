@@ -13,14 +13,16 @@ pub struct Stamp {
     pub modified: u64,
 }
 
-const UNFINISHED: [&str; 5] = [".part", ".crdownload", ".partial", ".tmp", ".download"];
+const UNFINISHED: [&str; 6] = [".part", ".crdownload", ".partial", ".tmp", ".download", ".aria2"];
+// WHY: each is held beside a download under its final name until the whole of it is there
+const BESIDE: [&str; 2] = [".part", ".aria2"];
 
 #[doc = include_str!("../docs/api/unfinished.md")]
 #[must_use]
 pub fn unfinished(name: &str, folder: &BTreeSet<String>) -> bool {
     let lower = name.to_ascii_lowercase();
     let partial = UNFINISHED.iter().any(|ending| lower.ends_with(ending));
-    let awaited = || folder.contains(&[name, ".part"].concat());
+    let awaited = || BESIDE.iter().any(|ending| folder.contains(&[name, ending].concat()));
     name.starts_with('.') || partial || awaited()
 }
 

@@ -1,6 +1,8 @@
+import io
 import unittest
+from unittest import mock
 
-from workspace import Crate, Metadata, crates, libs, reaches, roots, version_of, with_version
+from workspace import Crate, Metadata, crates, libs, main, reaches, roots, version_of, with_version
 
 WORKSPACE = """[workspace]
 members = ["crates/*"]
@@ -124,6 +126,16 @@ RESOLVED: Metadata = {
         ],
     },
 }
+
+
+class Printed(unittest.TestCase):
+    def test_lines_end_without_a_carriage_return_where_the_system_would_add_one(self) -> None:
+        written = io.BytesIO()
+        windows = io.TextIOWrapper(written, newline="\r\n")
+        with mock.patch("sys.stdout", windows), mock.patch("workspace.load", return_value=METADATA):
+            main(["bins"])
+            windows.flush()
+        self.assertEqual(written.getvalue(), b"app\ntool\n")
 
 
 class Reaches(unittest.TestCase):

@@ -34,7 +34,7 @@ fn run(desk: &Desk, args: &[OsString]) -> Report {
 
 fn shown(desk: &Desk, events: SyncSender<Event>) -> Refresh {
     #[cfg(target_os = "linux")]
-    if let Some(refresh) = told(sni::show(desk, events.clone()), &hash_gordon::alert) {
+    if let Some(refresh) = in_a_panel(desk, &events) {
         return refresh;
     }
     if cfg!(windows) {
@@ -44,7 +44,38 @@ fn shown(desk: &Desk, events: SyncSender<Event>) -> Refresh {
     Box::new(move || drop(events.clone()))
 }
 
+#[cfg(target_os = "linux")]
+fn in_a_panel(desk: &Desk, events: &SyncSender<Event>) -> Option<Refresh> {
+    paneled(|waiting| sni::show(desk, events.clone(), waiting), &hash_gordon::alert)
+}
+
+// WHY: at login the panel may start after this, so what finds none says so and then waits for one
+#[cfg(any(target_os = "linux", test))]
+fn paneled<T, E: Display>(show: impl Fn(bool) -> Result<T, E>, alert: &dyn Fn(&str)) -> Option<T> {
+    told(show(false), alert).or_else(|| show(true).ok())
+}
+
 fn told<T>(icon: Result<T, impl Display>, alert: &dyn Fn(&str)) -> Option<T> {
     let say = |error: &_| alert(&format!("no taskbar icon, the watching goes on: {error}"));
     icon.inspect_err(say).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use super::paneled;
+
+    #[test]
+    fn a_panel_that_is_not_there_yet_is_told_of_and_waited_for() {
+        let said = RefCell::new(Vec::new());
+        let alert = |text: &str| said.borrow_mut().push(text.to_owned());
+        let late = |waiting| if waiting { Ok("waiting") } else { Err("no panel") };
+        assert_eq!(paneled(late, &alert), Some("waiting"));
+        assert_eq!(said.borrow().len(), 1, "{:?}", said.borrow());
+        assert_eq!(paneled(|_| Ok::<_, &str>("there"), &alert), Some("there"));
+        assert_eq!(said.borrow().len(), 1, "nothing to tell");
+        assert_eq!(paneled(|_| Err::<(), _>("no bus"), &alert), None);
+        assert_eq!(said.borrow().len(), 2, "told once");
+    }
 }

@@ -5,13 +5,19 @@ setup=${1:?the setup program to check}
 export MSYS2_ARG_CONV_EXCL='*'
 run=()
 home=${LOCALAPPDATA:-}
+roaming=${APPDATA:-}
 if command -v wine > /dev/null; then
   run=(wine)
   wineboot -i > /dev/null 2>&1
   home=$(winepath -u "$(wine cmd /c 'echo %LOCALAPPDATA%' 2> /dev/null | tr -d '\r')")
+  roaming=$(winepath -u "$(wine cmd /c 'echo %APPDATA%' 2> /dev/null | tr -d '\r')")
 fi
 installed="$home/Programs/Hash Gordon"
-command -v cygpath > /dev/null && installed=$(cygpath -u "$installed")
+shortcut="$roaming/Microsoft/Windows/Start Menu/Programs/Hash Gordon.lnk"
+if command -v cygpath > /dev/null; then
+  installed=$(cygpath -u "$installed")
+  shortcut=$(cygpath -u "$shortcut")
+fi
 CURRENT='HKCU\Software\Microsoft\Windows\CurrentVersion'
 START="$CURRENT\\Run"
 LISTED="$CURRENT\\Uninstall\\HashGordon"
@@ -36,11 +42,22 @@ gone() {
   return 1
 }
 
+icon_stays() {
+  local found
+  mkdir -p "$(cygpath -u "$USERPROFILE")/Downloads"
+  "$installed/hash-gordon-tray.exe" > /dev/null 2>&1 &
+  sleep 20
+  found=$(powershell -NoProfile -NonInteractive -Command "\$tray = (Get-Process hash-gordon-tray).Id; @(Get-CimInstance Win32_Process | Where-Object { \$_.ParentProcessId -eq \$tray -and \$_.CommandLine -like '*ContextMenuStrip*' }).Count" | tr -d '\r')
+  taskkill /f /im hash-gordon-tray.exe > /dev/null
+  [ "$found" = 1 ]
+}
+
 "${run[@]}" "$setup" /S /NOSTART || fail "setup ended with $?"
 for program in "${PROGRAMS[@]}"; do
   [ -f "$installed/$program" ] || fail "$program was not installed"
 done
 registered "$HOST" || fail "the browser was not told of the app"
+[ -f "$shortcut" ] || fail "it is not in the Start menu"
 registered "$LISTED" || fail "it is not listed among the installed programs"
 ! registered "$START" /v hash-gordon || fail "/NOSTART still set it to start"
 
@@ -48,8 +65,12 @@ registered "$LISTED" || fail "it is not listed among the installed programs"
 "${run[@]}" "$setup" /S || fail "setup over an installed copy ended with $?"
 registered "$START" /v hash-gordon || fail "it was not set to start"
 
+# WHY: wine has no PowerShell, which draws the icon, so only real Windows can show that it stays
+[ ${#run[@]} -gt 0 ] || icon_stays || fail "the taskbar icon's script did not stay running"
+
 "${run[@]}" "$installed/uninstall.exe" /S || fail "uninstall ended with $?"
 gone || fail "the uninstaller left $installed behind"
 ! registered "$HOST" || fail "the browser still knows the app"
+[ ! -f "$shortcut" ] || fail "it is still in the Start menu"
 ! registered "$START" /v hash-gordon || fail "it is still set to start"
 echo "installer: installs, upgrades and uninstalls cleanly"

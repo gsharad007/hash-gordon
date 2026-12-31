@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::Desk as Folder;
-use super::watching::{downloads, ran};
+use super::watching::{downloads, ran, still};
 use crate::{Outside, Report};
 
 pub(super) fn env(folder: &Folder) -> impl Fn(&str) -> Option<OsString> + '_ {
@@ -19,6 +19,15 @@ pub(super) fn env(folder: &Folder) -> impl Fn(&str) -> Option<OsString> + '_ {
 pub(super) fn command(folder: &Folder, args: &[&str]) -> Report {
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     ran(&args, &env(folder), &|_| Ok(None))
+}
+
+// WHY: only what is told and when it waits matter to a test that watches the rounds
+pub(super) fn heard<'a>(
+    env: &'a dyn Fn(&str) -> Option<OsString>,
+    alert: &'a dyn Fn(&str),
+    pause: &'a dyn Fn(std::time::Duration) -> bool,
+) -> Outside<'a> {
+    Outside { env, alert, pause, ..still(env) }
 }
 
 pub(super) fn quoted(text: &str) -> String {
@@ -107,15 +116,7 @@ fn settings_damaged_while_watching_are_told_once() {
         put(&folder, "settings.json", "junk");
         *rounds.borrow() < 4
     };
-    let outside = Outside {
-        env: &env(&folder),
-        fetch: &|_| Ok(None),
-        alert: &|text| alerts.borrow_mut().push(text.to_owned()),
-        pause: &pause,
-        program: std::path::Path::new("w"),
-        scan: &|_| crate::Scan::Absent,
-        icons: &|_| Ok(String::new()),
-    };
-    assert_eq!(crate::run(&args, &outside).code, 1, "attention");
+    let (env, alert) = (env(&folder), |text: &str| alerts.borrow_mut().push(text.to_owned()));
+    assert_eq!(crate::run(&args, &heard(&env, &alert, &pause)).code, 1, "attention");
     assert_eq!(alerts.borrow().len(), 1, "{:?}", alerts.borrow());
 }

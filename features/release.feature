@@ -58,3 +58,24 @@ Feature: Releasing a version other repos can pin
     When it is installed under a home named plain
     And it is uninstalled under a home named plain
     Then the programs under plain were last asked to "browser remove" and "icons remove"
+
+  Scenario: Installing on Linux puts it in the applications menu and says how to start it
+    Given a package for Linux
+    When it is installed under a home named plain
+    Then it is listed in the applications menu of plain
+    And it gives the whole path that starts it under plain
+    When it is uninstalled under a home named plain
+    Then it is not listed in the applications menu of plain
+
+  Scenario: Installing where the browser is a Snap or Flatpak warns that it cannot reach the app
+    Given a package for Linux
+    And a Snap Firefox under a home named snappy
+    When it is installed under a home named snappy
+    Then it warns that the browser cannot start the helper
+
+  Scenario: Uninstalling on Linux stops what is running
+    Given a package for Linux
+    When it is installed under a home named plain
+    And its tray is left running under plain
+    And it is uninstalled under a home named plain
+    Then the tray left running has stopped

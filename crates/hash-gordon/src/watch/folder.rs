@@ -53,7 +53,8 @@ fn below(entries: &[&DirEntry], depth: u64) -> Vec<Stamp> {
 
 // WHY: what has gone or cannot be asked about is looked at again next time
 fn stamp(entry: &DirEntry) -> Option<Stamp> {
-    let data = entry.metadata().ok().filter(fs::Metadata::is_file)?;
+    // WHY: a browser holds a download's name with an empty file until the whole of it has arrived
+    let data = entry.metadata().ok().filter(|data| data.is_file() && data.len() > 0)?;
     let since = data.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     let path = written(&entry.path());
     Some(Stamp { path, size: data.len(), modified: since.as_secs() })

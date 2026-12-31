@@ -27,6 +27,7 @@ struct Watch<'a> {
     settings: Settings,
     trouble: String,
     running: clock::Stopwatch,
+    roots: Vec<PathBuf>,
 }
 
 fn startable(
@@ -36,7 +37,8 @@ fn startable(
 ) -> Result<Settings, Error> {
     let settings = plan::planned(wanted, history)?;
     let given = wanted.folders.iter().all(|folder| folder.is_dir());
-    let any = !places(&settings, env).is_empty();
+    // WHY: a folder chosen on the settings page may come later, and the page must stay reachable
+    let any = !settings.folders.is_empty() || !places(&settings, env).is_empty();
     (given && any).then_some(settings).ok_or(Error::NothingToWatch)
 }
 
@@ -44,6 +46,8 @@ pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, 
     let history = files::history_place(wanted.history.as_deref(), outside.env)?;
     let settings = startable(wanted, &history, outside.env)?;
     let _alone = alone(&history.with_file_name("watch.lock"))?;
+    // WHY: the menu opens the log, which has to be there before anything is in it
+    files::opened(&history.with_file_name("watch.tsv"))?;
     let tracker = remembered(&history.with_file_name("watch.tsv"))?;
     prepared(&settings, outside);
     Watch::new((wanted, outside), history, (tracker, settings)).rounds()
@@ -80,8 +84,8 @@ impl<'a> Watch<'a> {
         history: PathBuf,
         (tracker, settings): (Tracker, Settings),
     ) -> Self {
-        let (trouble, running) = (String::new(), clock::Stopwatch::start());
-        Self { wanted, outside, history, tracker, settings, trouble, running }
+        let (trouble, running, roots) = (String::new(), clock::Stopwatch::start(), Vec::new());
+        Self { wanted, outside, history, tracker, settings, trouble, running, roots }
     }
 
     fn rounds(&mut self) -> Result<Report, Error> {
@@ -105,12 +109,18 @@ impl<'a> Watch<'a> {
     }
 
     fn replan(&mut self) -> bool {
-        match plan::planned(self.wanted, &self.history) {
+        match self.planned() {
             Ok(settings) => self.settings = settings,
             Err(why) => return self.complain(why.to_string()),
         }
         self.trouble.clear();
         !self.settings.paused
+    }
+
+    fn planned(&self) -> Result<Settings, Error> {
+        let settings = plan::planned(self.wanted, &self.history)?;
+        let there = settings.paused || !places(&settings, self.outside.env).is_empty();
+        there.then_some(settings).ok_or(Error::NothingToWatch)
     }
 
     fn complain(&mut self, why: String) -> bool {
@@ -143,8 +153,8 @@ impl<'a> Watch<'a> {
 
     fn ready(&mut self) -> Vec<Stamp> {
         let places = places(&self.settings, self.outside.env);
-        let folders = places.iter().map(|(_, folder)| folder.as_path());
-        let found = folder::all(folders, self.settings.depth);
+        self.roots = places.into_iter().map(|(_, folder)| folder).collect();
+        let found = folder::all(self.roots.iter().map(PathBuf::as_path), self.settings.depth);
         let moment = Moment { now: self.running.seconds(), settle: self.settings.settle };
         self.tracker.observe(moment, found)
     }

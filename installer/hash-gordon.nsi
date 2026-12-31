@@ -41,6 +41,7 @@ Section "Hash Gordon" SEC_APP
         SetErrorLevel 2
     ${EndIf}
     WriteUninstaller "$INSTDIR\uninstall.exe"
+    CreateShortcut "$SMPROGRAMS\Hash Gordon.lnk" "$INSTDIR\hash-gordon-tray.exe"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Hash Gordon"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
     WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -94,6 +95,7 @@ Section "Uninstall"
     ExecWait '"$INSTDIR\hash-gordon.exe" icons remove'
     DeleteRegValue HKCU "${RUN}" "hash-gordon"
     DeleteRegKey HKCU "${UNINSTALL}"
+    Delete "$SMPROGRAMS\Hash Gordon.lnk"
     Delete "$INSTDIR\hash-gordon.exe"
     Delete "$INSTDIR\hash-gordon-host.exe"
     Delete "$INSTDIR\hash-gordon-watch.exe"

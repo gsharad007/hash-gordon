@@ -63,11 +63,14 @@ async function native(helper, message) {
     return message.type === "status" ? {} : { ...said, file: message.file };
 }
 
-function runtime(helper) {
+function runtime(seen, helper) {
     return {
         onConnect: emitter(),
         getURL: (name) => name,
-        sendNativeMessage: (host, message) => native(helper, message),
+        sendNativeMessage: (host, message) => {
+            seen.sent.push(message);
+            return native(helper, message);
+        },
     };
 }
 
@@ -76,7 +79,7 @@ export function browserOf(seen, helper) {
         storage: { local: local(seen.stored), onChanged: emitter() },
         webRequest: webRequest(seen),
         downloads: downloads(seen),
-        runtime: runtime(helper),
+        runtime: runtime(seen, helper),
         notifications: { create: async (note) => seen.notified.push(note) },
         browserAction: { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {} },
     };

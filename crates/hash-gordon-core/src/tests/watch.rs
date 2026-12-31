@@ -20,6 +20,14 @@ fn partial_hidden_and_awaited_files_are_left_alone() {
 }
 
 #[test]
+fn a_file_aria2_is_still_writing_is_left_alone_with_its_control_file() {
+    let folder: BTreeSet<String> = ["a.iso".to_owned(), "a.iso.aria2".to_owned()].into();
+    assert!(unfinished("a.iso", &folder), "half written under its final name");
+    assert!(unfinished("a.iso.aria2", &folder), "the control file");
+    assert!(!unfinished("b.iso", &folder), "another file");
+}
+
+#[test]
 fn a_file_is_ready_once_after_staying_still() {
     let mut tracker = Tracker::default();
     assert_eq!(tracker.observe(at(100), vec![stamp("a", 1)]), [], "first sight");

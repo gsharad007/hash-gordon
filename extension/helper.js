@@ -28,8 +28,14 @@ async function probeHelper() {
     return helper.present;
 }
 
+// WHY: the app asks only https servers, and a data: address can be longer than it will read
+function asking({ filename, url }) {
+    const message = { type: "verify", file: filename };
+    return url.startsWith("https://") ? { ...message, url } : message;
+}
+
 async function askHelper(item) {
-    const message = { type: "verify", file: item.filename, url: item.url };
+    const message = asking(item);
     try {
         return await inTime(browser.runtime.sendNativeMessage(HOST, message), VERIFY_WAIT);
     } catch (error) {
