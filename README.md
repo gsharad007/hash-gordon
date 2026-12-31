@@ -106,7 +106,7 @@ put its icon, a notification says so, the watching goes on, and the icon appears
 The background app and the extension write one record file next to each download, named for the
 answer: `app.iso.hg-verified`, `.hg-matched` (also for `CORROBORATED`), `.hg-unverified` or
 `.hg-failed`. It holds the time, what each source and the antivirus said, and every hash in the
-`SHA256 (app.iso) = ...` form that checksum tools read. `verify` writes one with `--record`.
+`SHA256 = ...` form. `verify` writes one with `--record`.
 
 ```bash
 target/release/hash-gordon icons install

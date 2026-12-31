@@ -41,7 +41,7 @@ fn a_record_is_comments_and_hashes_that_read_back() {
     let text = noted(&["source x: DIFFERS\n".to_owned()]);
     assert!(text.starts_with("# Hash Gordon record of a b\n# status: FAILED - "), "{text}");
     assert!(text.contains("# checked: 1970-01-01 00:00:00 UTC\n# source x: DIFFERS\n"));
-    assert!(text.contains("SHA256 (a b) = ba7816bf") && text.contains("BLAKE2b (a b) = "));
+    assert!(text.contains("\nSHA256 = ba7816bf") && text.contains("\nBLAKE2b = "));
     assert_eq!(listed(&text, "a b").map(|found| found.len()), Ok(Algorithm::ALL.len()));
 }
 
