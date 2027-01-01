@@ -90,7 +90,9 @@ fn what_is_skipped_is_ready_only_once_it_changes() {
     let mut tracker = Tracker::default();
     tracker.skip(&[stamp(1)]);
     let moment = Moment { now: 9, settle: 0 };
-    assert!(tracker.observe(moment, vec![stamp(1)]).is_empty(), "seen");
+    for look in 0..2 {
+        assert!(tracker.observe(moment, vec![stamp(1)]).is_empty(), "seen, look {look}");
+    }
     assert!(tracker.observe(moment, vec![stamp(2)]).is_empty(), "settling");
     assert_eq!(tracker.observe(moment, vec![stamp(2)]), [stamp(2)], "changed");
 }

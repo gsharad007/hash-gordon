@@ -111,17 +111,15 @@ fn replaced((place, hide): (&Path, bool), text: &str) -> io::Result<()> {
     fs::rename(fresh, place)
 }
 
-// WHY: the attribute Explorer leaves out of a folder unless hidden items are shown
-#[cfg(windows)]
 fn created(place: &Path, hide: bool) -> io::Result<File> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    let attributes = if hide { 2 } else { 0 };
-    File::options().write(true).create_new(true).attributes(attributes).open(place)
-}
-
-#[cfg(not(windows))]
-fn created(place: &Path, _: bool) -> io::Result<File> {
-    File::options().write(true).create_new(true).open(place)
+    let mut wanted = File::options();
+    wanted.write(true).create_new(true);
+    // WHY: the attribute Explorer leaves out of a folder unless hidden items are shown
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::attributes(&mut wanted, if hide { 2 } else { 0 });
+    #[cfg(not(windows))]
+    let _ = hide;
+    wanted.open(place)
 }
 
 #[cfg(test)]
