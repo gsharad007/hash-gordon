@@ -3,7 +3,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use hash_gordon_core::{Mark, Platform, ico, mime_name, mime_package, svg};
+use hash_gordon_core::{
+    Mark, Platform, Status, app_ico, app_svg, ico, mime_name, mime_package, svg,
+};
 
 use crate::Error;
 use crate::autostart::text;
@@ -13,6 +15,12 @@ use crate::waits::{self, QUICK};
 use crate::{Change, files, registry};
 
 type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
+
+const APP_FILE: &str = "hash-gordon.ico";
+
+pub(crate) fn app_place(history: &Path) -> PathBuf {
+    history.with_file_name("icons").join(APP_FILE)
+}
 
 #[doc = include_str!("../docs/api/file_icons.md")]
 pub fn file_icons(change: Change) -> Result<String, Error> {
@@ -42,7 +50,8 @@ fn linux_files(data: &Path) -> Vec<(PathBuf, String)> {
     let drawn = data.join("icons/hicolor/scalable/mimetypes");
     let icon = |mark: Mark| (drawn.join(mime_name(mark) + ".svg"), svg(mark));
     let package = (data.join("mime/packages/hash-gordon.xml"), mime_package());
-    Mark::ALL.map(icon).into_iter().chain([package]).collect()
+    let app = (data.join("icons/hicolor/scalable/apps/hash-gordon.svg"), app_svg(Status::Idle));
+    Mark::ALL.map(icon).into_iter().chain([package, app]).collect()
 }
 
 // WHY: a desktop without these finds the files at its next start
@@ -59,12 +68,23 @@ fn refreshed(data: &Path) {
 fn windows_icons(env: Env<'_>, reg: &Path, change: Change) -> Result<String, Error> {
     let history = files::history_place(None, env)?;
     let folder = history.with_file_name("icons");
+    app_files(&folder, change)?;
     for mark in Mark::ALL {
-        let icon = folder.join(format!("{}.ico", mark.key()));
-        placed(&icon, &ico(mark), change)?;
-        associated(reg, (mark, &icon), change)?;
+        marked(reg, (&folder, mark), change)?;
     }
     Ok(done(change, &folder))
+}
+
+fn marked(reg: &Path, (folder, mark): (&Path, Mark), change: Change) -> Result<(), Error> {
+    let icon = folder.join(format!("{}.ico", mark.key()));
+    placed(&icon, &ico(mark), change)?;
+    associated(reg, (mark, &icon), change)
+}
+
+// WHY: the tray writes the live one itself, so here it is only ever taken away
+fn app_files(folder: &Path, change: Change) -> Result<(), Error> {
+    placed(&folder.join(APP_FILE), &app_ico(Status::Idle), change)?;
+    placed(&folder.join("live.ico"), &[], Change::Remove)
 }
 
 fn placed(place: &Path, content: &[u8], change: Change) -> Result<(), Error> {

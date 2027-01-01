@@ -1,0 +1,1 @@
+assets/hash-gordon.ico the Windows installer needs the icon as a file; drawn by hash-gordon-core, holding pixels only

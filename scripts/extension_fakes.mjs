@@ -79,6 +79,11 @@ function runtime(seen, helper) {
     };
 }
 
+function buttonOf(seen) {
+    const setIcon = async ({ path }) => seen.icons.push(path);
+    return { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {}, setIcon };
+}
+
 export function browserOf(seen, helper) {
     return {
         storage: { local: local(seen.stored), onChanged: emitter() },
@@ -86,7 +91,7 @@ export function browserOf(seen, helper) {
         downloads: downloads(seen),
         runtime: runtime(seen, helper),
         notifications: { create: async (note) => seen.notified.push(note) },
-        browserAction: { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {} },
+        browserAction: buttonOf(seen),
     };
 }
 

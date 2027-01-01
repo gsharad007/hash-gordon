@@ -19,6 +19,9 @@ RequestExecutionLevel user
     nsExec::Exec 'taskkill /f /im hash-gordon-host.exe'
 !macroend
 
+!define MUI_ICON "..\assets\hash-gordon.ico"
+!define MUI_UNICON "..\assets\hash-gordon.ico"
+
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -33,6 +36,7 @@ Section "Hash Gordon" SEC_APP
     File "${BIN}\hash-gordon-host.exe"
     File "${BIN}\hash-gordon-watch.exe"
     File "${BIN}\hash-gordon-tray.exe"
+    File "..\assets\hash-gordon.ico"
     File "..\LICENSE"
     File "..\README.md"
     ExecWait '"$INSTDIR\hash-gordon.exe" browser install' $0
@@ -41,9 +45,10 @@ Section "Hash Gordon" SEC_APP
         SetErrorLevel 2
     ${EndIf}
     WriteUninstaller "$INSTDIR\uninstall.exe"
-    CreateShortcut "$SMPROGRAMS\Hash Gordon.lnk" "$INSTDIR\hash-gordon-tray.exe"
+    CreateShortcut "$SMPROGRAMS\Hash Gordon.lnk" "$INSTDIR\hash-gordon-tray.exe" "" "$INSTDIR\hash-gordon.ico"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Hash Gordon"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
+    WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\hash-gordon.ico"
     WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\uninstall.exe"'
 SectionEnd
 
@@ -101,6 +106,7 @@ Section "Uninstall"
     Delete "$INSTDIR\hash-gordon-watch.exe"
     Delete "$INSTDIR\hash-gordon-tray.exe"
     Delete "$INSTDIR\hash-gordon.xpi"
+    Delete "$INSTDIR\hash-gordon.ico"
     Delete "$INSTDIR\LICENSE"
     Delete "$INSTDIR\README.md"
     Delete "$INSTDIR\uninstall.exe"

@@ -5,6 +5,7 @@ use hash_gordon_core::{Algorithm, Answer, Fault, Message, Settings, Then, Verdic
 
 use crate::Error;
 use crate::after::{Said, after};
+use crate::status::checking;
 use crate::watch::log::noted;
 use crate::{Outcome, Outside, Request, files, plan, verify};
 
@@ -73,6 +74,7 @@ fn checked(file: &str, with: With, outside: &Outside<'_>) -> Result<Told, Error>
     let history = files::history_place(None, outside.env)?;
     let settings = plan::load(&history)?;
     let request = request(file, with, &settings);
+    let _under_way = checking(&history);
     let outcome = verify(&request, outside.env, outside.fetch)?;
     unremembered(&history, (request.expect.is_some(), &outcome))?;
     Ok(finished(outside, (file, &outcome), (&history, settings.then)))

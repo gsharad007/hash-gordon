@@ -22,12 +22,14 @@ const unkept = [];
 
 window.unkeptNow = () => unkept;
 
-function listedFor(answer, incognito) {
-    if (!incognito) {
-        return keep(answer);
+async function listedFor(answer, incognito) {
+    const dated = { ...answer, at: Date.now() };
+    if (incognito) {
+        unkept.unshift(dated);
+        unkept.splice(KEPT);
+    } else {
+        await keep(dated);
     }
-    unkept.unshift(answer);
-    return unkept.splice(KEPT);
 }
 
 async function raiseBadge() {
@@ -42,6 +44,7 @@ function notice(answer) {
 
 async function show(answer, { incognito }) {
     await listedFor(answer, incognito);
+    await showStatus(unkept);
     if (answer.alarm) {
         await raiseBadge();
     }
@@ -91,12 +94,22 @@ async function waited(item, asked) {
     }
 }
 
+async function marked(id, asked) {
+    underCheck.add(id);
+    await showStatus(unkept);
+    try {
+        return await asked;
+    } finally {
+        underCheck.delete(id);
+    }
+}
+
 async function check(id) {
     const [item] = await browser.downloads.search({ id });
     if (item) {
         // WHY: the library throws its message itself, which is not an Error that carries one
         const failed = (error) => trouble(item.filename, error.message ?? error);
-        const answer = await waited(item, answerFor(item).catch(failed));
+        const answer = await marked(id, waited(item, answerFor(item).catch(failed)));
         await show(answer, item);
     }
 }
@@ -147,8 +160,11 @@ async function start() {
     const { again: wanted = true } = await browser.storage.local.get("again");
     again.wanted = wanted;
     await probeHelper();
+    await showStatus(unkept);
     await loadEngine();
     setInterval(probeHelper, PROBE_EVERY);
+    // WHY: an answer stops counting after a day, with nothing else to say so
+    setInterval(() => showStatus(unkept), PROBE_EVERY);
 }
 
 start();

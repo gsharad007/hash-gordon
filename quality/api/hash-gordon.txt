@@ -1,4 +1,6 @@
 pub mod hash_gordon
+pub use hash_gordon::Status
+pub use hash_gordon::app_pixels
 pub enum hash_gordon::Change
 pub hash_gordon::Change::Install
 pub hash_gordon::Change::Remove
@@ -220,8 +222,11 @@ pub fn hash_gordon::antivirus(&std::path::Path) -> hash_gordon::Scan
 pub fn hash_gordon::attend((&hash_gordon::Desk, &std::sync::mpsc::Receiver<hash_gordon::Event>), &[std::ffi::os_str::OsString], (&hash_gordon::Outside<'_>, &hash_gordon::Hooks<'_>)) -> hash_gordon::Report
 pub fn hash_gordon::converse(&mut dyn alloc::io::read::Read, &mut dyn core::io::write::Write, &hash_gordon::Outside<'_>) -> core::io::error::Result<()>
 pub fn hash_gordon::file_icons(hash_gordon::Change) -> core::result::Result<alloc::string::String, hash_gordon::Error>
+pub fn hash_gordon::follow(&std::path::Path, &mut dyn core::ops::function::FnMut(hash_gordon_core::status::Status) -> bool)
 pub fn hash_gordon::host(&[std::ffi::os_str::OsString], &std::path::Path) -> hash_gordon::Report
+pub fn hash_gordon::live_icon(&std::path::Path, hash_gordon_core::status::Status) -> std::path::PathBuf
 pub fn hash_gordon::open(&str)
 pub fn hash_gordon::quiet(&mut std::process::Command) -> &mut std::process::Command
 pub fn hash_gordon::run(&[std::ffi::os_str::OsString], &hash_gordon::Outside<'_>) -> hash_gordon::Report
+pub fn hash_gordon::status(&std::path::Path) -> hash_gordon_core::status::Status
 pub fn hash_gordon::verify(&hash_gordon::Request, &dyn core::ops::function::Fn(&str) -> core::option::Option<std::ffi::os_str::OsString>, &(dyn core::ops::function::Fn(&str) -> core::result::Result<core::option::Option<alloc::string::String>, hash_gordon::Error> + core::marker::Sync)) -> core::result::Result<hash_gordon::Outcome, hash_gordon::Error>

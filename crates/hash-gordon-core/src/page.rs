@@ -1,5 +1,6 @@
 use crate::Records;
 use crate::Settings;
+use crate::{Status, app_svg};
 
 #[doc = include_str!("../docs/api/page.md")]
 #[derive(Clone, Debug)]
@@ -40,7 +41,7 @@ impl Page<'_> {
     #[must_use]
     pub fn html(&self) -> String {
         let said = format!("<p role=\"status\">{}</p>", escaped(self.said));
-        let parts = [HEAD.to_owned(), said, self.form(), self.folders(), self.log()];
+        let parts = [headed(), said, self.form(), self.folders(), self.log()];
         [parts.concat(), "</body></html>".to_owned()].concat()
     }
 
@@ -108,6 +109,14 @@ impl Page<'_> {
         let lines: Vec<String> = self.recent.iter().map(|line| escaped(line)).collect();
         format!("<h2>Recent downloads</h2><pre>{}</pre>", lines.join("\n"))
     }
+}
+
+// WHY: the page is one file, so its tab's icon travels inside it
+fn headed() -> String {
+    let quoted = app_svg(Status::Idle).replace('"', "'").replace('\n', "");
+    let data = quoted.replace('#', "%23").replace('<', "%3C").replace('>', "%3E");
+    let link = format!("<link rel=\"icon\" href=\"data:image/svg+xml,{data}\">");
+    HEAD.replacen("<style>", &[&link, "<style>"].concat(), 1)
 }
 
 fn tick(name: &str, on: bool, text: &str) -> String {

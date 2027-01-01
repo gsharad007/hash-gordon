@@ -2,12 +2,15 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::waits::{self, QUICK};
+use crate::{files, icons};
 
 const SHOW: &str = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; \
         $n = New-Object System.Windows.Forms.NotifyIcon; \
         $i, $t = if ($env:HASH_GORDON_URGENT) { 'Warning', 'Warning' } \
         else { 'Information', 'Info' }; \
-        $n.Icon = [System.Drawing.SystemIcons]::$i; $n.Visible = $true; \
+        $n.Icon = if ($env:HASH_GORDON_ICON -and (Test-Path -LiteralPath $env:HASH_GORDON_ICON)) \
+        { New-Object System.Drawing.Icon($env:HASH_GORDON_ICON) } \
+        else { [System.Drawing.SystemIcons]::$i }; $n.Visible = $true; \
         $n.ShowBalloonTip(10000, 'Hash Gordon', $env:HASH_GORDON_ALERT, $t); \
         Start-Sleep 10; $n.Dispose()";
 
@@ -15,8 +18,16 @@ const SHOW: &str = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing;
 pub fn alert(text: &str) {
     let mut command = notifier(cfg!(windows), text);
     command.stdout(Stdio::null()).stderr(Stdio::null());
+    iconed(&mut command);
     // WHY: a desktop without a notifier still has the log
     drop(shown(command));
+}
+
+fn iconed(command: &mut Command) {
+    let history = files::history_place(None, &|name| std::env::var_os(name));
+    if let Ok(history) = history {
+        command.env("HASH_GORDON_ICON", icons::app_place(&history));
+    }
 }
 
 fn shown(mut command: Command) -> std::io::Result<()> {
@@ -39,7 +50,7 @@ fn note(text: &str) -> Command {
     let plain = text.replace(['<', '>', '&'], " ");
     let mut command = Command::new("notify-send");
     let urgency = if urgent(text) { "--urgency=critical" } else { "--urgency=normal" };
-    command.args([urgency, "--", "Hash Gordon", &plain]);
+    command.args([urgency, "--icon=hash-gordon", "--", "Hash Gordon", &plain]);
     command
 }
 
@@ -56,6 +67,7 @@ fn balloon(text: &str) -> Command {
 #[doc = include_str!("../docs/api/quiet.md")]
 pub fn quiet(command: &mut Command) -> &mut Command {
     command.env_remove("HASH_GORDON_ALERT").env_remove("HASH_GORDON_URGENT");
+    command.env_remove("HASH_GORDON_ICON");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
@@ -110,7 +122,7 @@ mod tests {
     #[test]
     fn linux_is_told_through_notify_send_without_markup() {
         let said = said(&notifier(false, "<b>&x"));
-        assert_eq!(said, "notify-send|--urgency=normal|--|Hash Gordon| b  x");
+        assert_eq!(said, "notify-send|--urgency=normal|--icon=hash-gordon|--|Hash Gordon| b  x");
     }
 
     #[test]

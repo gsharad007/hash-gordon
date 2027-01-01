@@ -7,7 +7,9 @@ mod sni;
 
 use std::ffi::OsString;
 use std::fmt::Display;
+use std::path::PathBuf;
 use std::sync::mpsc::{SyncSender, sync_channel};
+use std::thread;
 
 use hash_gordon::{Desk, Error, Event, Hooks, Outside, Report};
 
@@ -38,10 +40,25 @@ fn shown(desk: &Desk, events: SyncSender<Event>) -> Refresh {
         return refresh;
     }
     if cfg!(windows) {
-        told(script::show(script::command(desk), events.clone()), &hash_gordon::alert);
+        scripted(desk, &events);
     }
     // WHY: with no icon nothing sends, and a closed channel would end the watching
     Box::new(move || drop(events.clone()))
+}
+
+fn scripted(desk: &Desk, events: &SyncSender<Event>) {
+    told(script::show(script::command(desk), events.clone()), &hash_gordon::alert);
+    drawn(desk.history.clone());
+}
+
+// WHY: the script reads the file again when it changes, for as long as the program runs
+fn drawn(history: PathBuf) {
+    thread::spawn(move || {
+        hash_gordon::follow(&history, &mut |status| {
+            drop(hash_gordon::live_icon(&history, status));
+            true
+        });
+    });
 }
 
 #[cfg(target_os = "linux")]

@@ -32,12 +32,13 @@ async function unremember({ file, sha256 }) {
 
 // WHY: another download may have been saved under the same name
 const newer = (asked, found) => (old) =>
-    old.file === asked.file && old.sha256 === asked.sha256 ? found : old;
+    old.file === asked.file && old.sha256 === asked.sha256 ? { ...found, at: old.at } : old;
 
 async function relist(asked, found) {
     unkept.splice(0, unkept.length, ...unkept.map(newer(asked, found)));
     const { recent = [] } = await browser.storage.local.get("recent");
     await browser.storage.local.set({ recent: recent.map(newer(asked, found)) });
+    await showStatus(unkept);
 }
 
 async function keepPasted(asked, found) {
