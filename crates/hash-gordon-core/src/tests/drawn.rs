@@ -12,6 +12,8 @@ fn print(bytes: &[u8]) -> Fingerprint {
 
 // WHY: the pictures were looked at once; these pin every pixel of them
 #[test]
+// WHY: drawing is millions of steps to an interpreter, and holds nothing unsafe
+#[cfg_attr(miri, ignore)]
 fn every_icon_is_drawn_as_it_was() {
     let pinned = [
         (Mark::Verified, "cd387fa76eca067b10261cf13f8ce987a6ed72a5f3ec45019816c2f73ab2f27a"),
@@ -22,6 +24,17 @@ fn every_icon_is_drawn_as_it_was() {
     for (mark, pin) in pinned {
         assert_eq!(print(&ico(mark)).hex(Algorithm::Sha256), pin, "{mark:?}");
     }
+}
+
+// WHY: at 8 pixels some points lie level with a corner, which has to count once
+#[test]
+#[cfg_attr(miri, ignore)]
+fn corners_level_with_a_point_are_counted_once() {
+    let drawn: Vec<u8> = Status::ALL.map(|one| app_pixels(8, one)).concat().concat();
+    assert_eq!(
+        print(&drawn).hex(Algorithm::Sha256),
+        "0386cdc445696b2df7194cd1a511a31282aac9c49735e5c6b5da83ac56bc60d9"
+    );
 }
 
 #[test]
@@ -46,6 +59,8 @@ fn shares_are_made_to_take_about_as_long_as_each_other() {
 }
 
 #[test]
+// WHY: drawing is millions of steps to an interpreter, and holds nothing unsafe
+#[cfg_attr(miri, ignore)]
 fn the_app_icon_is_the_shield_in_the_extension_and_the_windows_file() {
     let extension = [
         (Status::Idle, include_str!("../../../../extension/icon.svg")),
@@ -62,6 +77,8 @@ fn the_app_icon_is_the_shield_in_the_extension_and_the_windows_file() {
 }
 
 #[test]
+// WHY: drawing is millions of steps to an interpreter, and holds nothing unsafe
+#[cfg_attr(miri, ignore)]
 fn the_app_icon_has_a_rimmed_shield_with_a_white_hash() {
     let drawn = app_pixels(32, Status::Idle);
     let at = |x: usize, y: usize| drawn.get(y * 32 + x).copied();

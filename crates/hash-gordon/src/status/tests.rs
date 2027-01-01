@@ -2,7 +2,7 @@ use std::time::SystemTime;
 
 use hash_gordon_core::Status;
 
-use super::{checking, follow, fresh, live_icon, status, tail};
+use super::{STALE, checking, follow, fresh, live_icon, status, tail, young};
 
 #[test]
 fn the_status_follows_the_log_the_marker_and_the_pause() {
@@ -37,6 +37,7 @@ fn an_old_marker_is_a_crash_and_a_long_log_is_read_from_its_end() {
     let later = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(u64::from(u32::MAX));
     assert!(fresh(later), "written after the clock was read");
     assert!(!fresh(SystemTime::UNIX_EPOCH));
+    assert!(!young(STALE), "the limit itself is too old");
     let folder = tempfile::tempdir().expect("a folder");
     let log = folder.path().join("watch.tsv");
     std::fs::write(&log, format!("{}end", "x".repeat(300 << 10))).expect("written");

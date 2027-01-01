@@ -109,7 +109,7 @@ fn opener(windows: bool, target: &str) -> Command {
 mod tests {
     use std::process::Command;
 
-    use super::{notifier, opener, started};
+    use super::{iconed, notifier, opener, started};
 
     fn said(command: &Command) -> String {
         let args = command.get_args().map(|arg| arg.to_string_lossy().into_owned());
@@ -134,6 +134,13 @@ mod tests {
         );
         assert!(said.contains("$env:HASH_GORDON_ALERT") && said.ends_with("|';evil"), "{said}");
         assert_eq!(said.matches("evil").count(), 1, "{said}");
+    }
+
+    #[test]
+    fn a_notice_is_told_where_the_icon_is() {
+        let mut command = Command::new("notify-send");
+        iconed(&mut command);
+        assert!(said(&command).ends_with("icons/hash-gordon.ico"), "{}", said(&command));
     }
 
     #[test]

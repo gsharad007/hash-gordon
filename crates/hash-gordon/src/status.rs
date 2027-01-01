@@ -55,7 +55,11 @@ fn busy(history: &Path) -> bool {
 }
 
 fn fresh(written: SystemTime) -> bool {
-    written.elapsed().map_or(true, |age| age < STALE)
+    written.elapsed().map_or(true, young)
+}
+
+fn young(age: Duration) -> bool {
+    age < STALE
 }
 
 // WHY: a line cut at the start of the tail reads as no record, and is passed over

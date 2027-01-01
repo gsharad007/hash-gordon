@@ -19,15 +19,20 @@ const fn sampled(pixel: i64, sample: i64) -> i64 {
     half_steps.saturating_add(1).saturating_mul(320)
 }
 
-// WHY: whether a ray going right from the point crosses the edge
-const fn crosses(at: Point, from: Point, to: Point) -> bool {
-    if (from.y > at.y) == (to.y > at.y) {
+fn downward(mut ends: [Point; 2]) -> [Point; 2] {
+    ends.sort_by_key(|end| end.y);
+    ends
+}
+
+// WHY: whether a ray going right from the point crosses the edge, taken from its top end down
+fn crosses(at: Point, from: Point, to: Point) -> bool {
+    let [high, low] = downward([from, to]);
+    if (high.y > at.y) == (low.y > at.y) {
         return false;
     }
-    let (rise, run) = (to.y.saturating_sub(from.y), to.x.saturating_sub(from.x));
-    let left = at.x.saturating_sub(from.x).saturating_mul(rise);
-    let edge = at.y.saturating_sub(from.y).saturating_mul(run);
-    if rise > 0 { left < edge } else { left > edge }
+    let (rise, run) = (low.y.saturating_sub(high.y), low.x.saturating_sub(high.x));
+    let left = at.x.saturating_sub(high.x).saturating_mul(rise);
+    left < at.y.saturating_sub(high.y).saturating_mul(run)
 }
 
 fn inside(layer: &Layer, at: Point, side: i64) -> bool {
