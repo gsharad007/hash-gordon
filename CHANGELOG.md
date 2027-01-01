@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
 ### Changed
 
 - Online checking is on by default in the app and the extension: each download's SHA-256 goes to
