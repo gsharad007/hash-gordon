@@ -37,7 +37,7 @@ async function raiseBadge() {
 
 function notice(answer) {
     const title = `${answer.word}: ${baseName(answer.file)}`;
-    return { type: "basic", iconUrl: "icon.svg", title, message: answer.reason };
+    return { title, message: answer.reason };
 }
 
 async function show(answer, { incognito }) {
@@ -45,7 +45,7 @@ async function show(answer, { incognito }) {
     if (answer.alarm) {
         await raiseBadge();
     }
-    await browser.notifications.create(notice(answer));
+    await browser.notifications.create({ type: "basic", iconUrl: "icon.svg", ...notice(answer) });
 }
 
 function whyNot(item) {
