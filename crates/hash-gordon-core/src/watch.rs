@@ -41,6 +41,7 @@ pub struct Tracker {
     waiting: BTreeMap<String, (Stamp, u64)>,
     done: BTreeMap<String, Stamp>,
     failed: BTreeSet<String>,
+    decided: BTreeMap<String, Stamp>,
 }
 
 impl Tracker {
@@ -59,9 +60,24 @@ impl Tracker {
         if record.word == "ERROR" {
             self.failed.insert(record.stamp.path);
         } else {
-            self.failed.remove(&record.stamp.path);
-            self.done.insert(record.stamp.path.clone(), record.stamp);
+            self.answered(&record.word, record.stamp);
         }
+    }
+
+    fn answered(&mut self, word: &str, stamp: Stamp) {
+        self.failed.remove(&stamp.path);
+        if word == "UNVERIFIED" {
+            self.decided.remove(&stamp.path);
+        } else {
+            self.decided.insert(stamp.path.clone(), stamp.clone());
+        }
+        self.done.insert(stamp.path.clone(), stamp);
+    }
+
+    #[doc = include_str!("../docs/api/tracker_decided.md")]
+    #[must_use]
+    pub fn decided(&self, stamp: &Stamp) -> bool {
+        self.decided.get(&stamp.path) == Some(stamp)
     }
 
     #[doc = include_str!("../docs/api/tracker_failed.md")]

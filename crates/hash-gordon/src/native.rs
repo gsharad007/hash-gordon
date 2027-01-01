@@ -1,7 +1,7 @@
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-use hash_gordon_core::{Algorithm, Answer, Message, Settings, Then};
+use hash_gordon_core::{Algorithm, Answer, Fault, Message, Settings, Then, Verdict};
 
 use crate::Error;
 use crate::after::{Said, after};
@@ -72,8 +72,18 @@ fn judged(file: &str, with: With, outside: &Outside<'_>) -> Answer {
 fn checked(file: &str, with: With, outside: &Outside<'_>) -> Result<Told, Error> {
     let history = files::history_place(None, outside.env)?;
     let settings = plan::load(&history)?;
-    let outcome = verify(&request(file, with, &settings), outside.env, outside.fetch)?;
+    let request = request(file, with, &settings);
+    let outcome = verify(&request, outside.env, outside.fetch)?;
+    unremembered(&history, (request.expect.is_some(), &outcome))?;
     Ok(finished(outside, (file, &outcome), (&history, settings.then)))
+}
+
+// WHY: bytes a pasted SHA-256 shows to be wrong must not be what the right ones are held against
+fn unremembered(history: &Path, (pasted, outcome): (bool, &Outcome)) -> Result<(), Error> {
+    if !pasted || outcome.verdict != Verdict::Failed(Fault::Mismatch) {
+        return Ok(());
+    }
+    files::Store::open(history.to_owned())?.forget(&outcome.name, &outcome.file)
 }
 
 fn finished(

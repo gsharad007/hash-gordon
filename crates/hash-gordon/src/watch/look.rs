@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Moment, Stamp};
 
+use super::log::logged;
 use super::{SCAN_ASKED, Watch, folder, queue};
 use crate::clock;
 use crate::places::places;
@@ -31,11 +32,18 @@ impl Watch<'_> {
         self.roots = self.rooted();
         // WHY: the folders count as known from here, so what arrives during the scan is new
         self.noted();
-        let mut found = self.walked(&self.roots);
+        let found = self.walked(&self.roots).into_iter();
         // WHY: what is still being written waits to be still, as any download does
-        found.retain(|stamp| self.still(stamp));
+        let (found, growing): (Vec<_>, Vec<_>) = found.partition(|stamp| self.still(stamp));
         self.tracker.skip(&found);
+        self.unsee(growing);
         self.queue.batches = queue::Batch::new(found).into_iter().collect();
+    }
+
+    // WHY: no file is found empty, so a later look takes these up again, once they are still
+    fn unsee(&mut self, growing: Vec<Stamp>) {
+        let empty = growing.into_iter().map(|stamp| Stamp { size: 0, ..stamp });
+        self.tracker.skip(&empty.collect::<Vec<_>>());
     }
 
     fn rooted(&self) -> Vec<PathBuf> {
@@ -52,12 +60,21 @@ impl Watch<'_> {
 
     // WHY: what a folder already holds was not just downloaded; only a single look takes it all
     fn noted(&mut self) {
+        self.deepened();
         let new = self.roots.iter().filter(|root| !self.covered(root));
         let new: Vec<PathBuf> = new.cloned().collect();
         if !self.wanted.once && !new.is_empty() {
             self.passed_over(&new);
         }
         self.queue.known.extend(new);
+    }
+
+    // WHY: a greater depth reaches files that were there all along, as a new folder would
+    fn deepened(&mut self) {
+        let before = std::mem::replace(&mut self.queue.depth, self.settings.depth);
+        if self.settings.depth > before {
+            self.queue.known.clear();
+        }
     }
 
     // WHY: a folder inside a known one, within the depth looked into, was being watched already
@@ -82,7 +99,17 @@ impl Watch<'_> {
         self.noted();
         let found = self.walked(&self.roots);
         let moment = Moment { now: self.running.seconds(), settle: self.settings.settle };
-        self.tracker.observe(moment, found)
+        let ready = self.tracker.observe(moment, found);
+        self.unanswered(ready)
+    }
+
+    // WHY: the browser may have answered with a pasted SHA-256, which this check would not have
+    fn unanswered(&self, mut ready: Vec<Stamp>) -> Vec<Stamp> {
+        if !ready.is_empty() {
+            let log = logged(&self.history.with_file_name("watch.tsv"));
+            ready.retain(|stamp| !log.decided(stamp));
+        }
+        ready
     }
 }
 

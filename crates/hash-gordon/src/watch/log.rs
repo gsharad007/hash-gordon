@@ -29,6 +29,13 @@ pub(super) fn remembered(log: &Path) -> Result<Tracker, Error> {
     Tracker::read(&kept).map_err(|bad| damaged(bad.0))
 }
 
+// WHY: read and nothing more, for the browser helper may be adding to it this moment
+pub(super) fn logged(log: &Path) -> Tracker {
+    let found = files::bytes_or_empty(log).unwrap_or_default();
+    // WHY: a log that cannot be read holds no answer, and the file is checked
+    Tracker::read(whole(&found).unwrap_or_default()).unwrap_or_default()
+}
+
 // WHY: the torn line is cut off before decoding, for it may end inside a character
 fn whole(log: &[u8]) -> io::Result<&str> {
     let end = log.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at.saturating_add(1));
@@ -72,8 +79,13 @@ pub(crate) fn noted(history: &Path, file: &Path, (word, sha256): (&str, &str)) {
     let stamp = Stamp { path: written(file), size: data.len(), modified };
     let (word, sha256) = (word.to_owned(), sha256.to_owned());
     let line = Record { at: clock::seconds(), word, sha256, stamp }.line();
-    // WHY: the browser still gets its answer when the log cannot be written
-    drop(files::append(&history.with_file_name("watch.tsv"), &line));
+    added(&history.with_file_name("watch.tsv"), &line);
+}
+
+// WHY: the browser still gets its answer when the log fails, and may be all that ever adds to it
+fn added(log: &Path, line: &str) {
+    drop(files::append(log, line));
+    drop(trim(log));
 }
 
 #[cfg(test)]

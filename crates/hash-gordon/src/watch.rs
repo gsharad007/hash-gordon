@@ -137,8 +137,17 @@ impl<'a> Watch<'a> {
         false
     }
 
-    fn round(&mut self, report: &mut Report) -> Result<(), Error> {
+    // WHY: what arrives while not listening is new, though no look may have been taken yet
+    fn listening(&mut self) -> bool {
         let listening = self.replan();
+        if !listening {
+            self.queue.began.get_or_insert_with(clock::seconds);
+        }
+        listening
+    }
+
+    fn round(&mut self, report: &mut Report) -> Result<(), Error> {
+        let listening = self.listening();
         report.code = report.code.max(u8::from(!self.trouble.is_empty()));
         if listening {
             self.looked_over();

@@ -5,7 +5,7 @@ use std::fs;
 use super::Desk;
 use super::desk::{env, heard, put, quoted};
 
-fn run_with(
+pub(super) fn run_with(
     folder: &Desk,
     flags: &[&str],
     pause: &dyn Fn(std::time::Duration) -> bool,
@@ -17,7 +17,10 @@ fn run_with(
     crate::run(&args, &heard(&env, &alert, pause))
 }
 
-fn run_rounds(folder: &Desk, pause: &dyn Fn(std::time::Duration) -> bool) -> crate::Report {
+pub(super) fn run_rounds(
+    folder: &Desk,
+    pause: &dyn Fn(std::time::Duration) -> bool,
+) -> crate::Report {
     let chosen = folder.path("in");
     run_with(folder, &["--folder", &chosen, "--settle", "0", "--interval", "1"], pause)
 }
@@ -98,7 +101,7 @@ fn folders_are_not_walked_again_before_the_time_between_looks_is_up() {
     assert!(last.ends_with("new"), "found only after the backlog: {}", report.text);
 }
 
-fn ancient(folder: &Desk, name: &str) {
+pub(super) fn ancient(folder: &Desk, name: &str) {
     put(folder, name, name);
     let file = fs::File::options().write(true).open(folder.path(name)).expect("opened");
     file.set_modified(std::time::UNIX_EPOCH).expect("dated");

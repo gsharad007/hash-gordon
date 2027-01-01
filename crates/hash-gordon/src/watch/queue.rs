@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use hash_gordon_core::Stamp;
 
 use super::Watch;
-use super::names::real;
+use super::folder;
 use super::tell;
 use crate::{Error, Report};
 
@@ -21,6 +21,7 @@ pub(super) struct Queue {
     pub(super) busy: bool,
     pub(super) known: BTreeSet<PathBuf>,
     pub(super) began: Option<u64>,
+    pub(super) depth: u64,
 }
 
 impl Batch {
@@ -36,7 +37,7 @@ impl Watch<'_> {
     // WHY: one file a turn, so that clicks and new downloads are seen between them
     pub(super) fn next(&mut self, report: &mut Report) -> Result<(), Error> {
         let Some(mut batch) = self.queue.batches.pop() else { return Ok(()) };
-        let there = batch.left.pop().filter(|stamp| real(&stamp.path).exists());
+        let there = batch.left.pop().filter(folder::unchanged);
         if let Some(stamp) = there {
             batch.passed.extend(self.settled((stamp, &batch.paths), report)?);
         }

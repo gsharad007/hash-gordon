@@ -55,6 +55,35 @@ fn the_browser_is_answered_message_by_message() {
 }
 
 #[test]
+fn bytes_a_pasted_sha256_rejects_are_not_remembered() {
+    let folder = downloads();
+    let ask = |expect: &str| {
+        let file = quoted(&folder.path("in/app"));
+        let asked = format!("{{\"type\":\"verify\",\"file\":\"{file}\"{expect}}}");
+        talk(&folder, &message(&asked)).remove(0)
+    };
+    ask("");
+    let wrong = format!(",\"expect\":\"{}\"", "0".repeat(64));
+    assert!(ask(&wrong).contains("FAILED"));
+    fs::write(folder.path("in/app"), "the right bytes").expect("written");
+    let right = ask("");
+    assert!(right.contains("\"word\":\"UNVERIFIED\""), "not held against the rest: {right}");
+}
+
+// WHY: twenty million bytes are too slow to read under Miri
+#[cfg(not(miri))]
+#[test]
+fn the_log_is_kept_small_when_only_the_browser_writes_it() {
+    let folder = downloads();
+    let line = "1\tUNVERIFIED\t-\t1\t1\tsame\n";
+    put(&folder, "data/hash-gordon/watch.tsv", &line.repeat(800_000));
+    let file = quoted(&folder.path("in/app"));
+    talk(&folder, &message(&format!("{{\"type\":\"verify\",\"file\":\"{file}\"}}")));
+    let log = fs::metadata(folder.path("data/hash-gordon/watch.tsv")).expect("logged");
+    assert!(log.len() < 1 << 20, "{}", log.len());
+}
+
+#[test]
 fn an_oversized_or_cut_off_message_ends_the_talk() {
     let folder = Folder::new();
     let huge = [&(1_u32 << 20).to_ne_bytes()[..], b"{}"].concat();

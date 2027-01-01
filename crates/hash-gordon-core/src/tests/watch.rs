@@ -104,3 +104,17 @@ fn a_path_whose_last_line_is_an_error_has_failed() {
     let tracker = Tracker::read(&log).expect("read");
     assert!(tracker.failed("a") && !tracker.failed("b") && !tracker.failed("c"));
 }
+
+#[test]
+fn a_stamp_is_decided_by_an_answer_that_says_more_than_unverified() {
+    let line = |word: &str, path: &str| format!("1\t{word}\t-\t1\t1\t{path}\n");
+    let words = ["MATCHES", "FAILED", "UNVERIFIED", "ERROR"];
+    let log: String = words.iter().map(|word| line(word, word)).collect();
+    let tracker = Tracker::read(&[log, line("UNVERIFIED", "FAILED")].concat()).expect("read");
+    let stamp = |path: &str, size| Stamp { path: path.to_owned(), size, modified: 1 };
+    assert!(tracker.decided(&stamp("MATCHES", 1)), "said");
+    assert!(!tracker.decided(&stamp("MATCHES", 2)), "another file now");
+    for open in ["FAILED", "UNVERIFIED", "ERROR", "none"] {
+        assert!(!tracker.decided(&stamp(open, 1)), "{open}");
+    }
+}
