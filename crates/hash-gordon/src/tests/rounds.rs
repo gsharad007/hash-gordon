@@ -139,7 +139,9 @@ fn folders_that_appear_while_watching_have_their_new_downloads_checked() {
 fn a_check_that_ended_in_an_error_is_tried_again_at_the_next_start() {
     let folder = Desk::new();
     put(&folder, "in/locked.iso", "abc");
-    let line = format!("1\tERROR\t-\t3\t1\t{}\n", folder.path("in/locked.iso"));
+    // WHY: the log holds a path as the walk joins it, with the separator of the system
+    let place = std::path::Path::new(&folder.path("in")).join("locked.iso");
+    let line = format!("1\tERROR\t-\t3\t1\t{}\n", place.display());
     put(&folder, "watch.tsv", &line);
     let rounds = RefCell::new(0);
     let pause = |_| {
