@@ -126,3 +126,16 @@ fn a_key_in_the_settings_verifies_what_is_signed_and_passes_the_rest() {
     assert!(ask("in/signed").contains("\"word\":\"VERIFIED\""), "{}", ask("in/signed"));
     assert!(ask("in/app").contains("\"word\":\"UNVERIFIED\""), "{}", ask("in/app"));
 }
+
+#[test]
+fn a_pasted_sha256_is_checked_against_the_file() {
+    let folder = downloads();
+    let file = quoted(&folder.path("in/app"));
+    let word = |sum: &str| {
+        let verify = format!("{{\"type\":\"verify\",\"file\":\"{file}\",\"expect\":\"{sum}\"}}");
+        talk(&folder, &message(&verify)).remove(0)
+    };
+    let right = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    assert!(word(right).contains("\"word\":\"MATCHES\""), "{}", word(right));
+    assert!(word(&"0".repeat(64)).contains("\"word\":\"FAILED\""));
+}

@@ -30,7 +30,8 @@
       "folder.js",
       "stream.js",
       "again.js",
-      "background.js"
+      "background.js",
+      "pasted.js"
     ]
   },
   "browser_action": {

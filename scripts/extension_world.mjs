@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 import { browserOf, engineOf } from "./extension_fakes.mjs";
 
-const SCRIPTS = ["engine.js", "helper.js", "folder.js", "stream.js", "again.js", "background.js"];
+const SCRIPTS = ["engine.js", "helper.js", "folder.js", "stream.js", "again.js", "background.js", "pasted.js"];
 const BUILT_IN = { AbortSignal, Blob, Response, TextDecoder, Uint8Array };
 
 export const URL_OF = "https://example.org/a.zip";

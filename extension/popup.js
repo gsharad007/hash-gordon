@@ -35,11 +35,40 @@ function offered(answer) {
     return answer.changed && answer.word === "FAILED" ? [acceptButton(answer)] : [];
 }
 
+async function compare(answer, typed) {
+    try {
+        const background = await browser.runtime.getBackgroundPage();
+        return await background.compareWith(answer, typed);
+    } catch (error) {
+        return `Could not check: ${error.message ?? error}`;
+    }
+}
+
+function checkButton(answer, input) {
+    const button = line("button", "Check");
+    button.addEventListener("click", async () => {
+        button.textContent = "Checking...";
+        button.textContent = await compare(answer, input.value);
+    });
+    return button;
+}
+
+// WHY: a file that nothing vouched for can still be held to what its download page says
+function pasting(answer) {
+    const open = answer.word === "UNVERIFIED" || answer.pasted;
+    if (!answer.sha256 || !open) {
+        return [];
+    }
+    const input = line("input", "");
+    input.placeholder = "Paste the SHA-256 from the download page";
+    return [input, checkButton(answer, input)];
+}
+
 function entry(answer) {
     const item = document.createElement("li");
     item.className = answer.alarm ? "alarm" : "";
     item.append(line("strong", answer.word), ` ${answer.file}`, line("small", answer.reason));
-    item.append(...said(answer), ...offered(answer));
+    item.append(...said(answer), ...offered(answer), ...pasting(answer));
     return item;
 }
 

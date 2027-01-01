@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The extension popup takes a SHA-256 pasted from a download page and checks the file against it.
 - On Windows the settings are a window, not a web page. Both show only what most people choose,
   with the rest under Advanced.
 - The app checks only what arrives while it is running. What a folder already holds is left alone

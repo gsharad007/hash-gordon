@@ -163,6 +163,9 @@ Firefox shows the extension nothing from a private window until you allow it: in
 choose Hash Gordon and set "Run in Private Windows" to Allow. Those downloads are then checked like
 any other, since the file stays on your computer. The extension lists them in its popup until the
 browser closes and does not store them.
+
+Where nothing vouched for a file, paste the SHA-256 shown on its download page into the popup to
+check the file against it.
 The app, when installed, records them.
 
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.

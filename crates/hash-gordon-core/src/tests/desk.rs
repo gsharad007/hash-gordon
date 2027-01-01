@@ -113,9 +113,12 @@ fn the_manifest_lets_only_the_extension_start_the_helper() {
 fn browser_messages_are_read_and_answered() {
     let verify = br#"{"type":"verify","file":"/d/a","url":"https://x.org/a"}"#;
     let url = Some("https://x.org/a".to_owned());
-    assert_eq!(Message::parse(verify), Some(Message::Verify { file: "/d/a".to_owned(), url }));
+    assert_eq!(
+        Message::parse(verify),
+        Some(Message::Verify { file: "/d/a".to_owned(), url, expect: None })
+    );
     let plain = br#"{"type":"verify","file":"/d/a","url":"http://x.org/a"}"#;
-    let expected = Message::Verify { file: "/d/a".to_owned(), url: None };
+    let expected = Message::Verify { file: "/d/a".to_owned(), url: None, expect: None };
     assert_eq!(Message::parse(plain), Some(expected), "plain http is not asked");
     assert_eq!(Message::parse(br#"{"type":"status"}"#), Some(Message::Status));
     for bad in [&b"{"[..], b"{}", br#"{"type":"verify"}"#, br#"{"type":"run","file":"x"}"#] {
@@ -164,4 +167,18 @@ proptest! {
         let (_, _, _) = (Settings::parse(&text), Submitted::read(&text), Head::read(&text));
         let (_, _) = (Message::parse(text.as_bytes()), Format::Mozilla.folders(&text, &text));
     }
+}
+
+#[test]
+fn a_pasted_sha256_comes_with_the_request() {
+    let sum = "a".repeat(64);
+    let asked = |text: &str| {
+        let message = format!("{{\"type\":\"verify\",\"file\":\"/d/a\",\"expect\":\"{text}\"}}");
+        match Message::parse(message.as_bytes()) {
+            Some(Message::Verify { expect, .. }) => expect,
+            _ => None,
+        }
+    };
+    assert_eq!(asked(&sum), Some(sum.clone()));
+    assert_eq!(asked("short"), None);
 }

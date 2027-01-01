@@ -24,6 +24,13 @@ function documentOf(named) {
     return Object.assign(new Element("document"), { getElementById, createElement });
 }
 
+function comparing(seen) {
+    return async (answer, typed) => {
+        seen.pasted.push(typed);
+        return "MATCHES: same";
+    };
+}
+
 function backgroundOf(seen, refusal) {
     const acceptChange = async (file) => {
         if (refusal) {
@@ -32,7 +39,7 @@ function backgroundOf(seen, refusal) {
         seen.accepted.push(file);
     };
     const [keepFolder, unkeptNow] = [(entry) => seen.kept.push(entry.name), () => seen.unkept];
-    return { modeNow: () => "a mode", acceptChange, keepFolder, unkeptNow };
+    return { modeNow: () => "a mode", acceptChange, keepFolder, unkeptNow, compareWith: comparing(seen) };
 }
 
 function runtimeOf(seen, { refusal = "", incognito = false }) {
@@ -56,7 +63,7 @@ function browserOf(seen, options) {
 
 function seenOf(stored) {
     const seen = { stored: { ...stored }, named: {}, badge: [], tabs: [], ports: [] };
-    return Object.assign(seen, { accepted: [], kept: [], closed: false });
+    return Object.assign(seen, { accepted: [], kept: [], pasted: [], closed: false });
 }
 
 function loaded(context, names) {

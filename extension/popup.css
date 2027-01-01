@@ -41,6 +41,11 @@ body.page {
     text-align: center;
 }
 
+input:not([type]) {
+    display: block;
+    width: 100%;
+}
+
 label {
     display: block;
     margin: 0.8rem 0;

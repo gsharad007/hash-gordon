@@ -64,3 +64,33 @@ test("given a folder too full to look through, then the file is unchecked", asyn
     await settled();
     assert.match(browser.stored.recent[0].reason, /holds too much/);
 });
+
+const SUM = "a".repeat(64);
+const SEEN = { file: "/f/os.iso", word: "UNVERIFIED", reason: "r", sha256: SUM, sources: [] };
+
+async function pasted(typed, options = {}) {
+    const browser = await world({ stored: { recent: [SEEN] }, ...options });
+    const said = await browser.run("compareWith")(SEEN, typed);
+    return { browser, said, listed: browser.stored.recent[0].word };
+}
+
+test("given the published SHA-256 pasted, then the file is marked as matching", async () => {
+    const { said, listed } = await pasted(` ${SUM.toUpperCase()} `);
+    assert.deepEqual([said.split(":")[0], listed], ["MATCHES", "MATCHES"]);
+});
+
+test("given another SHA-256 pasted, then the file fails", async () => {
+    const { listed } = await pasted("b".repeat(64));
+    assert.equal(listed, "FAILED");
+});
+
+test("given something that is no SHA-256, then nothing changes", async () => {
+    const { said, listed } = await pasted("abc");
+    assert.match(said, /not a SHA-256/);
+    assert.equal(listed, "UNVERIFIED");
+});
+
+test("given the app, then it is asked to check against what was pasted", async () => {
+    const { browser } = await pasted(SUM, { helper: true });
+    assert.equal(browser.sent.at(-1).expect, SUM);
+});

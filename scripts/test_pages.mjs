@@ -112,3 +112,12 @@ test("given a private download, then the popup lists it first", async () => {
     assert.equal(listed(popup).length, 2);
     assert.ok(texts(listed(popup)[0]).join(" ").includes("/f/private.iso"));
 });
+
+test("given an unverified file, when a SHA-256 is pasted, then the answer is shown", async () => {
+    const seen = { ...CHANGED, word: "UNVERIFIED", changed: false, alarm: false, sha256: "ab" };
+    const popup = await popupOf(seen);
+    const [input, button] = listed(popup)[0].children.slice(-2);
+    input.value = "typed";
+    await button.heard.click();
+    assert.deepEqual([popup.pasted, button.textContent], [["typed"], "MATCHES: same"]);
+});
