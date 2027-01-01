@@ -32,5 +32,5 @@ document.getElementById("forget").addEventListener("click", () => {
     browser.storage.local.remove(["history", "names", "recent"]);
 });
 box("again", true);
-box("online", false);
+box("online", true);
 showMode();

@@ -173,6 +173,7 @@ fn where_a_download_came_from_is_noted_and_asked_only_online() {
     let desk = downloads();
     let address = "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz?t=secret";
     xattr::set(desk.path("in/app"), "user.xdg.origin.url", address.as_bytes()).expect("marked");
+    fs::write(desk.path("settings.json"), "{\"online\":false}").expect("chosen");
     watched(&desk, &Scan::Absent);
     let record = read(&desk, &report("unverified"));
     assert!(

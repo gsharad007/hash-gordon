@@ -91,12 +91,12 @@ test("given a file is dropped, then nothing is kept", async () => {
     assert.deepEqual(await dropping({ isDirectory: false, name: "a.zip" }), [[], 0]);
 });
 
-test("given nothing set, then downloading again is on and asking online is off", async () => {
+test("given nothing set, then downloading again and asking online are both on", async () => {
     const setup = await page("setup.js");
-    assert.deepEqual([setup.named.again.checked, setup.named.online.checked], [true, false]);
-    setup.named.online.checked = true;
+    assert.deepEqual([setup.named.again.checked, setup.named.online.checked], [true, true]);
+    setup.named.online.checked = false;
     await setup.named.online.heard.change();
-    assert.equal(setup.stored.online, true);
+    assert.equal(setup.stored.online, false);
 });
 
 test("given the forget button, then what was remembered is gone", async () => {

@@ -20,11 +20,12 @@ pub(super) fn chosen() -> Settings {
 }
 
 #[test]
-fn settings_read_back_and_start_quiet() {
+fn settings_read_back_and_start_with_online_checks_on() {
     assert_eq!(Settings::parse(&chosen().to_text()), Some(chosen()), "reads back");
     assert_eq!(Settings::parse("{}"), Some(Settings::default()), "empty");
     let plain = Settings::default();
-    assert!(!plain.online && !plain.detect && !plain.paused, "nothing on unasked");
+    assert!(plain.online, "asking the sources is what the app is for");
+    assert!(!plain.detect && !plain.paused, "nothing else on unasked");
     assert_eq!((plain.interval, plain.settle), (5, 30), "times");
     assert_eq!(Settings::parse(&plain.to_text()), Some(plain), "no key reads back");
 }

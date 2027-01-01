@@ -4,6 +4,9 @@
 
 ### Changed
 
+- Online checking is on by default in the app and the extension: each download's SHA-256 goes to
+  CIRCL, deps.dev and Software Heritage, and its server is asked for checksums. Settings already
+  saved with it off stay off.
 - The extension popup takes a SHA-256 pasted from a download page and checks the file against it.
 - On Windows the settings are a window, not a web page. Both show only what most people choose,
   with the rest under Advanced.

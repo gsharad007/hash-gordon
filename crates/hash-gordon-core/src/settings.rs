@@ -46,7 +46,7 @@ pub struct Then {
 impl Default for Settings {
     fn default() -> Self {
         let (folders, key) = (Vec::new(), None);
-        let (detect, online, paused) = (false, false, false);
+        let (detect, online, paused) = (false, true, false);
         let record = Records { keep: true, hide: true };
         let then = Then { record, scan: true, passes: true };
         let (interval, settle, depth) = (5, 30, 8);

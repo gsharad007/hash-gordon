@@ -174,3 +174,11 @@ test("given a check that takes long, then it is said to be under way", async () 
     assert.equal(browser.notified[0].title, "Checking: a.zip");
     assert.equal(browser.notified.at(-1).title, "ERROR: a.zip");
 });
+
+test("given no choice made, then online services are asked", async () => {
+    const browser = await world();
+    browser.drop(folderOf("Downloads", { "a.zip": blobOf("abcd") }));
+    browser.complete(ITEM);
+    await settled();
+    assert.notEqual(browser.asked.signal, null);
+});

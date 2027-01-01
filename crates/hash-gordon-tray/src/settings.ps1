@@ -2,7 +2,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 function Read-Choices($path) {
-    $choices = [pscustomobject]@{ folders = @(); online = $false; passes = $true; detect = $false
+    $choices = [pscustomobject]@{ folders = @(); online = $true; passes = $true; detect = $false
         record = $true; hide = $true; scan = $true; key = $null; paused = $false }
     if (Test-Path -LiteralPath $path) {
         $kept = [IO.File]::ReadAllText($path) | ConvertFrom-Json

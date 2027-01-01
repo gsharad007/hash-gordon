@@ -49,7 +49,7 @@ impl Submitted {
         // WHY: a box that is not ticked is not sent at all
         let record = Records { keep: false, hide: false };
         let then = Then { record, scan: false, passes: false };
-        let settings = Settings { then, ..Settings::default() };
+        let settings = Settings { online: false, then, ..Settings::default() };
         let mut submitted = Self { settings, autostart: false };
         let pairs = decoded(body)?;
         let all = pairs.iter().all(|(name, value)| submitted.set(name, value).is_some());

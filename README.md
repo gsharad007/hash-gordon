@@ -35,7 +35,8 @@ Any source that gives a different hash fails the file. Only a signature verifies
 A file that CIRCL knows as malicious gets a separate `MALWARE INDICATOR` line and exit 1, whatever
 the answer. An error exits 3. MD5 and SHA-1 can fail a file but never confirm one.
 
-Nothing is sent anywhere without `--online`. With it, CIRCL, deps.dev and Software Heritage get the
+The app and the extension ask online unless you turn that off; `verify` asks only with `--online`.
+When asking, CIRCL, deps.dev and Software Heritage get the
 file's SHA-256 and, with
 `--url`, the download's server is asked about the file. Servers are reached with `curl` over HTTPS,
 at public internet addresses only, and OpenPGP needs GnuPG. An address with a user name or password
@@ -80,7 +81,7 @@ that changes each start. It sets the folders, a publisher's key, the times, and:
   settings, and the Telegram, JDownloader and Steam folders under `Downloads`.
   `hash-gordon detect` lists what it finds.
 - **Check files online** (`--online`): sends each download's SHA-256 to the three above, and asks the server it came
-  from. Off unless you turn it on. Software Heritage answers about 120 anonymous questions an hour,
+  from. On unless you turn it off. Software Heritage answers about 120 anonymous questions an hour,
   and shows as unavailable past that.
 
 It looks every 5 seconds and checks a file once it has not changed for 30, leaving hidden, empty and
@@ -169,7 +170,7 @@ check the file against it.
 The app, when installed, records them.
 
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.
-It asks nothing online until you turn that on. To try it from a clone:
+It asks online unless you turn that off on its setup page. To try it from a clone:
 
 ```bash
 scripts/setup-wasm.sh

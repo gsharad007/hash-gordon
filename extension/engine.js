@@ -117,7 +117,7 @@ function acceptChange(file) {
 }
 
 async function judged(check, item) {
-    const { online = false } = await browser.storage.local.get("online");
+    const { online = true } = await browser.storage.local.get("online");
     if (online) {
         await askOnline(check, item.url);
     }

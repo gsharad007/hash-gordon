@@ -8,7 +8,7 @@ fn a_form_decodes_and_fills_the_settings() {
     assert_eq!(read.settings.folders, ["/a", "/b"]);
     assert_eq!((read.settings.key, read.settings.interval, read.settings.settle), (None, 7, 0));
     assert!(read.settings.detect && read.autostart, "ticked");
-    assert!(!read.settings.online && !read.settings.paused, "not ticked");
+    assert!(!read.settings.online && !read.settings.paused, "unticked stays off");
     let all = Submitted::read("online=on&paused=on&key=%2Fk").expect("well formed");
     assert!(all.settings.online && all.settings.paused && !all.autostart, "ticked");
     let then = |body: &str| {
