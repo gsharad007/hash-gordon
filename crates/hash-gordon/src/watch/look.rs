@@ -71,7 +71,7 @@ impl Watch<'_> {
     fn passed_over(&mut self, new: &[PathBuf]) {
         let began = self.queue.began;
         let mut found = self.walked(new);
-        found.retain(|stamp| began.is_none_or(|began| stamp.modified < began));
+        found.retain(|stamp| held_before(stamp.modified, began));
         found.retain(|stamp| !self.tracker.failed(&stamp.path));
         self.tracker.skip(&found);
         self.queue.began.get_or_insert_with(clock::seconds);
@@ -83,5 +83,22 @@ impl Watch<'_> {
         let found = self.walked(&self.roots);
         let moment = Moment { now: self.running.seconds(), settle: self.settings.settle };
         self.tracker.observe(moment, found)
+    }
+}
+
+// WHY: at the first look all of it was there before, and later only what has not changed since
+fn held_before(modified: u64, began: Option<u64>) -> bool {
+    began.is_none_or(|began| modified < began)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::held_before;
+
+    #[test]
+    fn only_what_is_older_than_the_first_look_counts_as_held_before_it() {
+        assert!(held_before(9, None), "the first look");
+        assert!(held_before(8, Some(9)));
+        assert!(!held_before(9, Some(9)) && !held_before(10, Some(9)));
     }
 }

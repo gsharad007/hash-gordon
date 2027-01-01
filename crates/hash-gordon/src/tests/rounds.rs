@@ -98,25 +98,41 @@ fn folders_are_not_walked_again_before_the_time_between_looks_is_up() {
     assert!(last.ends_with("new"), "found only after the backlog: {}", report.text);
 }
 
+fn ancient(folder: &Desk, name: &str) {
+    put(folder, name, name);
+    let file = fs::File::options().write(true).open(folder.path(name)).expect("opened");
+    file.set_modified(std::time::UNIX_EPOCH).expect("dated");
+}
+
+fn chosen(folder: &Desk, names: &[&str]) {
+    let listed = names.iter().map(|name| format!("\"{}\"", quoted(&folder.path(name))));
+    let listed: Vec<String> = listed.collect();
+    put(folder, "settings.json", &format!("{{\"folders\":[{}]}}", listed.join(",")));
+}
+
 // WHY: an app makes its folder with its first download, and that folder was not there before it
 #[test]
-fn a_folder_that_appears_while_watching_has_its_new_download_checked() {
+fn folders_that_appear_while_watching_have_their_new_downloads_checked() {
     let folder = Desk::new();
     put(&folder, "in/old.iso", "was there");
-    let chosen = [quoted(&folder.path("in")), quoted(&folder.path("in/app"))];
-    let settings = format!("{{\"folders\":[\"{}\",\"{}\"]}}", chosen[0], chosen[1]);
-    put(&folder, "settings.json", &settings);
+    chosen(&folder, &["in", "in/app", "other"]);
     let rounds = RefCell::new(0);
     let pause = |_| {
         *rounds.borrow_mut() += 1;
         if *rounds.borrow() == 1 {
             std::thread::sleep(std::time::Duration::from_millis(1100));
             put(&folder, "in/app/first.iso", "arrived");
+            ancient(&folder, "in/app/kept-date.iso");
+            put(&folder, "other/fresh.iso", "arrived");
+            ancient(&folder, "other/held.iso");
         }
         *rounds.borrow() < 6
     };
     let text = run_with(&folder, &["--settle", "0", "--interval", "1"], &pause).text;
-    assert!(text.contains("first.iso") && !text.contains("old.iso"), "{text}");
+    for name in ["first.iso", "kept-date.iso", "fresh.iso"] {
+        assert!(text.contains(name), "{name}: {text}");
+    }
+    assert!(!text.contains("old.iso") && !text.contains("held.iso"), "{text}");
 }
 
 #[test]
@@ -138,9 +154,7 @@ fn a_check_that_ended_in_an_error_is_tried_again_at_the_next_start() {
 #[test]
 fn a_scan_of_everything_leaves_what_is_still_being_written_to_settle() {
     let folder = Desk::new();
-    put(&folder, "in/old.iso", "was there");
-    let old = fs::File::options().write(true).open(folder.path("in/old.iso")).expect("opened");
-    old.set_modified(std::time::UNIX_EPOCH).expect("dated");
+    ancient(&folder, "in/old.iso");
     let rounds = RefCell::new(0);
     let pause = |_| {
         *rounds.borrow_mut() += 1;
