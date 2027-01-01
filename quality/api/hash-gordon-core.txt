@@ -111,6 +111,7 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Mark
 pub enum hash_gordon_core::Message
 pub hash_gordon_core::Message::Status
 pub hash_gordon_core::Message::Verify
+pub hash_gordon_core::Message::Verify::expect: core::option::Option<alloc::string::String>
 pub hash_gordon_core::Message::Verify::file: alloc::string::String
 pub hash_gordon_core::Message::Verify::url: core::option::Option<alloc::string::String>
 impl hash_gordon_core::Message
@@ -544,6 +545,7 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Then
 pub struct hash_gordon_core::Tracker
 impl hash_gordon_core::Tracker
 pub fn hash_gordon_core::Tracker::checked(&self, &str) -> core::option::Option<&hash_gordon_core::Stamp>
+pub fn hash_gordon_core::Tracker::failed(&self, &str) -> bool
 pub fn hash_gordon_core::Tracker::observe(&mut self, hash_gordon_core::Moment, alloc::vec::Vec<hash_gordon_core::Stamp>) -> alloc::vec::Vec<hash_gordon_core::Stamp>
 pub fn hash_gordon_core::Tracker::read(&str) -> core::result::Result<Self, hash_gordon_core::BadLine>
 pub fn hash_gordon_core::Tracker::skip(&mut self, &[hash_gordon_core::Stamp])

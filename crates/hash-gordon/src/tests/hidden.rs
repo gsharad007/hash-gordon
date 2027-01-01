@@ -14,12 +14,12 @@ fn a_report_is_hidden_unless_it_is_asked_to_be_seen() {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt as _;
-        let kept = fs::metadata(desk.path("in/app.hg-unverified")).expect("kept");
+        let kept = fs::metadata(desk.path(&report("unverified"))).expect("kept");
         assert_eq!(kept.file_attributes() & 2, 2, "hidden");
     }
     let shown = downloads();
     fs::write(shown.path("settings.json"), "{\"hide\":false}").expect("chosen");
     watched(&shown, &Scan::Absent);
     assert!(Path::new(&shown.path("in/app.hg-unverified")).exists(), "seen");
-    assert!(cfg!(windows) || !Path::new(&shown.path(&report("unverified"))).exists(), "once");
+    assert!(!Path::new(&shown.path(&report("unverified"))).exists(), "once");
 }

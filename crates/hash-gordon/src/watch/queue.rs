@@ -20,6 +20,7 @@ pub(super) struct Queue {
     pub(super) looked: Option<u64>,
     pub(super) busy: bool,
     pub(super) known: BTreeSet<PathBuf>,
+    pub(super) began: Option<u64>,
 }
 
 impl Batch {

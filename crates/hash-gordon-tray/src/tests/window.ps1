@@ -12,5 +12,7 @@ $ui.online.Checked = $true
 $ui.problems.Checked = $true
 Save-Choices $path (Get-Choices $ui (Read-Choices $path))
 $ui.form.Close()
+if (Test-Flip $true $false $true) { 'lost: the menu choice is turned back' }
+if (-not (Test-Flip $true $false $false)) { 'lost: the ticked box does nothing' }
 $kept = @((Read-Choices $path).folders)
 if ($kept.Count -eq 1 -and $kept[0] -ceq $folder) { 'kept' } else { 'lost: ' + ($kept -join ';') }

@@ -185,6 +185,7 @@ mod menu;
 mod page;
 mod rechecks;
 mod records;
+mod rounds;
 mod sources;
 mod watching;
 mod web;

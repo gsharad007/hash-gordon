@@ -1,8 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use hash_gordon_core::{Moment, Stamp};
 
 use super::{SCAN_ASKED, Watch, folder, queue};
+use crate::clock;
 use crate::places::places;
 
 impl Watch<'_> {
@@ -30,7 +31,9 @@ impl Watch<'_> {
         self.roots = self.rooted();
         // WHY: the folders count as known from here, so what arrives during the scan is new
         self.noted();
-        let found = self.walked(&self.roots);
+        let mut found = self.walked(&self.roots);
+        // WHY: what is still being written waits to be still, as any download does
+        found.retain(|stamp| self.still(stamp));
         self.tracker.skip(&found);
         self.queue.batches = queue::Batch::new(found).into_iter().collect();
     }
@@ -43,15 +46,35 @@ impl Watch<'_> {
         folder::all(roots.iter().map(PathBuf::as_path), self.settings.depth)
     }
 
+    fn still(&self, stamp: &Stamp) -> bool {
+        clock::seconds().abs_diff(stamp.modified) >= self.settings.settle
+    }
+
     // WHY: what a folder already holds was not just downloaded; only a single look takes it all
     fn noted(&mut self) {
-        let new = self.roots.iter().filter(|root| !self.queue.known.contains(*root));
+        let new = self.roots.iter().filter(|root| !self.covered(root));
         let new: Vec<PathBuf> = new.cloned().collect();
         if !self.wanted.once && !new.is_empty() {
-            let found = self.walked(&new);
-            self.tracker.skip(&found);
+            self.passed_over(&new);
         }
         self.queue.known.extend(new);
+    }
+
+    // WHY: a folder inside a known one, within the depth looked into, was being watched already
+    fn covered(&self, root: &Path) -> bool {
+        let below = |one: &PathBuf| root.strip_prefix(one).map(|rest| rest.components().count());
+        let within = |deep| u64::try_from(deep).is_ok_and(|deep| deep <= self.settings.depth);
+        self.queue.known.iter().any(|one| below(one).is_ok_and(within))
+    }
+
+    // WHY: a folder that appears later may hold what arrived since the first look
+    fn passed_over(&mut self, new: &[PathBuf]) {
+        let began = self.queue.began;
+        let mut found = self.walked(new);
+        found.retain(|stamp| began.is_none_or(|began| stamp.modified < began));
+        found.retain(|stamp| !self.tracker.failed(&stamp.path));
+        self.tracker.skip(&found);
+        self.queue.began.get_or_insert_with(clock::seconds);
     }
 
     fn ready(&mut self) -> Vec<Stamp> {

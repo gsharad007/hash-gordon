@@ -52,7 +52,9 @@ async function take(check, number, response) {
 async function reply(check, number, address) {
     try {
         const signal = AbortSignal.timeout(ONLINE_WAIT);
-        await take(check, number, await fetch(address, { credentials: "omit", signal }));
+        // WHY: what a private window downloads must leave nothing of itself in the cache
+        const asked = { credentials: "omit", cache: "no-store", signal };
+        await take(check, number, await fetch(address, asked));
     } catch (error) {
         check.unanswered(number, error.message);
     }

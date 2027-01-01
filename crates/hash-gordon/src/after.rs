@@ -75,9 +75,9 @@ fn text(file: &Path, outcome: &Outcome, said: &Said) -> String {
     Note { name: &name, word, reason, at, details, file: &outcome.file }.text()
 }
 
-// WHY: a name that starts with a dot is what hides a file everywhere but on Windows
+// WHY: a leading dot hides the file on Linux, and marks it as one to leave alone on Windows too
 fn named(record: String, hide: bool) -> String {
-    if hide && !cfg!(windows) { format!(".{record}") } else { record }
+    if hide { format!(".{record}") } else { record }
 }
 
 // WHY: an earlier answer, or the same one under the other kind of name, would contradict this

@@ -16,18 +16,20 @@ async function compared(answer, expect) {
     return askHelper({ filename: answer.file, url: "", expect });
 }
 
-const newer = (answer) => (old) => (old.file === answer.file ? answer : old);
+// WHY: another download may have been saved under the same name
+const newer = (asked, found) => (old) =>
+    old.file === asked.file && old.sha256 === asked.sha256 ? found : old;
 
-async function relist(answer) {
-    unkept.splice(0, unkept.length, ...unkept.map(newer(answer)));
+async function relist(asked, found) {
+    unkept.splice(0, unkept.length, ...unkept.map(newer(asked, found)));
     const { recent = [] } = await browser.storage.local.get("recent");
-    await browser.storage.local.set({ recent: recent.map(newer(answer)) });
+    await browser.storage.local.set({ recent: recent.map(newer(asked, found)) });
 }
 
-async function keepPasted(found) {
+async function keepPasted(asked, found) {
     // WHY: a mistyped one has to be open to another try
     const kept = { ...found, pasted: true };
-    listed = listed.then(() => relist(kept)).catch(() => {});
+    listed = listed.then(() => relist(asked, kept)).catch(() => {});
     await listed;
 }
 
@@ -37,6 +39,6 @@ window.compareWith = async (answer, typed) => {
         return "That is not a SHA-256, which has 64 letters and digits.";
     }
     const found = await compared(answer, expect);
-    await (found.word === "ERROR" ? null : keepPasted(found));
+    await (found.word === "ERROR" ? null : keepPasted(answer, found));
     return `${found.word}: ${found.reason}`;
 };

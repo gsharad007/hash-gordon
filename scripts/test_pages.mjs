@@ -121,3 +121,22 @@ test("given an unverified file, when a SHA-256 is pasted, then the answer is sho
     await button.heard.click();
     assert.deepEqual([popup.pasted, button.textContent], [["typed"], "MATCHES: same"]);
 });
+
+test("given a private window, then nothing there needs the background page", async () => {
+    const seen = { ...CHANGED, sha256: "ab", word: "UNVERIFIED", changed: false, alarm: false };
+    for (const stored of [seen, CHANGED]) {
+        const popup = await popupOf(stored, { incognito: true });
+        const tags = listed(popup)[0].children.map((child) => child.tag);
+        assert.deepEqual([tags.includes("button"), tags.includes("input")], [false, false]);
+    }
+});
+
+test("given a check under way, then it cannot be started again", async () => {
+    const seen = { ...CHANGED, word: "UNVERIFIED", changed: false, alarm: false, sha256: "ab" };
+    const popup = await popupOf(seen);
+    const button = listed(popup)[0].children.at(-1);
+    const clicked = button.heard.click();
+    assert.equal(button.disabled, true);
+    await clicked;
+    assert.equal(button.disabled, false);
+});

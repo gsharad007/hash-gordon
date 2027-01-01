@@ -96,3 +96,11 @@ fn what_is_skipped_is_ready_only_once_it_changes() {
     assert!(tracker.observe(moment, vec![stamp(2)]).is_empty(), "settling");
     assert_eq!(tracker.observe(moment, vec![stamp(2)]), [stamp(2)], "changed");
 }
+
+#[test]
+fn a_path_whose_last_line_is_an_error_has_failed() {
+    let line = |word: &str, path: &str| format!("1\t{word}\t-\t1\t1\t{path}\n");
+    let log = [line("ERROR", "a"), line("ERROR", "b"), line("UNVERIFIED", "b")].concat();
+    let tracker = Tracker::read(&log).expect("read");
+    assert!(tracker.failed("a") && !tracker.failed("b") && !tracker.failed("c"));
+}

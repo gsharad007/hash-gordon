@@ -47,10 +47,8 @@ fn read(desk: &Desk, name: &str) -> String {
     fs::read_to_string(desk.path(name)).unwrap_or_default()
 }
 
-// WHY: Windows hides a file by its attribute, and the rest by its name
 pub(super) fn report(mark: &str) -> String {
-    let dot = if cfg!(windows) { "" } else { "." };
-    format!("in/{dot}app.hg-{mark}")
+    format!("in/.app.hg-{mark}")
 }
 
 const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -124,7 +122,7 @@ fn verify_records_and_scans_only_when_asked() {
     let seen = heard(&args, &Scan::Flagged("av".to_owned()));
     assert_eq!(seen.report.code, 1, "{}", seen.report.text);
     assert!(seen.report.text.ends_with("MALWARE: av did not pass it\n"), "{}", seen.report.text);
-    assert!(Path::new(&desk.path("in/app.hg-failed")).is_file());
+    assert!(Path::new(&desk.path(&report("failed"))).is_file());
     let failed = heard(&args, &Scan::Failed("av".to_owned()));
     assert!(failed.report.text.ends_with("antivirus av: could not scan\n"));
 }
@@ -147,8 +145,7 @@ fn subfolders_are_watched_as_deep_as_set_and_hidden_ones_left_alone() {
     }
     let text = watched(&desk, &Scan::Absent).report.text;
     assert_eq!(text.lines().count(), 2, "app and one/two/file: {text}");
-    let dot = if cfg!(windows) { "" } else { "." };
-    assert!(Path::new(&desk.path(&format!("in/one/two/{dot}file.hg-unverified"))).is_file());
+    assert!(Path::new(&desk.path("in/one/two/.file.hg-unverified")).is_file());
     fs::write(desk.path("in/one/two/new"), "y").expect("written");
     let (folder, history) = (desk.path("in"), desk.path("history.tsv"));
     let shallow = ["watch", "--folder", &folder, "--history", &history, "--settle", "0", "--once"];

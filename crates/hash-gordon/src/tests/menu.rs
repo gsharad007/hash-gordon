@@ -132,3 +132,15 @@ fn asking_for_a_scan_checks_what_was_there_already() {
     });
     assert_eq!(done.report.text.matches("UNVERIFIED").count(), 1, "{}", done.report.text);
 }
+
+// WHY: a scan that waits for the pause to end would otherwise look like a click that did nothing
+#[test]
+fn asking_for_a_scan_while_paused_says_when_it_will_run() {
+    let folder = downloads();
+    let done = attended(&folder, |events| {
+        for one in [Event::Pause, Event::Scan, Event::Quit] {
+            events.send(one).expect("sent");
+        }
+    });
+    assert!(done.alerts.iter().any(|one| one.contains("resume")), "{:?}", done.alerts);
+}

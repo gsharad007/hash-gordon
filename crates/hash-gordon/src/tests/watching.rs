@@ -92,8 +92,7 @@ fn a_download_is_recorded_once_across_restarts() {
         "{:?}",
         first.alerts
     );
-    let dot = if cfg!(windows) { "" } else { "." };
-    let record = desk.path(&format!("in/{dot}app.hg-unverified"));
+    let record = desk.path("in/.app.hg-unverified");
     assert!(Path::new(&record).is_file(), "a record beside it");
     assert_eq!(session.watch(&["--once"]).report.text, "", "already dealt with");
     assert_eq!(log(&desk).lines().count(), 1, "one line");

@@ -16,14 +16,15 @@
 - The extension says when a check is taking a while, and lists private downloads until the
   browser closes, without storing them.
 - The report beside a download names the file once, at the top, and not on every hash line.
-- Report files are hidden, unless you untick "Hide the report files" or ask for one with
-  `verify --record`.
+- Report files are hidden and their names start with a dot, on Windows too, unless you untick
+  "Hide the report files".
 
 ### Fixed
 
 - A first look at a full folder no longer holds back the tray menu or new downloads: files are
   checked one at a time, newest first.
 - Open log works on Windows where no program is set to open the log's kind of file.
+- What the extension asks online is not kept in the browser's cache.
 
 ## [0.1.0] - 2026-12-31
 

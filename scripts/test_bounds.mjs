@@ -94,3 +94,10 @@ test("given the app, then it is asked to check against what was pasted", async (
     const { browser } = await pasted(SUM, { helper: true });
     assert.equal(browser.sent.at(-1).expect, SUM);
 });
+
+test("given an older download of the same name, then a pasted verdict leaves it alone", async () => {
+    const older = { ...SEEN, sha256: "c".repeat(64), word: "VERIFIED" };
+    const { browser } = await pasted("b".repeat(64), { stored: { recent: [SEEN, older] } });
+    const words = browser.stored.recent.map(({ word }) => word);
+    assert.deepEqual(words, ["FAILED", "VERIFIED"]);
+});

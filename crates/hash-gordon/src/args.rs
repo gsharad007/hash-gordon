@@ -29,7 +29,7 @@ verify options:
     --name <name>       look up and remember the file under this name
     --history <path>    where to keep the history
     --accept-change     remember new bytes under a name seen before, and log that
-    --record            write what was found to a record file beside the file
+    --record            write what was found to a hidden record file beside the file
     --scan              have the antivirus scan the file
 exit status: 0 verified by signature, 1 failed or flagged as malicious,
 2 not verified, 3 error
@@ -92,8 +92,7 @@ fn installing(what: &'static str, args: &[OsString]) -> Result<Change, Error> {
 
 fn verifying(args: &[OsString]) -> Result<Command, Error> {
     let has = |flag: &str| args.iter().any(|arg| arg == flag);
-    // WHY: a report asked for by name on the command line is one to be seen
-    let record = Records { keep: has("--record"), hide: false };
+    let record = Records { keep: has("--record"), hide: true };
     let then = Then { record, scan: has("--scan"), passes: false };
     let rest = args.iter().filter(|arg| *arg != "--record" && *arg != "--scan");
     let rest: Vec<OsString> = rest.cloned().collect();

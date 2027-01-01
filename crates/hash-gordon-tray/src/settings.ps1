@@ -25,6 +25,11 @@ function Test-Starts {
     return $null -ne (Get-ItemProperty -ErrorAction SilentlyContinue $run).'hash-gordon'
 }
 
+# WHY: the tray menu can change it while the window is open, and the word only turns it over
+function Test-Flip($wanted, $opened, $now) {
+    return $wanted -ne $opened -and $wanted -ne $now
+}
+
 function New-Control($panel, $kind, $text) {
     $control = New-Object ('System.Windows.Forms.' + $kind)
     $control.Text = $text
@@ -146,7 +151,7 @@ function Edit-Settings {
     $ui = New-SettingsWindow (Read-Choices $path) $starts
     if ($ui.form.ShowDialog() -eq 'OK') {
         Save-Choices $path (Get-Choices $ui (Read-Choices $path))
-        if ($ui.start.Checked -ne $starts) { Say 'autostart' }
+        if (Test-Flip $ui.start.Checked $starts (Test-Starts)) { Say 'autostart' }
     }
     $ui.form.Dispose()
 }

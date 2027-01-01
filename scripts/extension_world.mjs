@@ -58,7 +58,7 @@ function windowed(globals) {
 
 function contextOf(seen, { helper = false, failing = false, reply = "", due = false }) {
     const fetch = async (address, options) => {
-        seen.asked.signal = options.signal;
+        Object.assign(seen.asked, { signal: options.signal, cache: options.cache });
         return new Response(reply);
     };
     const [browser, wasm_bindgen] = [browserOf(seen, helper), engineOf(seen, failing)];

@@ -105,9 +105,10 @@ put its icon, a notification says so, the watching goes on, and the icon appears
 ## What is left beside each download
 
 The background app and the extension write one record file next to each download, named for the
-answer: `app.iso.hg-verified`, `.hg-matched` (also for `CORROBORATED`), `.hg-unverified` or
-`.hg-failed`. It is hidden (on Linux by a leading dot) unless you turn that off, and it holds the time, what each source and the antivirus said, and every hash in the
-`SHA256 = ...` form. `verify` writes one with `--record`.
+answer: `.app.iso.hg-verified`, `.hg-matched` (also for `CORROBORATED`), `.hg-unverified` or
+`.hg-failed`. It holds the time, what each source and the antivirus said, and every hash in the
+`SHA256 = ...` form. The file is hidden and its name starts with a dot; turn "Hide the report files"
+off to see it, under a name without the dot. `verify` writes a hidden one with `--record`.
 
 ```bash
 target/release/hash-gordon icons install
@@ -163,11 +164,10 @@ older ones are forgotten and count as new if they come again.
 Firefox shows the extension nothing from a private window until you allow it: in `about:addons`,
 choose Hash Gordon and set "Run in Private Windows" to Allow. Those downloads are then checked like
 any other, since the file stays on your computer. The extension lists them in its popup until the
-browser closes and does not store them.
+browser closes and does not store them. The app, when installed, records them.
 
 Where nothing vouched for a file, paste the SHA-256 shown on its download page into the popup to
 check the file against it.
-The app, when installed, records them.
 
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.
 It asks online unless you turn that off on its setup page. To try it from a clone:

@@ -6,46 +6,12 @@ use std::thread;
 use std::time::Duration;
 
 use crate::Error;
+use crate::Event;
 use crate::autostart::text;
 use crate::site::{self, Site};
 use crate::watch::SCAN_ASKED;
 use crate::watch_args::{Watching, watching};
 use crate::{Outside, Report, autostart, files, plan, run};
-
-#[doc = include_str!("../docs/api/event.md")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Event {
-    #[doc = include_str!("../docs/api/event_settings.md")]
-    Settings,
-    #[doc = include_str!("../docs/api/event_log.md")]
-    Log,
-    #[doc = include_str!("../docs/api/event_scan.md")]
-    Scan,
-    #[doc = include_str!("../docs/api/event_pause.md")]
-    Pause,
-    #[doc = include_str!("../docs/api/event_autostart.md")]
-    Autostart,
-    #[doc = include_str!("../docs/api/event_quit.md")]
-    Quit,
-}
-
-impl Event {
-    #[doc = include_str!("../docs/api/event_parse.md")]
-    #[must_use]
-    pub fn parse(word: &str) -> Option<Self> {
-        let found = WORDS.into_iter().find(|(name, _)| *name == word);
-        found.map(|(_, event)| event)
-    }
-}
-
-const WORDS: [(&str, Event); 6] = [
-    ("settings", Event::Settings),
-    ("log", Event::Log),
-    ("scan", Event::Scan),
-    ("pause", Event::Pause),
-    ("autostart", Event::Autostart),
-    ("quit", Event::Quit),
-];
 
 #[doc = include_str!("../docs/api/desk.md")]
 #[derive(Clone, Debug)]
@@ -156,7 +122,11 @@ impl Attendant<'_> {
     // WHY: the watcher runs between these clicks, and takes what is left beside its history
     fn ask_for_a_scan(&self) -> Result<(), Error> {
         let asked = self.desk.history.with_file_name(SCAN_ASKED);
-        files::replace(&asked, "").map_err(Error::at(&asked))
+        files::replace(&asked, "").map_err(Error::at(&asked))?;
+        if self.desk.paused() {
+            (self.alert)("PAUSED: the scan of all downloads starts when you resume");
+        }
+        Ok(())
     }
 
     fn flip_pause(&self) -> Result<(), Error> {

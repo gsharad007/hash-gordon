@@ -182,3 +182,11 @@ test("given no choice made, then online services are asked", async () => {
     await settled();
     assert.notEqual(browser.asked.signal, null);
 });
+
+test("given a private download, then online answers are not kept in the cache", async () => {
+    const browser = await world();
+    browser.drop(folderOf("Downloads", { "a.zip": blobOf("abcd") }));
+    browser.complete({ ...ITEM, incognito: true });
+    await settled();
+    assert.equal(browser.asked.cache, "no-store");
+});

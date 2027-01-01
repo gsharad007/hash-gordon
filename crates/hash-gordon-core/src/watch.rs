@@ -40,6 +40,7 @@ pub struct Moment {
 pub struct Tracker {
     waiting: BTreeMap<String, (Stamp, u64)>,
     done: BTreeMap<String, Stamp>,
+    failed: BTreeSet<String>,
 }
 
 impl Tracker {
@@ -55,9 +56,18 @@ impl Tracker {
     }
 
     fn keep(&mut self, record: Record) {
-        if record.word != "ERROR" {
+        if record.word == "ERROR" {
+            self.failed.insert(record.stamp.path);
+        } else {
+            self.failed.remove(&record.stamp.path);
             self.done.insert(record.stamp.path.clone(), record.stamp);
         }
+    }
+
+    #[doc = include_str!("../docs/api/tracker_failed.md")]
+    #[must_use]
+    pub fn failed(&self, path: &str) -> bool {
+        self.failed.contains(path)
     }
 
     #[doc = include_str!("../docs/api/tracker_skip.md")]
