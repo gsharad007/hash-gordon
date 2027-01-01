@@ -691,7 +691,7 @@ dependencies = [
 
 [[package]]
 name = "hash-gordon"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cucumber",
  "futures",
@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "hash-gordon-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "blake2",
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "hash-gordon-tray"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hash-gordon",
  "ksni",
@@ -733,7 +733,7 @@ dependencies = [
 
 [[package]]
 name = "hash-gordon-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hash-gordon-core",
  "serde_json",

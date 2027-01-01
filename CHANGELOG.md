@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
 ### Changed
 
 - One icon, a royal blue and purple shield with a hash, for the tray, windows, notifications,
