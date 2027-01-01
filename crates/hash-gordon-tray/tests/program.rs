@@ -24,6 +24,8 @@ fn without_a_desktop_it_still_watches() {
     let folder = tempfile::tempdir().expect("a folder");
     fs::create_dir(folder.path().join("in")).expect("made");
     fs::write(folder.path().join("in/app"), "abc").expect("written");
+    // WHY: online checking is on unless turned off, and a test must not call real servers
+    fs::write(folder.path().join("settings.json"), "{\"online\":false}").expect("chosen");
     let args = ["--folder", "in", "--history", "history.tsv"];
     let args = [&args[..], &["--once", "--settle", "0", "--interval", "0"]].concat();
     assert_eq!(tray(folder.path(), &args).expect("run"), Some(0));

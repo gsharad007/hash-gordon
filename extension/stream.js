@@ -10,7 +10,7 @@ function passedOn(filter, sum) {
     };
 }
 
-function closed(filter, sum) {
+function shut(filter, sum) {
     filter.close();
     return sum;
 }
@@ -18,7 +18,7 @@ function closed(filter, sum) {
 function ended(filter, sum) {
     return new Promise((done, failed) => {
         filter.ondata = passedOn(filter, sum);
-        filter.onstop = () => done(closed(filter, sum));
+        filter.onstop = () => done(shut(filter, sum));
         filter.onerror = () => failed(new Error(filter.error));
     });
 }

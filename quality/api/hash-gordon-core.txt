@@ -111,6 +111,7 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Mark
 pub enum hash_gordon_core::Message
 pub hash_gordon_core::Message::Status
 pub hash_gordon_core::Message::Verify
+pub hash_gordon_core::Message::Verify::expect: core::option::Option<alloc::string::String>
 pub hash_gordon_core::Message::Verify::file: alloc::string::String
 pub hash_gordon_core::Message::Verify::url: core::option::Option<alloc::string::String>
 impl hash_gordon_core::Message
@@ -440,6 +441,18 @@ pub fn hash_gordon_core::Record::eq(&self, &Self) -> bool
 impl core::fmt::Debug for hash_gordon_core::Record
 pub fn hash_gordon_core::Record::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for hash_gordon_core::Record
+pub struct hash_gordon_core::Records
+pub hash_gordon_core::Records::hide: bool
+pub hash_gordon_core::Records::keep: bool
+impl core::clone::Clone for hash_gordon_core::Records
+pub fn hash_gordon_core::Records::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Records
+impl core::cmp::PartialEq for hash_gordon_core::Records
+pub fn hash_gordon_core::Records::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Records
+pub fn hash_gordon_core::Records::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Records
+impl core::marker::StructuralPartialEq for hash_gordon_core::Records
 pub struct hash_gordon_core::Settings
 pub hash_gordon_core::Settings::depth: u64
 pub hash_gordon_core::Settings::detect: bool
@@ -518,7 +531,7 @@ pub fn hash_gordon_core::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::StructuralPartialEq for hash_gordon_core::Target
 pub struct hash_gordon_core::Then
 pub hash_gordon_core::Then::passes: bool
-pub hash_gordon_core::Then::record: bool
+pub hash_gordon_core::Then::record: hash_gordon_core::Records
 pub hash_gordon_core::Then::scan: bool
 impl core::clone::Clone for hash_gordon_core::Then
 pub fn hash_gordon_core::Then::clone(&self) -> Self
@@ -532,8 +545,11 @@ impl core::marker::StructuralPartialEq for hash_gordon_core::Then
 pub struct hash_gordon_core::Tracker
 impl hash_gordon_core::Tracker
 pub fn hash_gordon_core::Tracker::checked(&self, &str) -> core::option::Option<&hash_gordon_core::Stamp>
+pub fn hash_gordon_core::Tracker::decided(&self, &hash_gordon_core::Stamp) -> bool
+pub fn hash_gordon_core::Tracker::failed(&self, &str) -> bool
 pub fn hash_gordon_core::Tracker::observe(&mut self, hash_gordon_core::Moment, alloc::vec::Vec<hash_gordon_core::Stamp>) -> alloc::vec::Vec<hash_gordon_core::Stamp>
 pub fn hash_gordon_core::Tracker::read(&str) -> core::result::Result<Self, hash_gordon_core::BadLine>
+pub fn hash_gordon_core::Tracker::skip(&mut self, &[hash_gordon_core::Stamp])
 impl core::clone::Clone for hash_gordon_core::Tracker
 pub fn hash_gordon_core::Tracker::clone(&self) -> Self
 impl core::default::Default for hash_gordon_core::Tracker

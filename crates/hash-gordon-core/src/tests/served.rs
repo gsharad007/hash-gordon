@@ -1,5 +1,5 @@
 use super::desk::chosen;
-use crate::{Head, Page, Submitted, decoded};
+use crate::{Head, Page, Settings, Submitted, decoded};
 
 #[test]
 fn a_form_decodes_and_fills_the_settings() {
@@ -8,17 +8,18 @@ fn a_form_decodes_and_fills_the_settings() {
     assert_eq!(read.settings.folders, ["/a", "/b"]);
     assert_eq!((read.settings.key, read.settings.interval, read.settings.settle), (None, 7, 0));
     assert!(read.settings.detect && read.autostart, "ticked");
-    assert!(!read.settings.online && !read.settings.paused, "not ticked");
+    assert!(!read.settings.online && !read.settings.paused, "unticked stays off");
     let all = Submitted::read("online=on&paused=on&key=%2Fk").expect("well formed");
     assert!(all.settings.online && all.settings.paused && !all.autostart, "ticked");
     let then = |body: &str| {
         let then = Submitted::read(body).expect("well formed").settings.then;
-        [then.record, then.scan, then.passes]
+        [then.record.keep, then.record.hide, then.scan, then.passes]
     };
-    assert_eq!(then(""), [false; 3]);
-    assert_eq!(then("record=on"), [true, false, false]);
-    assert_eq!(then("scan=on"), [false, true, false]);
-    assert_eq!(then("passes=on"), [false, false, true]);
+    assert_eq!(then(""), [false; 4]);
+    assert_eq!(then("record=on"), [true, false, false, false]);
+    assert_eq!(then("hide=on"), [false, true, false, false]);
+    assert_eq!(then("scan=on"), [false, false, true, false]);
+    assert_eq!(then("passes=on"), [false, false, false, true]);
     assert_eq!(all.settings.key.as_deref(), Some("/k"));
     for bad in ["x=1", "interval=0", "interval=a", "settle=-1", "key=%", "key=%z1", "key=%ff"] {
         assert_eq!(Submitted::read(bad), None, "{bad}");
@@ -75,4 +76,19 @@ fn the_page_shows_what_it_is_given_and_nothing_runs() {
         assert!(html.contains(part), "{part} in {html}");
     }
     assert!(!html.contains("<script>") && !html.contains("<app>"), "escaped");
+}
+
+#[test]
+fn the_page_keeps_what_few_need_under_advanced() {
+    let settings = Settings::default();
+    let page = Page { settings: &settings, watched: &[], recent: &[], autostart: false, said: "" };
+    let html = page.html();
+    let (plain, advanced) =
+        html.split_once("<details><summary>Advanced</summary>").expect("folded");
+    for name in ["folders", "online", "autostart", "passes"] {
+        assert!(plain.contains(&format!("name=\"{name}\"")), "{name} in {plain}");
+    }
+    for name in ["detect", "paused", "key", "record", "scan", "interval", "settle", "depth"] {
+        assert!(advanced.contains(&format!("name=\"{name}\"")), "{name} in {advanced}");
+    }
 }

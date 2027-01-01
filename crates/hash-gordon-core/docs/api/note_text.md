@@ -1,4 +1,4 @@
-The record: comment lines, then every hash in the tagged form that checksum tools read.
+The record: comment lines, then every hash on a line of its own, under the name of its kind.
 
 ```rust
 use hash_gordon_core::{Hasher, Note};

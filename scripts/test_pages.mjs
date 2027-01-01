@@ -91,12 +91,12 @@ test("given a file is dropped, then nothing is kept", async () => {
     assert.deepEqual(await dropping({ isDirectory: false, name: "a.zip" }), [[], 0]);
 });
 
-test("given nothing set, then downloading again is on and asking online is off", async () => {
+test("given nothing set, then downloading again and asking online are both on", async () => {
     const setup = await page("setup.js");
-    assert.deepEqual([setup.named.again.checked, setup.named.online.checked], [true, false]);
-    setup.named.online.checked = true;
+    assert.deepEqual([setup.named.again.checked, setup.named.online.checked], [true, true]);
+    setup.named.online.checked = false;
     await setup.named.online.heard.change();
-    assert.equal(setup.stored.online, true);
+    assert.equal(setup.stored.online, false);
 });
 
 test("given the forget button, then what was remembered is gone", async () => {
@@ -105,4 +105,38 @@ test("given the forget button, then what was remembered is gone", async () => {
     setup.named.forget.heard.click();
     await settled();
     assert.deepEqual(setup.stored, { online: true });
+});
+
+test("given a private download, then the popup lists it first", async () => {
+    const popup = await popupOf(CHANGED, { unkept: [{ ...CHANGED, file: "/f/private.iso" }] });
+    assert.equal(listed(popup).length, 2);
+    assert.ok(texts(listed(popup)[0]).join(" ").includes("/f/private.iso"));
+});
+
+test("given an unverified file, when a SHA-256 is pasted, then the answer is shown", async () => {
+    const seen = { ...CHANGED, word: "UNVERIFIED", changed: false, alarm: false, sha256: "ab" };
+    const popup = await popupOf(seen);
+    const [input, button] = listed(popup)[0].children.slice(-2);
+    input.value = "typed";
+    await button.heard.click();
+    assert.deepEqual([popup.pasted, button.textContent], [["typed"], "MATCHES: same"]);
+});
+
+test("given a private window, then nothing there needs the background page", async () => {
+    const seen = { ...CHANGED, sha256: "ab", word: "UNVERIFIED", changed: false, alarm: false };
+    for (const stored of [seen, CHANGED]) {
+        const popup = await popupOf(stored, { incognito: true });
+        const tags = listed(popup)[0].children.map((child) => child.tag);
+        assert.deepEqual([tags.includes("button"), tags.includes("input")], [false, false]);
+    }
+});
+
+test("given a check under way, then it cannot be started again", async () => {
+    const seen = { ...CHANGED, word: "UNVERIFIED", changed: false, alarm: false, sha256: "ab" };
+    const popup = await popupOf(seen);
+    const button = listed(popup)[0].children.at(-1);
+    const clicked = button.heard.click();
+    assert.equal(button.disabled, true);
+    await clicked;
+    assert.equal(button.disabled, false);
 });

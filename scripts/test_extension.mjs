@@ -80,6 +80,7 @@ test("given a private download, then nothing about it is kept", async () => {
     await settled();
     assert.equal(browser.notified.length, 1);
     assert.equal(browser.stored.recent, undefined);
+    assert.equal(browser.run("unkeptNow()[0].file"), ITEM.filename, "listed until it closes");
 });
 
 test("given a download outside the dropped folder, then it is unchecked, not an alarm", async () => {
@@ -164,4 +165,28 @@ test("given a download the page made itself, then its address is not sent to the
     await settled();
     const addresses = browser.sent.filter(({ type }) => type === "verify").map(({ url }) => url);
     assert.deepEqual(addresses, [undefined, ITEM.url]);
+});
+
+test("given a check that takes long, then it is said to be under way", async () => {
+    const browser = await world({ helper: "silent", due: true });
+    browser.complete(ITEM);
+    await settled();
+    assert.equal(browser.notified[0].title, "Checking: a.zip");
+    assert.equal(browser.notified.at(-1).title, "ERROR: a.zip");
+});
+
+test("given no choice made, then online services are asked", async () => {
+    const browser = await world();
+    browser.drop(folderOf("Downloads", { "a.zip": blobOf("abcd") }));
+    browser.complete(ITEM);
+    await settled();
+    assert.notEqual(browser.asked.signal, null);
+});
+
+test("given a private download, then online answers are not kept in the cache", async () => {
+    const browser = await world();
+    browser.drop(folderOf("Downloads", { "a.zip": blobOf("abcd") }));
+    browser.complete({ ...ITEM, incognito: true });
+    await settled();
+    assert.equal(browser.asked.cache, "no-store");
 });

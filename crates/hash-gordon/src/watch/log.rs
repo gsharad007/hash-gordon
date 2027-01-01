@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
+use std::time::UNIX_EPOCH;
 
-use hash_gordon_core::{Record, Tracker};
+use hash_gordon_core::{Record, Stamp, Tracker};
 
-use crate::{Error, files};
+use super::names::written;
+use crate::{Error, clock, files};
 
 // WHY: well inside what is read back, so that a run has room to add to it
 const LOG_MOST: u64 = 16 << 20;
@@ -25,6 +27,13 @@ pub(super) fn remembered(log: &Path) -> Result<Tracker, Error> {
     }
     let damaged = |line| Error::DamagedLog { path: log.to_owned(), line };
     Tracker::read(&kept).map_err(|bad| damaged(bad.0))
+}
+
+// WHY: read and nothing more, for the browser helper may be adding to it this moment
+pub(super) fn logged(log: &Path) -> Tracker {
+    let found = files::bytes_or_empty(log).unwrap_or_default();
+    // WHY: a log that cannot be read holds no answer, and the file is checked
+    Tracker::read(whole(&found).unwrap_or_default()).unwrap_or_default()
 }
 
 // WHY: the torn line is cut off before decoding, for it may end inside a character
@@ -60,6 +69,23 @@ fn fitting<'a>(newest: impl Iterator<Item = &'a str>, most: usize) -> Vec<&'a st
         Some(line)
     });
     fits.collect()
+}
+
+// WHY: what the browser asks about belongs in the same log, wherever it was saved
+pub(crate) fn noted(history: &Path, file: &Path, (word, sha256): (&str, &str)) {
+    let Ok(data) = std::fs::metadata(file) else { return };
+    let since = data.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok());
+    let modified = since.map_or(0, |since| since.as_secs());
+    let stamp = Stamp { path: written(file), size: data.len(), modified };
+    let (word, sha256) = (word.to_owned(), sha256.to_owned());
+    let line = Record { at: clock::seconds(), word, sha256, stamp }.line();
+    added(&history.with_file_name("watch.tsv"), &line);
+}
+
+// WHY: the browser still gets its answer when the log fails, and may be all that ever adds to it
+fn added(log: &Path, line: &str) {
+    drop(files::append(log, line));
+    drop(trim(log));
 }
 
 #[cfg(test)]

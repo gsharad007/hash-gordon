@@ -17,6 +17,19 @@ function keep(answer) {
     return kept;
 }
 
+// WHY: what a private window downloads is listed until the browser closes, and is never stored
+const unkept = [];
+
+window.unkeptNow = () => unkept;
+
+function listedFor(answer, incognito) {
+    if (!incognito) {
+        return keep(answer);
+    }
+    unkept.unshift(answer);
+    return unkept.splice(KEPT);
+}
+
 async function raiseBadge() {
     await browser.browserAction.setBadgeBackgroundColor({ color: "#c00" });
     await browser.browserAction.setBadgeText({ text: "!" });
@@ -24,17 +37,15 @@ async function raiseBadge() {
 
 function notice(answer) {
     const title = `${answer.word}: ${baseName(answer.file)}`;
-    return { type: "basic", iconUrl: "icon.svg", title, message: answer.reason };
+    return { title, message: answer.reason };
 }
 
 async function show(answer, { incognito }) {
-    if (!incognito) {
-        await keep(answer);
-    }
+    await listedFor(answer, incognito);
     if (answer.alarm) {
         await raiseBadge();
     }
-    await browser.notifications.create(notice(answer));
+    await browser.notifications.create({ type: "basic", iconUrl: "icon.svg", ...notice(answer) });
 }
 
 function whyNot(item) {
@@ -62,12 +73,30 @@ function answerFor(item) {
     return url ? checkRestarted(item, url) : answerElsewhere(item);
 }
 
+const SLOW = 2000;
+
+function underWay({ filename }) {
+    const title = `Checking: ${baseName(filename)}`;
+    const message = "A large file takes a while.";
+    return browser.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message });
+}
+
+// WHY: silence until a large file has been read looks like nothing is happening
+async function waited(item, asked) {
+    const timer = setTimeout(underWay, SLOW, item);
+    try {
+        return await asked;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 async function check(id) {
     const [item] = await browser.downloads.search({ id });
     if (item) {
         // WHY: the library throws its message itself, which is not an Error that carries one
         const failed = (error) => trouble(item.filename, error.message ?? error);
-        const answer = await answerFor(item).catch(failed);
+        const answer = await waited(item, answerFor(item).catch(failed));
         await show(answer, item);
     }
 }

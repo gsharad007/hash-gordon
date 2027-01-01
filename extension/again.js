@@ -14,10 +14,13 @@ const again = {
 const WAIT = 15000;
 const OPEN_KEPT = 1000;
 
-const PAGES = ["main_frame", "sub_frame"];
 const WEB = ["http://*/*", "https://*/*"];
 const SAVED =
     /^application\/(octet-stream|zip|gzip|java-archive|vnd\.debian\.binary-package|x-(7z-compressed|apple-diskimage|gzip|iso9660-image|msdos-program|msdownload|msi|tar|xz|zip-compressed))/i;
+
+function isPage(type) {
+    return type === "main_frame" || type === "sub_frame";
+}
 
 function canTakeOver() {
     return again.wanted && engine.ready && !helper.present && !folder.entry;
@@ -111,7 +114,7 @@ async function giveUp(url, id) {
 
 // WHY: the original is stopped only once the second request is answered, so nothing is lost
 async function insteadOf(details) {
-    const second = await restart(details).catch(() => ({ good: false }));
+    const second = await restart(details).catch(() => ({ id: undefined, good: false }));
     if (second.good) {
         return { cancel: true };
     }
@@ -148,7 +151,7 @@ async function checkRestarted(item, url) {
 
 browser.webRequest.onBeforeRequest.addListener(
     (details) => {
-        if (PAGES.includes(details.type)) {
+        if (isPage(details.type)) {
             again.methods.set(details.requestId, details.method);
             capped(again.methods, OPEN_KEPT);
         }
@@ -158,7 +161,7 @@ browser.webRequest.onBeforeRequest.addListener(
     ["blocking"],
 );
 
-browser.webRequest.onHeadersReceived.addListener(takeOver, { urls: WEB, types: PAGES }, [
+browser.webRequest.onHeadersReceived.addListener(takeOver, { urls: WEB, types: ["main_frame", "sub_frame"] }, [
     "blocking",
     "responseHeaders",
 ]);

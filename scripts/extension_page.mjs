@@ -24,6 +24,13 @@ function documentOf(named) {
     return Object.assign(new Element("document"), { getElementById, createElement });
 }
 
+function comparing(seen) {
+    return async (answer, typed) => {
+        seen.pasted.push(typed);
+        return "MATCHES: same";
+    };
+}
+
 function backgroundOf(seen, refusal) {
     const acceptChange = async (file) => {
         if (refusal) {
@@ -31,8 +38,8 @@ function backgroundOf(seen, refusal) {
         }
         seen.accepted.push(file);
     };
-    const keepFolder = (entry) => seen.kept.push(entry.name);
-    return { modeNow: () => "a mode", acceptChange, keepFolder };
+    const [keepFolder, unkeptNow] = [(entry) => seen.kept.push(entry.name), () => seen.unkept];
+    return { modeNow: () => "a mode", acceptChange, keepFolder, unkeptNow, compareWith: comparing(seen) };
 }
 
 function runtimeOf(seen, { refusal = "", incognito = false }) {
@@ -56,7 +63,7 @@ function browserOf(seen, options) {
 
 function seenOf(stored) {
     const seen = { stored: { ...stored }, named: {}, badge: [], tabs: [], ports: [] };
-    return Object.assign(seen, { accepted: [], kept: [], closed: false });
+    return Object.assign(seen, { accepted: [], kept: [], pasted: [], closed: false });
 }
 
 function loaded(context, names) {
@@ -68,6 +75,7 @@ function loaded(context, names) {
 
 export async function page(script, options = {}) {
     const seen = seenOf(options.stored);
+    seen.unkept = options.unkept ?? [];
     const document = documentOf(seen.named);
     const window = { close: () => (seen.closed = true) };
     const context = vm.createContext({ document, window, browser: browserOf(seen, options) });

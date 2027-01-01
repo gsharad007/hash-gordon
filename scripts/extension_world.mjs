@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 import { browserOf, engineOf } from "./extension_fakes.mjs";
 
-const SCRIPTS = ["engine.js", "helper.js", "folder.js", "stream.js", "again.js", "background.js"];
+const SCRIPTS = ["engine.js", "helper.js", "folder.js", "stream.js", "again.js", "background.js", "pasted.js"];
 const BUILT_IN = { AbortSignal, Blob, Response, TextDecoder, Uint8Array };
 
 export const URL_OF = "https://example.org/a.zip";
@@ -58,7 +58,7 @@ function windowed(globals) {
 
 function contextOf(seen, { helper = false, failing = false, reply = "", due = false }) {
     const fetch = async (address, options) => {
-        seen.asked.signal = options.signal;
+        Object.assign(seen.asked, { signal: options.signal, cache: options.cache });
         return new Response(reply);
     };
     const [browser, wasm_bindgen] = [browserOf(seen, helper), engineOf(seen, failing)];

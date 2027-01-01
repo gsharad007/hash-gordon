@@ -52,7 +52,9 @@ async function take(check, number, response) {
 async function reply(check, number, address) {
     try {
         const signal = AbortSignal.timeout(ONLINE_WAIT);
-        await take(check, number, await fetch(address, { credentials: "omit", signal }));
+        // WHY: what a private window downloads must leave nothing of itself in the cache
+        const asked = Object.freeze({ credentials: "omit", cache: "no-store", signal });
+        await take(check, number, await fetch(address, asked));
     } catch (error) {
         check.unanswered(number, error.message);
     }
@@ -68,7 +70,7 @@ let turn = Promise.resolve();
 
 // WHY: one change at a time, because each one reads and writes the history
 function inTurn(change) {
-    const changed = turn.then(change);
+    const changed = turn.then(() => change());
     turn = changed.catch(() => {});
     return changed;
 }
@@ -117,7 +119,7 @@ function acceptChange(file) {
 }
 
 async function judged(check, item) {
-    const { online = false } = await browser.storage.local.get("online");
+    const { online = true } = await browser.storage.local.get("online");
     if (online) {
         await askOnline(check, item.url);
     }

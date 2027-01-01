@@ -83,3 +83,38 @@ fn startup_entries_quote_each_word_or_are_refused() {
         assert_eq!(run_value(&words(&[bad])), None, "{bad:?}");
     }
 }
+
+#[test]
+fn what_is_skipped_is_ready_only_once_it_changes() {
+    let stamp = |size| Stamp { path: "a".to_owned(), size, modified: 1 };
+    let mut tracker = Tracker::default();
+    tracker.skip(&[stamp(1)]);
+    let moment = Moment { now: 9, settle: 0 };
+    for look in 0..2 {
+        assert!(tracker.observe(moment, vec![stamp(1)]).is_empty(), "seen, look {look}");
+    }
+    assert!(tracker.observe(moment, vec![stamp(2)]).is_empty(), "settling");
+    assert_eq!(tracker.observe(moment, vec![stamp(2)]), [stamp(2)], "changed");
+}
+
+#[test]
+fn a_path_whose_last_line_is_an_error_has_failed() {
+    let line = |word: &str, path: &str| format!("1\t{word}\t-\t1\t1\t{path}\n");
+    let log = [line("ERROR", "a"), line("ERROR", "b"), line("UNVERIFIED", "b")].concat();
+    let tracker = Tracker::read(&log).expect("read");
+    assert!(tracker.failed("a") && !tracker.failed("b") && !tracker.failed("c"));
+}
+
+#[test]
+fn a_stamp_is_decided_by_an_answer_that_says_more_than_unverified() {
+    let line = |word: &str, path: &str| format!("1\t{word}\t-\t1\t1\t{path}\n");
+    let words = ["MATCHES", "FAILED", "UNVERIFIED", "ERROR"];
+    let log: String = words.iter().map(|word| line(word, word)).collect();
+    let tracker = Tracker::read(&[log, line("UNVERIFIED", "FAILED")].concat()).expect("read");
+    let stamp = |path: &str, size| Stamp { path: path.to_owned(), size, modified: 1 };
+    assert!(tracker.decided(&stamp("MATCHES", 1)), "said");
+    assert!(!tracker.decided(&stamp("MATCHES", 2)), "another file now");
+    for open in ["FAILED", "UNVERIFIED", "ERROR", "none"] {
+        assert!(!tracker.decided(&stamp(open, 1)), "{open}");
+    }
+}

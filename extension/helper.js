@@ -29,8 +29,8 @@ async function probeHelper() {
 }
 
 // WHY: the app asks only https servers, and a data: address can be longer than it will read
-function asking({ filename, url }) {
-    const message = { type: "verify", file: filename };
+function asking({ filename, url, expect }) {
+    const message = { type: "verify", file: filename, ...(expect && { expect }) };
     return url.startsWith("https://") ? { ...message, url } : message;
 }
 

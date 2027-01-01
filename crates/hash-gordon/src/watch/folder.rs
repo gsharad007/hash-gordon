@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, DirEntry};
+use std::fs::{self, DirEntry, Metadata};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
@@ -7,7 +7,7 @@ use hash_gordon_core::{
     Name, SIGNATURE_ENDINGS, Stamp, describes, is_record, listed, may_describe, unfinished,
 };
 
-use super::names::written;
+use super::names::{real, written};
 use crate::held;
 
 // WHY: deeper than any download folder goes, and shallow enough for the walk to recurse
@@ -54,10 +54,28 @@ fn below(entries: &[&DirEntry], depth: u64) -> Vec<Stamp> {
 // WHY: what has gone or cannot be asked about is looked at again next time
 fn stamp(entry: &DirEntry) -> Option<Stamp> {
     // WHY: a browser holds a download's name with an empty file until the whole of it has arrived
-    let data = entry.metadata().ok().filter(|data| data.is_file() && data.len() > 0)?;
+    let (size, modified) = measured(&entry.metadata().ok()?)?;
+    Some(Stamp { path: written(&entry.path()), size, modified })
+}
+
+fn measured(data: &Metadata) -> Option<(u64, u64)> {
     let since = data.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-    let path = written(&entry.path());
-    Some(Stamp { path, size: data.len(), modified: since.as_secs() })
+    (data.is_file() && data.len() > 0).then_some((data.len(), since.as_secs()))
+}
+
+// WHY: a file waiting its turn may be being written again, and is then found again once still
+pub(super) fn unchanged(found: &Stamp) -> bool {
+    let path = real(&found.path);
+    let now = fs::symlink_metadata(&path).ok().and_then(|data| measured(&data));
+    now == Some((found.size, found.modified)) && !awaited(&path)
+}
+
+fn awaited(path: &Path) -> bool {
+    [".part", ".aria2"].iter().any(|ending| {
+        let mut beside = path.as_os_str().to_owned();
+        beside.push(ending);
+        Path::new(&beside).exists()
+    })
 }
 
 // WHY: a checksum list or signature is evidence about other downloads rather than one to check

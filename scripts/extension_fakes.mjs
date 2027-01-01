@@ -52,6 +52,12 @@ function downloads(seen) {
     };
 }
 
+// WHY: an app from before pasting gives the hash it found, and no word on the one pasted
+function answerOf(helper) {
+    const sha256 = helper === "old" ? "a".repeat(64) : "";
+    return { word: "UNVERIFIED", reason: "asked", sha256, sources: [], alarm: false };
+}
+
 async function native(helper, message) {
     if (helper === "silent" && message.type === "verify") {
         return new Promise(() => {});
@@ -59,8 +65,7 @@ async function native(helper, message) {
     if (!helper) {
         throw new Error("No such native application");
     }
-    const said = { word: "UNVERIFIED", reason: "asked", sha256: "", sources: [], alarm: false };
-    return message.type === "status" ? {} : { ...said, file: message.file };
+    return message.type === "status" ? {} : { ...answerOf(helper), file: message.file };
 }
 
 function runtime(seen, helper) {

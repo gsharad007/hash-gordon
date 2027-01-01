@@ -121,3 +121,4 @@ lean	sh:	mkdir -p "$PWD.bin" && printf '#!/usr/bin/env bash\n' > "$PWD.bin/lake"
 javascript	extension/planted.js	"use strict";\n\nfunction planted(one, two, three, four) {\n    return [one, two, three, four];\n}\n	max-params
 javascript	scripts/test_planted.mjs	import { test } from "node:test";\n\ntest("planted", () => {\n    throw new Error("planted failure");\n});\n	planted failure
 examples	crates/planted/src/lib.rs	pub fn planted_add() {}\n	planted_add has no example
+javascript	extension/planted.js	"use strict";\nconst planted = null;\nplanted.length;\n	error TS

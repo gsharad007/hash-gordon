@@ -1,5 +1,7 @@
 use serde_json::{Value, json};
 
+use crate::Digest;
+
 #[doc = include_str!("../docs/api/native_name.md")]
 pub const NATIVE_NAME: &str = "hash_gordon";
 
@@ -25,6 +27,8 @@ pub enum Message {
         file: String,
         #[doc = include_str!("../docs/api/message_url.md")]
         url: Option<String>,
+        #[doc = include_str!("../docs/api/message_expect.md")]
+        expect: Option<String>,
     },
     #[doc = include_str!("../docs/api/message_status.md")]
     Status,
@@ -47,7 +51,9 @@ fn verify(value: &Value) -> Option<Message> {
     let file = value.get("file")?.as_str()?.to_owned();
     let url = value.get("url").and_then(Value::as_str);
     let url = url.filter(|url| url.starts_with("https://")).map(str::to_owned);
-    Some(Message::Verify { file, url })
+    let expect = value.get("expect").and_then(Value::as_str);
+    let expect = expect.filter(|sum| Digest::parse(sum).is_some()).map(str::to_owned);
+    Some(Message::Verify { file, url, expect })
 }
 
 #[doc = include_str!("../docs/api/answer.md")]

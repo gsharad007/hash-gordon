@@ -99,8 +99,11 @@ fn a_menu_choice_that_does_not_take_is_told() {
 #[test]
 fn it_looks_again_when_nothing_is_heard() {
     let folder = downloads();
+    let arriving = folder.path("in/arrived");
     let done = attended(&folder, |events| {
         std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            std::fs::write(arriving, "abc").expect("arrived");
             std::thread::sleep(Duration::from_millis(300));
             events.send(Event::Quit).expect("sent");
         });
@@ -117,4 +120,27 @@ fn menu_words_name_events() {
     let expected = [Event::Settings, Event::Log, Event::Scan, Event::Pause, Event::Autostart];
     assert_eq!(events[..5], expected.map(Some));
     assert_eq!((events[5], Event::parse("Quit")), (Some(Event::Quit), None));
+}
+
+#[test]
+fn asking_for_a_scan_checks_what_was_there_already() {
+    let folder = downloads();
+    let done = attended(&folder, |events| {
+        for one in [Event::Scan, Event::Quit] {
+            events.send(one).expect("sent");
+        }
+    });
+    assert_eq!(done.report.text.matches("UNVERIFIED").count(), 1, "{}", done.report.text);
+}
+
+// WHY: a scan that waits for the pause to end would otherwise look like a click that did nothing
+#[test]
+fn asking_for_a_scan_while_paused_says_when_it_will_run() {
+    let folder = downloads();
+    let done = attended(&folder, |events| {
+        for one in [Event::Pause, Event::Scan, Event::Quit] {
+            events.send(one).expect("sent");
+        }
+    });
+    assert!(done.alerts.iter().any(|one| one.contains("resume")), "{:?}", done.alerts);
 }

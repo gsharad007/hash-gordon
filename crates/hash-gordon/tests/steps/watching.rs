@@ -45,6 +45,8 @@ fn watched(desk: &mut Desk) -> io::Result<()> {
     let tools = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/desktop"));
     let path = std::env::var_os("PATH").unwrap_or_default();
     let paths = std::iter::once(tools).chain(std::env::split_paths(&path));
+    // WHY: online checking is on unless turned off, and a scenario must not call real servers
+    fs::write(desk.folder.path().join("settings.json"), "{\"online\":false}")?;
     let done = Command::new(env!("CARGO_BIN_EXE_hash-gordon-watch"))
         .current_dir(desk.folder.path())
         .env("PATH", std::env::join_paths(paths).map_err(io::Error::other)?)

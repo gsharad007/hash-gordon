@@ -47,8 +47,44 @@ fn the_browser_is_answered_message_by_message() {
     assert!(answers[1].contains("\"word\":\"UNVERIFIED\"") && answers[1].contains("ba7816bf"));
     assert!(answers[1].contains("\"alarm\":false"), "{}", answers[1]);
     assert!(answers[2].contains("not understood"), "{}", answers[2]);
+    let log = fs::read_to_string(folder.path("data/hash-gordon/watch.tsv")).expect("logged");
+    let entry = log.lines().next().expect("one");
+    assert!(entry.contains("\tUNVERIFIED\tba7816bf") && entry.ends_with("app"), "{log}");
     let missing = talk(&folder, &message("{\"type\":\"verify\",\"file\":\"/nonexistent\"}"));
     assert!(missing[0].contains("\"alarm\":true") && missing[0].contains("ERROR"), "{missing:?}");
+}
+
+#[test]
+fn bytes_a_pasted_sha256_rejects_are_not_remembered() {
+    let folder = downloads();
+    let ask = |expect: &str| {
+        let file = quoted(&folder.path("in/app"));
+        let asked = format!("{{\"type\":\"verify\",\"file\":\"{file}\"{expect}}}");
+        talk(&folder, &message(&asked)).remove(0)
+    };
+    ask("");
+    let wrong = format!(",\"expect\":\"{}\"", "0".repeat(64));
+    assert!(ask(&wrong).contains("FAILED"));
+    fs::write(folder.path("in/app"), "the right bytes").expect("written");
+    let right = ask("");
+    assert!(right.contains("\"word\":\"UNVERIFIED\""), "not held against the rest: {right}");
+    let sum = right.split("\"sha256\":\"").nth(1).and_then(|rest| rest.get(..64)).expect("a hash");
+    assert!(ask(&format!(",\"expect\":\"{sum}\"")).contains("MATCHES"));
+    fs::write(folder.path("in/app"), "other bytes").expect("written");
+    assert!(ask("").contains("FAILED"), "what a pasted SHA-256 confirmed stays remembered");
+}
+
+// WHY: twenty million bytes are too slow to read under Miri
+#[cfg(not(miri))]
+#[test]
+fn the_log_is_kept_small_when_only_the_browser_writes_it() {
+    let folder = downloads();
+    let line = "1\tUNVERIFIED\t-\t1\t1\tsame\n";
+    put(&folder, "data/hash-gordon/watch.tsv", &line.repeat(800_000));
+    let file = quoted(&folder.path("in/app"));
+    talk(&folder, &message(&format!("{{\"type\":\"verify\",\"file\":\"{file}\"}}")));
+    let log = fs::metadata(folder.path("data/hash-gordon/watch.tsv")).expect("logged");
+    assert!(log.len() < 1 << 20, "{}", log.len());
 }
 
 #[test]
@@ -122,4 +158,17 @@ fn a_key_in_the_settings_verifies_what_is_signed_and_passes_the_rest() {
     };
     assert!(ask("in/signed").contains("\"word\":\"VERIFIED\""), "{}", ask("in/signed"));
     assert!(ask("in/app").contains("\"word\":\"UNVERIFIED\""), "{}", ask("in/app"));
+}
+
+#[test]
+fn a_pasted_sha256_is_checked_against_the_file() {
+    let folder = downloads();
+    let file = quoted(&folder.path("in/app"));
+    let word = |sum: &str| {
+        let verify = format!("{{\"type\":\"verify\",\"file\":\"{file}\",\"expect\":\"{sum}\"}}");
+        talk(&folder, &message(&verify)).remove(0)
+    };
+    let right = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    assert!(word(right).contains("\"word\":\"MATCHES\""), "{}", word(right));
+    assert!(word(&"0".repeat(64)).contains("\"word\":\"FAILED\""));
 }

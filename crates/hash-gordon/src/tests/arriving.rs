@@ -73,10 +73,13 @@ fn a_chosen_folder_that_is_missing_is_told_once_and_waited_for() {
     let (alerts, rounds) = (RefCell::new(Vec::new()), RefCell::new(0));
     let pause = |_| {
         *rounds.borrow_mut() += 1;
-        if *rounds.borrow() == 3 {
+        if *rounds.borrow() == 2 {
+            std::fs::create_dir_all(folder.path("later")).expect("plugged in");
+        }
+        if *rounds.borrow() == 4 {
             put(&folder, "later/new", "abc");
         }
-        *rounds.borrow() < 6
+        *rounds.borrow() < 9
     };
     let (env, alert) = (env(&folder), |text: &str| alerts.borrow_mut().push(text.to_owned()));
     let history = folder.path("history.tsv");

@@ -64,3 +64,77 @@ test("given a folder too full to look through, then the file is unchecked", asyn
     await settled();
     assert.match(browser.stored.recent[0].reason, /holds too much/);
 });
+
+const SUM = "a".repeat(64);
+const SEEN = { file: "/f/os.iso", word: "UNVERIFIED", reason: "r", sha256: SUM, sources: [] };
+
+async function pasted(typed, options = {}) {
+    const browser = await world({ stored: { recent: [SEEN] }, ...options });
+    const said = await browser.run("compareWith")(SEEN, typed);
+    return { browser, said, listed: browser.stored.recent[0].word };
+}
+
+test("given the published SHA-256 pasted, then the file is marked as matching", async () => {
+    const { said, listed } = await pasted(` ${SUM.toUpperCase()} `);
+    assert.deepEqual([said.split(":")[0], listed], ["MATCHES", "MATCHES"]);
+});
+
+test("given another SHA-256 pasted, then the file fails", async () => {
+    const { listed } = await pasted("b".repeat(64));
+    assert.equal(listed, "FAILED");
+});
+
+test("given something that is no SHA-256, then nothing changes", async () => {
+    const { said, listed } = await pasted("abc");
+    assert.match(said, /not a SHA-256/);
+    assert.equal(listed, "UNVERIFIED");
+});
+
+test("given the app, then it is asked to check against what was pasted", async () => {
+    const { browser } = await pasted(SUM, { helper: true });
+    assert.equal(browser.sent.at(-1).expect, SUM);
+});
+
+test("given an older download of the same name, then a pasted verdict leaves it alone", async () => {
+    const older = { ...SEEN, sha256: "c".repeat(64), word: "VERIFIED" };
+    const { browser } = await pasted("b".repeat(64), { stored: { recent: [SEEN, older] } });
+    const words = browser.stored.recent.map(({ word }) => word);
+    assert.deepEqual(words, ["FAILED", "VERIFIED"]);
+});
+
+test("given an app from before pasting, then the pasted SHA-256 is still compared", async () => {
+    const wrong = await pasted("b".repeat(64), { helper: "old" });
+    const right = await pasted(SUM, { helper: "old" });
+    assert.deepEqual([wrong.listed, right.listed], ["FAILED", "MATCHES"]);
+});
+
+// WHY: what belongs to a closed popup cannot be read, and this stands in for it
+function closable(held) {
+    const popup = { closed: false };
+    const get = (target, name) => {
+        assert.ok(!popup.closed, "can't access dead object");
+        return target[name];
+    };
+    return Object.assign(popup, { answer: new Proxy({ ...held }, { get }) });
+}
+
+test("given the popup closes during a check, then the result is still listed", async () => {
+    const browser = await world({ stored: { recent: [SEEN] } });
+    const popup = closable(SEEN);
+    const said = browser.run("compareWith")(popup.answer, "b".repeat(64));
+    popup.closed = true;
+    await said;
+    assert.equal(browser.stored.recent[0].word, "FAILED");
+});
+
+test("given a pasted SHA-256 that fails, then the file is not remembered as it was", async () => {
+    const history = `${SUM}\tos.iso\n${SUM}\tother.iso\n`;
+    const { browser } = await pasted("b".repeat(64), { stored: { recent: [SEEN], history } });
+    assert.equal(browser.stored.history, `${SUM}\tother.iso\n`);
+});
+
+test("given other bytes remembered under the name, then a failed paste keeps them", async () => {
+    const history = `${"c".repeat(64)}\tos.iso\n`;
+    const { browser } = await pasted("b".repeat(64), { stored: { recent: [SEEN], history } });
+    assert.equal(browser.stored.history, history);
+});

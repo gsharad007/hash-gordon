@@ -79,6 +79,15 @@ impl Store {
         Ok(settled)
     }
 
+    // WHY: only if the name is still held to these very bytes, and not to an older, other file
+    pub(crate) fn forget(&self, name: &str, file: &Fingerprint) -> Result<(), Error> {
+        let mut history = self.load()?;
+        let held = |name: &Name| history.replaced(name, file).is_none();
+        let Some(name) = Name::new(name).filter(held) else { return Ok(()) };
+        history.forget(&name);
+        self.save(&history)
+    }
+
     fn keep(&self, mut history: History, seen: Kept<'_>) -> Result<(), Error> {
         let (claim, file, replaced) = seen;
         if let Some(old) = replaced {

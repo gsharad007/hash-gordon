@@ -16,12 +16,15 @@ fn names(folder: &std::path::Path) -> Vec<String> {
 fn a_new_record_takes_the_place_of_the_old_one() {
     let folder = tempfile::tempdir().expect("a folder");
     let file = folder.path().join("a.iso");
-    written(&file, "one", Mark::Matched).expect("written");
-    written(&file, "two", Mark::Failed).expect("written");
+    written((&file, false), "one", Mark::Matched).expect("written");
+    written((&file, false), "two", Mark::Failed).expect("written");
     assert_eq!(names(folder.path()), ["a.iso.hg-failed"]);
     let text = fs::read_to_string(folder.path().join("a.iso.hg-failed")).expect("read");
     assert_eq!(text, "two");
-    assert!(written(&folder.path().join("gone/a"), "x", Mark::Failed).is_err(), "no folder");
+    assert!(
+        written((&folder.path().join("gone/a"), false), "x", Mark::Failed).is_err(),
+        "no folder"
+    );
 }
 
 #[cfg(unix)]
@@ -33,7 +36,7 @@ fn links_planted_where_a_record_goes_are_not_followed() {
     for name in ["a.hg-matched", "a.hg-matched.part", "a.hg-verified"] {
         std::os::unix::fs::symlink(&victim, folder.path().join(name)).expect("linked");
     }
-    written(&folder.path().join("a"), "record", Mark::Matched).expect("written");
+    written((&folder.path().join("a"), false), "record", Mark::Matched).expect("written");
     assert_eq!(fs::read_to_string(&victim).expect("read"), "kept");
     assert_eq!(names(folder.path()), ["a.hg-matched", "victim"]);
 }

@@ -1,4 +1,3 @@
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $icon = New-Object System.Windows.Forms.NotifyIcon
 $icon.Icon = [System.Drawing.SystemIcons]::Shield
 $icon.Text = 'Hash Gordon'
@@ -16,9 +15,9 @@ function Add-Item($text, $word) {
     return $item
 }
 
-$null = Add-Item 'Settings...' 'settings'
+$menu.Items.Add('Settings...').Add_Click({ Show-Settings })
 $null = Add-Item 'Open log' 'log'
-$null = Add-Item 'Scan now' 'scan'
+$null = Add-Item 'Scan all downloads' 'scan'
 $pause = Add-Item 'Pause' 'pause'
 $start = Add-Item 'Start at login' 'autostart'
 $quit = $menu.Items.Add('Quit')
@@ -28,14 +27,13 @@ $quit.Add_Click({
 })
 
 $menu.Add_Opening({
-    $settings = Get-Content -Raw -ErrorAction SilentlyContinue $env:HASH_GORDON_SETTINGS
-    $pause.Checked = [bool]($settings -match '"paused": true')
-    $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    $start.Checked = $null -ne (Get-ItemProperty -ErrorAction SilentlyContinue $run).'hash-gordon'
+    try { $pause.Checked = [bool](Read-Choices $env:HASH_GORDON_SETTINGS).paused }
+    catch { $pause.Checked = $false }
+    $start.Checked = Test-Starts
 })
 
 $icon.ContextMenuStrip = $menu
-$icon.Add_DoubleClick({ Say 'settings' })
+$icon.Add_DoubleClick({ Show-Settings })
 $icon.Visible = $true
 
 $timer = New-Object System.Windows.Forms.Timer

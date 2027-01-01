@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Online checking is on by default in the app and the extension: each download's SHA-256 goes to
+  CIRCL, deps.dev and Software Heritage, and its server is asked for checksums. Settings already
+  saved with it off stay off.
+- The extension popup takes a SHA-256 pasted from a download page and checks the file against it.
+- On Windows the settings are a window, not a web page. Both show only what most people choose,
+  with the rest under Advanced.
+- The app checks only what arrives while it is running. What a folder already holds is left alone
+  until you choose "Scan all downloads".
+- What the browser extension checks is written to the same log, wherever the file was saved.
+- The extension says when a check is taking a while, and lists private downloads until the
+  browser closes, without storing them.
+- The report beside a download names the file once, at the top, and not on every hash line.
+- Report files are hidden and their names start with a dot, on Windows too, unless you untick
+  "Hide the report files".
+
+### Fixed
+
+- A first look at a full folder no longer holds back the tray menu or new downloads: files are
+  checked one at a time, newest first.
+- Open log works on Windows where no program is set to open the log's kind of file.
+- What the extension asks online is not kept in the browser's cache.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added

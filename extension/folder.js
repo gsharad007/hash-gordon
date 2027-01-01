@@ -1,7 +1,9 @@
 "use strict";
 
 // WHY: the setup page holds the permission to the folder, so it lasts only as long as that tab
-const folder = { entry: null, holder: null };
+const folder = {};
+folder.entry = null;
+folder.holder = null;
 
 const LARGEST_LIST = 1 << 20;
 const MOST_ENTRIES = 100000;

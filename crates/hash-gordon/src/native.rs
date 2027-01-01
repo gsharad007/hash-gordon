@@ -1,11 +1,12 @@
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-use hash_gordon_core::{Algorithm, Answer, Message, Settings};
+use hash_gordon_core::{Algorithm, Answer, Fault, Message, Settings, Then, Verdict};
 
 use crate::Error;
 use crate::after::{Said, after};
-use crate::{Outside, Request, files, plan, verify};
+use crate::watch::log::noted;
+use crate::{Outcome, Outside, Request, files, plan, verify};
 
 const LARGEST_MESSAGE: usize = 64 << 10;
 
@@ -42,7 +43,7 @@ fn send(output: &mut dyn Write, text: &str) -> io::Result<()> {
 fn answered(bytes: &[u8], outside: &Outside<'_>) -> Answer {
     match Message::parse(bytes) {
         Some(Message::Status) => plain("", ("READY", "the helper is there"), false),
-        Some(Message::Verify { file, url }) => judged(&file, url.as_deref(), outside),
+        Some(Message::Verify { file, url, expect }) => judged(&file, (url, expect), outside),
         None => plain("", ("ERROR", "the message was not understood"), false),
     }
 }
@@ -58,19 +59,42 @@ fn plain(file: &str, (word, reason): (&str, &str), alarm: bool) -> Answer {
     }
 }
 
-fn judged(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Answer {
-    match checked(file, url, outside) {
+// WHY: what came with the request besides the file: its address and a pasted SHA-256
+type With = (Option<String>, Option<String>);
+
+fn judged(file: &str, with: With, outside: &Outside<'_>) -> Answer {
+    match checked(file, with, outside) {
         Ok(outcome) => told(file, outcome),
         Err(why) => plain(file, ("ERROR", &why.to_string()), true),
     }
 }
 
-fn checked(file: &str, url: Option<&str>, outside: &Outside<'_>) -> Result<Told, Error> {
+fn checked(file: &str, with: With, outside: &Outside<'_>) -> Result<Told, Error> {
     let history = files::history_place(None, outside.env)?;
     let settings = plan::load(&history)?;
-    let outcome = verify(&request(file, url, &settings), outside.env, outside.fetch)?;
+    let request = request(file, with, &settings);
+    let outcome = verify(&request, outside.env, outside.fetch)?;
+    unremembered(&history, (request.expect.is_some(), &outcome))?;
+    Ok(finished(outside, (file, &outcome), (&history, settings.then)))
+}
+
+// WHY: bytes a pasted SHA-256 shows to be wrong must not be what the right ones are held against
+fn unremembered(history: &Path, (pasted, outcome): (bool, &Outcome)) -> Result<(), Error> {
+    if !pasted || outcome.verdict != Verdict::Failed(Fault::Mismatch) {
+        return Ok(());
+    }
+    files::Store::open(history.to_owned())?.forget(&outcome.name, &outcome.file)
+}
+
+fn finished(
+    outside: &Outside<'_>,
+    (file, outcome): (&str, &Outcome),
+    (history, then): (&Path, Then),
+) -> Told {
     let sha256 = outcome.file.hex(Algorithm::Sha256);
-    Ok(Told { said: after(outside, (Path::new(file), &outcome), settings.then), sha256 })
+    let said = after(outside, (Path::new(file), outcome), then);
+    noted(history, Path::new(file), (said.word, &sha256));
+    Told { said, sha256 }
 }
 
 struct Told {
@@ -78,14 +102,13 @@ struct Told {
     sha256: String,
 }
 
-fn request(file: &str, url: Option<&str>, settings: &Settings) -> Request {
+fn request(file: &str, (url, expect): With, settings: &Settings) -> Request {
     Request {
         file: PathBuf::from(file),
         url: url.filter(|_| settings.online).map(PathBuf::from),
+        expect: expect.map(PathBuf::from),
         online: settings.online,
-        key: settings.key.as_ref().map(PathBuf::from),
-        signature_optional: true,
-        ..Request::default()
+        ..keyed(settings)
     }
 }
 
@@ -94,4 +117,10 @@ fn told(file: &str, Told { said, sha256 }: Told) -> Answer {
     answer.sha256 = sha256;
     answer.sources = said.details;
     answer
+}
+
+// WHY: a download without a signature of its own is no error here either
+fn keyed(settings: &Settings) -> Request {
+    let key = settings.key.as_ref().map(PathBuf::from);
+    Request { key, signature_optional: true, ..Request::default() }
 }

@@ -40,7 +40,7 @@ impl Note<'_> {
 
     fn hash(&self, one: Algorithm) -> String {
         let label = one.label().to_uppercase().replace("BLAKE2B", "BLAKE2b");
-        format!("{label} ({}) = {}\n", plain(self.name), self.file.hex(one))
+        format!("{label} = {}\n", self.file.hex(one))
     }
 }
 

@@ -40,6 +40,8 @@ pub struct Moment {
 pub struct Tracker {
     waiting: BTreeMap<String, (Stamp, u64)>,
     done: BTreeMap<String, Stamp>,
+    failed: BTreeSet<String>,
+    decided: BTreeMap<String, Stamp>,
 }
 
 impl Tracker {
@@ -55,9 +57,38 @@ impl Tracker {
     }
 
     fn keep(&mut self, record: Record) {
-        if record.word != "ERROR" {
-            self.done.insert(record.stamp.path.clone(), record.stamp);
+        if record.word == "ERROR" {
+            self.failed.insert(record.stamp.path);
+        } else {
+            self.answered(&record.word, record.stamp);
         }
+    }
+
+    fn answered(&mut self, word: &str, stamp: Stamp) {
+        self.failed.remove(&stamp.path);
+        if word == "UNVERIFIED" {
+            self.decided.remove(&stamp.path);
+        } else {
+            self.decided.insert(stamp.path.clone(), stamp.clone());
+        }
+        self.done.insert(stamp.path.clone(), stamp);
+    }
+
+    #[doc = include_str!("../docs/api/tracker_decided.md")]
+    #[must_use]
+    pub fn decided(&self, stamp: &Stamp) -> bool {
+        self.decided.get(&stamp.path) == Some(stamp)
+    }
+
+    #[doc = include_str!("../docs/api/tracker_failed.md")]
+    #[must_use]
+    pub fn failed(&self, path: &str) -> bool {
+        self.failed.contains(path)
+    }
+
+    #[doc = include_str!("../docs/api/tracker_skip.md")]
+    pub fn skip(&mut self, found: &[Stamp]) {
+        self.done.extend(found.iter().map(|stamp| (stamp.path.clone(), stamp.clone())));
     }
 
     #[doc = include_str!("../docs/api/tracker_checked.md")]

@@ -171,6 +171,7 @@ fn only_a_whole_good_signature_counts() {
     }
 }
 
+mod answered;
 mod arriving;
 #[cfg(unix)]
 mod autostart;
@@ -178,12 +179,14 @@ mod bounds;
 mod browser;
 mod codes;
 mod desk;
+mod hidden;
 #[cfg(not(miri))]
 mod limits;
 mod menu;
 mod page;
 mod rechecks;
 mod records;
+mod rounds;
 mod sources;
 mod watching;
 mod web;
