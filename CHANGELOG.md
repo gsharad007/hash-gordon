@@ -4,6 +4,10 @@
 
 ### Changed
 
+- One icon, a royal blue and purple shield with a hash, for the tray, windows, notifications,
+  installer, menu entries, settings pages and extension. Record file icons take the same shield.
+- The tray icon and the browser button show the status: verifying while a check runs, else the
+  worst answer of the last day.
 - Online checking is on by default in the app and the extension: each download's SHA-256 goes to
   CIRCL, deps.dev and Software Heritage, and its server is asked for checksums. Settings already
   saved with it off stay off.

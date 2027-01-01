@@ -73,6 +73,8 @@ fn lists_and_signatures_are_known_by_what_they_speak_for() {
 }
 
 #[test]
+// WHY: drawing is millions of steps to an interpreter, and holds nothing unsafe
+#[cfg_attr(miri, ignore)]
 fn every_mark_has_its_own_icon() {
     let icons: BTreeSet<Vec<u8>> = Mark::ALL.map(ico).into_iter().collect();
     assert_eq!(icons.len(), 4);

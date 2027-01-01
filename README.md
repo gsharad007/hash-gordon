@@ -2,6 +2,8 @@
 
 Never trust. Independently verify.
 
+![Hash Gordon icon: a royal purple shield with a white hash](extension/icon.svg)
+
 ## Use
 
 ```bash
@@ -73,7 +75,8 @@ target/release/hash-gordon-tray
 ```
 
 Its menu opens the settings page and the log, scans now, pauses, turns starting at login on or off
-and quits. The settings page is served to your own computer only, at an address holding a secret
+and quits. Its icon shows Verifying while a file is checked, and otherwise the worst answer of the
+last day: failed, unverified, matched or verified. The browser button does the same. The settings page is served to your own computer only, at an address holding a secret
 that changes each start. It sets the folders, a publisher's key, the times, and:
 
 - **Also watch where download apps save**: looks each time for the folders set in the desktop,

@@ -1,5 +1,5 @@
 $icon = New-Object System.Windows.Forms.NotifyIcon
-$icon.Icon = [System.Drawing.SystemIcons]::Shield
+$icon.Icon = Get-AppIcon
 $icon.Text = 'Hash Gordon'
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 
@@ -37,8 +37,13 @@ $icon.Add_DoubleClick({ Show-Settings })
 $icon.Visible = $true
 
 $timer = New-Object System.Windows.Forms.Timer
-$timer.Interval = 2000
+$timer.Interval = 500
+$script:read = $null
 $timer.Add_Tick({
+    $written = (Get-Item -LiteralPath $env:HASH_GORDON_ICON -ErrorAction SilentlyContinue).LastWriteTimeUtc
+    if ($written -and $written -ne $script:read) {
+        try { $icon.Icon = Get-AppIcon; $script:read = $written } catch { $script:read = $null }
+    }
     if (-not (Get-Process -Id $env:HASH_GORDON_PARENT -ErrorAction SilentlyContinue)) {
         [System.Windows.Forms.Application]::Exit()
     }

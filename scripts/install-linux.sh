@@ -18,7 +18,7 @@ for wanted in "$@"; do
 done
 launcher() {
   mkdir -p "$(dirname "$1")"
-  printf '[Desktop Entry]\nType=Application\nName=Hash Gordon\nExec="%s"\nTerminal=false\n' "$lib/hash-gordon-tray" > "$1"
+  printf '[Desktop Entry]\nType=Application\nName=Hash Gordon\nIcon=hash-gordon\nExec="%s"\nTerminal=false\n' "$lib/hash-gordon-tray" > "$1"
 }
 
 # WHY: removing a program does not end the copy of it that is running
@@ -51,6 +51,7 @@ for program in "${programs[@]}"; do
   ln -sf "$lib/$program" "$links/$program"
 done
 "$lib/hash-gordon" browser install
+"$lib/hash-gordon" icons install
 for sandboxed in "$HOME/snap/firefox" "$HOME/.var/app/org.mozilla.firefox" "$HOME/.var/app/io.gitlab.librewolf-community"; do
   [ ! -d "$sandboxed" ] || echo "note: the browser kept under $sandboxed is a Snap or Flatpak, which cannot start the helper"
 done

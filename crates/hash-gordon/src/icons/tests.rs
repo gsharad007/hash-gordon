@@ -3,7 +3,7 @@ use std::path::Path;
 
 use hash_gordon_core::Platform;
 
-use super::{changed, windows_icons};
+use super::{app_place, changed, windows_icons};
 use crate::Change;
 
 fn home(folder: &Path) -> impl Fn(&str) -> Option<OsString> + '_ {
@@ -18,7 +18,8 @@ fn linux_gets_a_type_and_an_icon_for_each_mark_and_gives_them_up() {
     let icon = data.join("icons/hicolor/scalable/mimetypes/application-x-hash-gordon-failed.svg");
     let package = data.join("mime/packages/hash-gordon.xml");
     changed((Platform::Linux, &env), Change::Install).expect("installed");
-    assert!(icon.is_file() && package.is_file());
+    let app = data.join("icons/hicolor/scalable/apps/hash-gordon.svg");
+    assert!(icon.is_file() && package.is_file() && app.is_file());
     let said = changed((Platform::Linux, &env), Change::Remove).expect("removed");
     assert!(said.contains("removed") && !icon.exists() && !package.exists(), "{said}");
     assert!(changed((Platform::Linux, &|_| None), Change::Install).is_err(), "no home");
@@ -30,8 +31,10 @@ fn windows_gets_icon_files_and_associations() {
     let env = home(folder.path());
     let (good, bad) = (Path::new("/bin/true"), Path::new("/bin/false"));
     let icon = folder.path().join("hash-gordon/icons/verified.ico");
+    let app = folder.path().join("hash-gordon/icons/hash-gordon.ico");
     windows_icons(&env, good, Change::Install).expect("installed");
-    assert!(icon.is_file());
+    assert!(icon.is_file() && app.is_file());
+    assert_eq!(app_place(&folder.path().join("hash-gordon/history.tsv")), app);
     assert!(windows_icons(&env, bad, Change::Install).is_err(), "refused");
     windows_icons(&env, bad, Change::Remove).expect("removing keys that are not there is no error");
     assert!(!icon.exists());

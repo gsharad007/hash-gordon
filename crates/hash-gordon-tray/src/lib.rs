@@ -7,7 +7,9 @@ mod sni;
 
 use std::ffi::OsString;
 use std::fmt::Display;
+use std::path::PathBuf;
 use std::sync::mpsc::{SyncSender, sync_channel};
+use std::thread;
 
 use hash_gordon::{Desk, Error, Event, Hooks, Outside, Report};
 
@@ -38,10 +40,25 @@ fn shown(desk: &Desk, events: SyncSender<Event>) -> Refresh {
         return refresh;
     }
     if cfg!(windows) {
-        told(script::show(script::command(desk), events.clone()), &hash_gordon::alert);
+        scripted(desk, &events, &hash_gordon::alert);
     }
     // WHY: with no icon nothing sends, and a closed channel would end the watching
     Box::new(move || drop(events.clone()))
+}
+
+fn scripted(desk: &Desk, events: &SyncSender<Event>, alert: &dyn Fn(&str)) {
+    told(script::show(script::command(desk), events.clone()), alert);
+    drawn(desk.history.clone());
+}
+
+// WHY: the script reads the file again when it changes, for as long as the program runs
+fn drawn(history: PathBuf) {
+    thread::spawn(move || {
+        hash_gordon::follow(&history, &mut |status| {
+            drop(hash_gordon::live_icon(&history, status));
+            true
+        });
+    });
 }
 
 #[cfg(target_os = "linux")]
@@ -65,6 +82,28 @@ mod tests {
     use std::cell::RefCell;
 
     use super::paneled;
+
+    #[test]
+    #[cfg(unix)]
+    #[cfg_attr(miri, ignore)]
+    fn the_script_s_icon_is_kept_drawn_though_there_is_no_script_here() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let history = folder.path().join("history.tsv");
+        let desk = hash_gordon::Desk { history, program: "tray".into(), page: String::new() };
+        let icon = folder.path().join("icons/live.ico");
+        let said = RefCell::new(Vec::new());
+        let alert = |text: &str| said.borrow_mut().push(text.to_owned());
+        super::scripted(&desk, &std::sync::mpsc::sync_channel(1).0, &alert);
+        std::fs::remove_file(&icon).expect("drawn before the script starts");
+        for _ in 0..100 {
+            if icon.is_file() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(icon.is_file(), "drawn again while the program runs");
+        assert_eq!(said.borrow().len(), 1, "{:?}", said.borrow());
+    }
 
     #[test]
     fn a_panel_that_is_not_there_yet_is_told_of_and_waited_for() {

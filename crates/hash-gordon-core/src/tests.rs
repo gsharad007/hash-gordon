@@ -164,5 +164,6 @@ mod reach;
 mod saying;
 #[cfg(test)]
 mod served;
+mod status;
 #[cfg(test)]
 mod watch;

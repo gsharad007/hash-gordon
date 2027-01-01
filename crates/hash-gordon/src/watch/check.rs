@@ -8,6 +8,7 @@ use super::names::{real, shown, written};
 use super::{Watch, folder};
 use crate::Error;
 use crate::after::after;
+use crate::status::checking;
 use crate::{Outcome, Report, Request, clock, files, origin, verify};
 
 struct Notice {
@@ -59,6 +60,7 @@ impl Watch<'_> {
     }
 
     fn examined(&self, stamp: Stamp) -> (Record, Notice) {
+        let _under_way = checking(&self.history);
         match verify(&self.request(&stamp), self.outside.env, self.outside.fetch) {
             Ok(outcome) => self.checked(stamp, &outcome),
             Err(why) => unchecked(stamp, &why.to_string()),

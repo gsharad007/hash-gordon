@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 import { browserOf, engineOf } from "./extension_fakes.mjs";
 
-const SCRIPTS = ["engine.js", "helper.js", "folder.js", "stream.js", "again.js", "background.js", "pasted.js"];
+const SCRIPTS = ["engine.js", "helper.js", "folder.js", "stream.js", "again.js", "status.js", "background.js", "pasted.js"];
 const BUILT_IN = { AbortSignal, Blob, Response, TextDecoder, Uint8Array };
 
 export const URL_OF = "https://example.org/a.zip";
@@ -121,7 +121,7 @@ function driven(seen, context) {
 }
 
 export async function world(options = {}) {
-    const seen = { stored: { ...options.stored }, notified: [], filters: [], items: new Map(), sent: [] };
+    const seen = { stored: { ...options.stored }, notified: [], icons: [], filters: [], items: new Map(), sent: [] };
     seen.asked = { unanswered: [], signal: null };
     const context = contextOf(seen, options);
     started(context);

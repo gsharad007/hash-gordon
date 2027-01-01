@@ -3,7 +3,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{SyncSender, TrySendError};
 use std::thread::{self, JoinHandle};
 
-use hash_gordon::{Desk, Event};
+use hash_gordon::{Desk, Event, live_icon, status};
 
 #[cfg(all(test, windows))]
 const SETTINGS: &str = include_str!("settings.ps1");
@@ -20,6 +20,8 @@ pub(crate) fn command(desk: &Desk) -> Command {
     command.args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT]);
     command.env("HASH_GORDON_SETTINGS", desk.history.with_file_name("settings.json"));
     command.env("HASH_GORDON_PARENT", std::process::id().to_string());
+    let icon = live_icon(&desk.history, status(&desk.history));
+    command.env("HASH_GORDON_ICON", icon);
     command
 }
 

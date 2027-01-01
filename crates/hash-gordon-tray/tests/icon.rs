@@ -97,6 +97,25 @@ async fn paused_from_outside(icon: &Proxy<'_>, folder: &Path) -> Outcome<(String
     Ok((before, title_becomes(icon, "Hash Gordon (paused)").await))
 }
 
+async fn picture(icon: &Proxy<'_>) -> Outcome<Vec<(i32, i32, Vec<u8>)>> {
+    Ok(icon.get_property("IconPixmap").await?)
+}
+
+// WHY: a failed check has to show with no click, as the watcher only writes its log
+async fn reddens(icon: &Proxy<'_>, folder: &Path) -> Outcome<bool> {
+    let before = picture(icon).await?;
+    // WHY: a time far ahead counts as recent, with no clock read here
+    let log = format!("{}\tFAILED\t-\t1\t2\ta\n", u32::MAX);
+    std::fs::write(folder.join("watch.tsv"), log)?;
+    for _ in 0..200 {
+        if picture(icon).await? != before {
+            return Ok(true);
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    Ok(false)
+}
+
 async fn in_time() -> Outcome<(String, String)> {
     let limit = Duration::from_secs(60);
     tokio::time::timeout(limit, titles_before_and_after_pausing()).await?
@@ -108,6 +127,10 @@ async fn titles_before_and_after_pausing() -> Outcome<(String, String)> {
     let (connection, items) = desktop(&address).await?;
     let _tray = tray(&address, folder.path())?;
     let icon = icon_of(&connection, items).await?;
+    title_becomes(&icon, "Hash Gordon").await;
+    if !reddens(&icon, folder.path()).await? {
+        return Err("a failed check did not change the icon".into());
+    }
     paused_from_outside(&icon, folder.path()).await
 }
 

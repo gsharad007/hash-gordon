@@ -2,8 +2,8 @@
 #[must_use]
 pub fn desktop_entry(command: &[String]) -> Option<String> {
     let exec = quoted(command, &['"', '\\', '$', '`', '%'])?;
-    let lines = ["[Desktop Entry]", "Type=Application", "Name=Hash Gordon", "Terminal=false"];
-    Some(format!("{}\nExec={exec}\n", lines.join("\n")))
+    let lines = ["[Desktop Entry]", "Type=Application", "Name=Hash Gordon", "Icon=hash-gordon"];
+    Some(format!("{}\nTerminal=false\nExec={exec}\n", lines.join("\n")))
 }
 
 #[doc = include_str!("../docs/api/run_value.md")]

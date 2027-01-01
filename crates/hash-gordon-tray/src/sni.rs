@@ -1,18 +1,21 @@
+use std::path::PathBuf;
 use std::sync::mpsc::SyncSender;
+use std::thread;
 
-use hash_gordon::{Desk, Event};
+use hash_gordon::{Desk, Event, Status, app_pixels, follow, status};
 use ksni::blocking::{Handle, TrayMethods as _};
 use ksni::menu::{CheckmarkItem, StandardItem};
 use ksni::{MenuItem, Tray};
 
 use crate::Refresh;
 
-const SIDE: i32 = 32;
+const SIDE: u8 = 32;
 
 struct Icon {
     events: SyncSender<Event>,
     paused: bool,
     autostart: bool,
+    status: Status,
 }
 
 impl Icon {
@@ -43,7 +46,8 @@ impl Tray for Icon {
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        vec![picture(self.paused)]
+        let shown = if self.paused { Status::Paused } else { self.status };
+        vec![picture(shown)]
     }
 
     fn activate(&mut self, _: i32, _: i32, _: Option<String>) {
@@ -71,26 +75,10 @@ impl Icon {
     }
 }
 
-const CLEAR: [u8; 4] = [0, 0, 0, 0];
-
-fn pixel(x: i32, y: i32, paused: bool) -> [u8; 4] {
-    let (across, down) = (2 * x + 1 - SIDE, 2 * y + 1 - SIDE);
-    let inside = across * across + down * down <= SIDE * SIDE;
-    let face = if ticked(x, y) { [255; 4] } else { disc(paused) };
-    if inside { face } else { CLEAR }
-}
-
-fn ticked(x: i32, y: i32) -> bool {
-    (8..=24).contains(&x) && y == (x + 8).min(36 - x)
-}
-
-const fn disc(paused: bool) -> [u8; 4] {
-    if paused { [255, 128, 128, 128] } else { [255, 30, 90, 160] }
-}
-
-fn picture(paused: bool) -> ksni::Icon {
-    let rows = (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| pixel(x, y, paused)));
-    ksni::Icon { width: SIDE, height: SIDE, data: rows.flatten().collect() }
+fn picture(status: Status) -> ksni::Icon {
+    let argb = |[red, green, blue, alpha]: [u8; 4]| [alpha, red, green, blue];
+    let data = app_pixels(SIDE, status).into_iter().flat_map(argb).collect();
+    ksni::Icon { width: SIDE.into(), height: SIDE.into(), data }
 }
 
 pub(crate) fn show(
@@ -99,10 +87,19 @@ pub(crate) fn show(
     waiting: bool,
 ) -> Result<Refresh, ksni::Error> {
     let autostart = desk.autostarts(&|name| std::env::var_os(name));
-    let icon = Icon { events, paused: desk.paused(), autostart };
+    let status = status(&desk.history);
+    let icon = Icon { events, paused: desk.paused(), autostart, status };
     let handle = icon.assume_sni_available(waiting).spawn()?;
+    watched(handle.clone(), desk.history.clone());
     let desk = desk.clone();
     Ok(Box::new(move || refresh(&handle, &desk)))
+}
+
+// WHY: a check changes what the icon shows with no click to say so
+fn watched(handle: Handle<Icon>, history: PathBuf) {
+    thread::spawn(move || {
+        follow(&history, &mut |now| handle.update(|icon| icon.status = now).is_some());
+    });
 }
 
 fn refresh(handle: &Handle<Icon>, desk: &Desk) {
@@ -115,15 +112,15 @@ fn refresh(handle: &Handle<Icon>, desk: &Desk) {
 mod tests {
     use std::sync::mpsc::sync_channel;
 
-    use hash_gordon::Event;
+    use hash_gordon::{Event, Status};
     use ksni::{MenuItem, Tray as _};
 
-    use super::{Icon, picture, pixel};
+    use super::{Icon, picture};
 
     #[test]
     fn every_menu_entry_sends_its_event() {
         let (events, heard) = sync_channel(crate::EVENTS);
-        let mut icon = Icon { events, paused: true, autostart: false };
+        let mut icon = Icon { events, paused: true, autostart: false, status: Status::Idle };
         for entry in icon.menu() {
             match entry {
                 MenuItem::Standard(item) => (item.activate)(&mut icon, None),
@@ -149,7 +146,7 @@ mod tests {
     #[test]
     fn the_menu_shows_the_state_it_holds() {
         let (events, _heard) = sync_channel(crate::EVENTS);
-        let icon = Icon { events, paused: true, autostart: false };
+        let icon = Icon { events, paused: true, autostart: false, status: Status::Idle };
         let checks: Vec<(String, bool)> = icon
             .menu()
             .into_iter()
@@ -166,24 +163,18 @@ mod tests {
         );
         assert_eq!(
             icon.icon_pixmap().first().map(|shown| shown.data.clone()),
-            Some(picture(true).data)
+            Some(picture(Status::Paused).data)
         );
     }
 
     #[test]
-    fn the_picture_is_a_ticked_disc_greyed_when_paused() {
-        assert_eq!(pixel(0, 0, false), [0, 0, 0, 0], "corner");
-        assert_eq!(pixel(16, 2, false), [255, 30, 90, 160], "disc");
-        assert_eq!(pixel(16, 2, true), [255, 128, 128, 128], "paused");
-        for (x, y) in [(8, 16), (13, 21), (14, 22), (24, 12)] {
-            assert_eq!(pixel(x, y, true), [255, 255, 255, 255], "tick at {x},{y}");
-        }
-        for (x, y) in [(7, 15), (25, 11), (14, 21)] {
-            assert_eq!(pixel(x, y, false), [255, 30, 90, 160], "beside the tick at {x},{y}");
-        }
-        let drawn = picture(false);
-        let round = drawn.data.chunks(4).filter(|dot| dot.first() == Some(&255)).count();
-        assert_eq!(round, 812, "the disc is round and centred");
+    fn the_picture_is_the_app_icon_in_the_order_the_tray_reads() {
+        let drawn = picture(Status::Idle);
         assert_eq!((drawn.width, drawn.height, drawn.data.len()), (32, 32, 4096));
+        assert_eq!(
+            drawn.data.get((5 * 32 + 16) * 4..(5 * 32 + 17) * 4),
+            Some(&[255, 69, 39, 160][..])
+        );
+        assert_ne!(picture(Status::Failed).data, drawn.data, "red when a check failed");
     }
 }

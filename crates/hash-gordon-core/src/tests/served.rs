@@ -55,6 +55,8 @@ fn the_page_shows_what_it_is_given_and_nothing_runs() {
         said: "ok",
     };
     let html = page.html();
+    let tab = "<link rel=\"icon\" href=\"data:image/svg+xml,%3Csvg ";
+    assert!(html.contains(tab) && html.contains("fill='%23452"), "{html}");
     for part in [
         "name=\"detect\" checked",
         "name=\"online\"> ",

@@ -31,6 +31,7 @@ mod request;
 mod signature;
 mod signing;
 mod site;
+mod status;
 mod waits;
 mod watch;
 mod watch_args;
@@ -48,9 +49,11 @@ pub use attend::{Desk, Hooks, attend};
 pub use desktop::{alert, open, quiet};
 pub use error::{Error, Unreadable, Usage};
 pub use event::Event;
+pub use hash_gordon_core::{Status, app_pixels};
 pub use icons::file_icons;
 pub use native::converse;
 pub use request::{Left, Outcome, Request, verify};
+pub use status::{follow, live_icon, status};
 
 #[doc = include_str!("../docs/api/change.md")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

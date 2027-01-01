@@ -104,6 +104,8 @@ pub fn hash_gordon_core::Mark::clone(&self) -> Self
 impl core::cmp::Eq for hash_gordon_core::Mark
 impl core::cmp::PartialEq for hash_gordon_core::Mark
 pub fn hash_gordon_core::Mark::eq(&self, &Self) -> bool
+impl core::convert::From<hash_gordon_core::Mark> for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::from(hash_gordon_core::Mark) -> Self
 impl core::fmt::Debug for hash_gordon_core::Mark
 pub fn hash_gordon_core::Mark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for hash_gordon_core::Mark
@@ -197,6 +199,34 @@ impl<'a> core::fmt::Debug for hash_gordon_core::Standing<'a>
 pub fn hash_gordon_core::Standing<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for hash_gordon_core::Standing<'a>
 impl<'a> core::marker::StructuralPartialEq for hash_gordon_core::Standing<'a>
+pub enum hash_gordon_core::Status
+pub hash_gordon_core::Status::Failed
+pub hash_gordon_core::Status::Idle
+pub hash_gordon_core::Status::Matched
+pub hash_gordon_core::Status::Paused
+pub hash_gordon_core::Status::Unverified
+pub hash_gordon_core::Status::Verified
+pub hash_gordon_core::Status::Verifying
+impl hash_gordon_core::Status
+pub const hash_gordon_core::Status::ALL: [Self; 7]
+pub fn hash_gordon_core::Status::recent(&str, u64) -> Self
+impl core::clone::Clone for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Status
+impl core::cmp::Ord for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<hash_gordon_core::Mark> for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::from(hash_gordon_core::Mark) -> Self
+impl core::default::Default for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::default() -> Self
+impl core::fmt::Debug for hash_gordon_core::Status
+pub fn hash_gordon_core::Status::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for hash_gordon_core::Status
+impl core::marker::StructuralPartialEq for hash_gordon_core::Status
 pub enum hash_gordon_core::Verdict
 pub hash_gordon_core::Verdict::Corroborated
 pub hash_gordon_core::Verdict::Failed(hash_gordon_core::Fault)
@@ -561,6 +591,9 @@ pub const hash_gordon_core::EXTENSION_ID: &str
 pub const hash_gordon_core::KNOWN_FOLDERS: [(&str, &str); 3]
 pub const hash_gordon_core::NATIVE_NAME: &str
 pub const hash_gordon_core::SIGNATURE_ENDINGS: [&str; 4]
+pub fn hash_gordon_core::app_ico(hash_gordon_core::Status) -> alloc::vec::Vec<u8>
+pub fn hash_gordon_core::app_pixels(u8, hash_gordon_core::Status) -> alloc::vec::Vec<[u8; 4]>
+pub fn hash_gordon_core::app_svg(hash_gordon_core::Status) -> alloc::string::String
 pub fn hash_gordon_core::dated(u64) -> alloc::string::String
 pub fn hash_gordon_core::decoded(&str) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>
 pub const fn hash_gordon_core::described(hash_gordon_core::Verdict) -> (&'static str, &'static str)

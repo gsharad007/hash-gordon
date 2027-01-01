@@ -1,6 +1,13 @@
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
+function Get-AppIcon {
+    if ($env:HASH_GORDON_ICON -and (Test-Path -LiteralPath $env:HASH_GORDON_ICON)) {
+        return New-Object System.Drawing.Icon($env:HASH_GORDON_ICON)
+    }
+    return [System.Drawing.SystemIcons]::Shield
+}
+
 function Read-Choices($path) {
     $choices = [pscustomobject]@{ folders = @(); online = $true; passes = $true; detect = $false
         record = $true; hide = $true; scan = $true; key = $null; paused = $false }
@@ -116,7 +123,7 @@ function New-SettingsWindow($choices, $starts) {
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'Hash Gordon settings'
     $form.Font = [System.Drawing.SystemFonts]::MessageBoxFont
-    $form.Icon = [System.Drawing.SystemIcons]::Shield
+    $form.Icon = Get-AppIcon
     $form.AutoSize = $true
     $form.AutoSizeMode = 'GrowAndShrink'
     $form.FormBorderStyle = 'FixedDialog'
