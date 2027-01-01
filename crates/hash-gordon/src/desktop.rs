@@ -108,6 +108,7 @@ fn opener(windows: bool, target: &str) -> Command {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::process::Command;
 
     use super::{iconed, notifier, opener, started};
@@ -139,9 +140,13 @@ mod tests {
 
     #[test]
     fn a_notice_is_told_where_the_icon_is() {
+        let home = if cfg!(windows) { r"C:\me" } else { "/home/me" };
         let mut command = Command::new("notify-send");
-        iconed(&mut command, &|name| (name == "HOME").then(|| "/home/me".into()));
-        assert!(said(&command).ends_with("icons/hash-gordon.ico"), "{}", said(&command));
+        iconed(&mut command, &|name| (name == "HOME").then(|| home.into()));
+        let place: PathBuf =
+            [home, ".local/share", "hash-gordon", "icons", "hash-gordon.ico"].iter().collect();
+        let told = command.get_envs().find_map(|(_, value)| value).map(PathBuf::from);
+        assert_eq!(told, Some(place));
     }
 
     #[test]
