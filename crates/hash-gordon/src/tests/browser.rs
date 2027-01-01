@@ -68,6 +68,10 @@ fn bytes_a_pasted_sha256_rejects_are_not_remembered() {
     fs::write(folder.path("in/app"), "the right bytes").expect("written");
     let right = ask("");
     assert!(right.contains("\"word\":\"UNVERIFIED\""), "not held against the rest: {right}");
+    let sum = right.split("\"sha256\":\"").nth(1).and_then(|rest| rest.get(..64)).expect("a hash");
+    assert!(ask(&format!(",\"expect\":\"{sum}\"")).contains("MATCHES"));
+    fs::write(folder.path("in/app"), "other bytes").expect("written");
+    assert!(ask("").contains("FAILED"), "what a pasted SHA-256 confirmed stays remembered");
 }
 
 // WHY: twenty million bytes are too slow to read under Miri

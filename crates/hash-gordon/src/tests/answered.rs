@@ -110,7 +110,6 @@ fn a_file_written_again_while_it_waits_is_not_checked_half_written() {
     let pause = |_| {
         *rounds.borrow_mut() += 1;
         if *rounds.borrow() == 1 {
-            put(&folder, "in/queued-a", "");
             put(&folder, "in/queued-a.part", "half of it");
             put(&folder, "in/queued-b", "written again, and longer");
         }
