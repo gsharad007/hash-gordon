@@ -9,7 +9,8 @@ mapfile -t files < <(tracked '*.js' '*.mjs')
 need node eslint tsc
 bad=0
 eslint --config quality/node/eslint.config.mjs "${files[@]}" || bad=1
-tsc -p quality/node || bad=1
+# WHY: a copy of this repo holds no node_modules, so the types are found beside the tsc running
+tsc -p quality/node --typeRoots "$(dirname "$(command -v tsc)")/../@types" || bad=1
 mapfile -t tests < <(tracked 'scripts/test_*.mjs')
 [ ${#tests[@]} -eq 0 ] || node --test "${tests[@]}" || bad=1
 exit $bad
