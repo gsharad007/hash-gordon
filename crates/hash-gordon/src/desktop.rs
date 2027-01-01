@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -18,13 +19,13 @@ const SHOW: &str = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing;
 pub fn alert(text: &str) {
     let mut command = notifier(cfg!(windows), text);
     command.stdout(Stdio::null()).stderr(Stdio::null());
-    iconed(&mut command);
+    iconed(&mut command, &|name| std::env::var_os(name));
     // WHY: a desktop without a notifier still has the log
     drop(shown(command));
 }
 
-fn iconed(command: &mut Command) {
-    let history = files::history_place(None, &|name| std::env::var_os(name));
+fn iconed(command: &mut Command, env: &dyn Fn(&str) -> Option<OsString>) {
+    let history = files::history_place(None, env);
     if let Ok(history) = history {
         command.env("HASH_GORDON_ICON", icons::app_place(&history));
     }
@@ -139,7 +140,7 @@ mod tests {
     #[test]
     fn a_notice_is_told_where_the_icon_is() {
         let mut command = Command::new("notify-send");
-        iconed(&mut command);
+        iconed(&mut command, &|name| (name == "HOME").then(|| "/home/me".into()));
         assert!(said(&command).ends_with("icons/hash-gordon.ico"), "{}", said(&command));
     }
 
