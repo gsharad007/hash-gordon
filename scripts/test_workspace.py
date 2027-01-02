@@ -2,7 +2,7 @@ import io
 import unittest
 from unittest import mock
 
-from workspace import Crate, Metadata, crates, libs, main, reaches, roots, version_of, with_version
+from workspace import Crate, Metadata, affected, crates, libs, main, reaches, roots, version_of, with_version
 
 WORKSPACE = """[workspace]
 members = ["crates/*"]
@@ -154,6 +154,43 @@ class Reaches(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def member(name: str, *deps: tuple[str, str | None]) -> Metadata:
+    return {
+        "id": name,
+        "name": name,
+        "manifest_path": f"/w/crates/{name}/Cargo.toml",
+        "publish": None,
+        "dependencies": [{"name": dep, "kind": kind} for dep, kind in deps],
+        "targets": [],
+    }
+
+
+CHAIN: Metadata = {
+    "workspace_root": "/w",
+    "workspace_members": ["base", "mid", "tested", "apart"],
+    "packages": [
+        member("base"),
+        member("mid", ("base", None)),
+        member("tested", ("mid", "dev")),
+        member("apart", ("serde", None)),
+    ],
+}
+
+
+class Affected(unittest.TestCase):
+    def test_a_change_reaches_every_crate_built_or_tested_on_it(self) -> None:
+        self.assertEqual(affected(CHAIN, ["crates/base/src/lib.rs"]), ["base", "mid", "tested"])
+        self.assertEqual(affected(CHAIN, ["crates/apart/Cargo.toml"]), ["apart"])
+
+    def test_documents_reach_no_crate(self) -> None:
+        self.assertEqual(affected(CHAIN, ["README.md", "docs/a.md", ".claude/skills/a/SKILL.md", "LICENSE"]), [])
+
+    def test_anything_else_outside_a_crate_reaches_everything(self) -> None:
+        for path in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "scripts/lib.sh", "data/table.csv"]:
+            with self.subTest(path=path):
+                self.assertIsNone(affected(CHAIN, ["README.md", path]))
 
 
 class Version(unittest.TestCase):

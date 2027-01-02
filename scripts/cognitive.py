@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+TIMEOUT = 120
+
 GATED = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[(?:[^\[\]]|\[[^\]]*\])*\]\s*)*mod (\w+);")
 INLINE = re.compile(r"^#\[cfg\(test\)\]\s*\nmod \w+ \{", re.MULTILINE)
 ROOTS = ("lib.rs", "main.rs", "mod.rs")
@@ -45,7 +47,7 @@ def functions(space: Space) -> Iterator[Space]:
 
 def measure(path: Path) -> Iterator[tuple[int, str, int]]:
     command = [TOOL, "-m", "-O", "json", "-p", str(path)]
-    out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(command, check=True, capture_output=True, text=True, timeout=TIMEOUT).stdout
     text = path.read_text()
     tests_from = min((text[: m.start()].count("\n") + 1 for m in INLINE.finditer(text)), default=None)
     for fn in functions(json.loads(out)):

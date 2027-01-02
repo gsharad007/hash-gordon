@@ -6,6 +6,8 @@ import unittest
 
 import comments
 
+TIMEOUT = 120
+
 SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 
 
@@ -203,8 +205,8 @@ class Tracked(unittest.TestCase):
         root = pathlib.Path(where.name)
         for name in ("gone.py", "my notes.py", "kept.py"):
             (root / name).write_text("x = 1\n")
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True, timeout=TIMEOUT)
+        subprocess.run(["git", "add", "-A"], cwd=root, check=True, timeout=TIMEOUT)
         (root / "gone.py").unlink()
         self.addCleanup(os.chdir, pathlib.Path.cwd())
         os.chdir(root)

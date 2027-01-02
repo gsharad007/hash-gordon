@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/verify.sh [fast|full|deep|all] [base-ref]
+# usage: scripts/verify.sh [commit|fast|full|deep|all] [base-ref]
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib.sh
@@ -9,19 +9,36 @@ base=${2:-$(default_base)}
 fast="fmt ascii markers comments prose logging modes shell python javascript examples actions sizes skips spaces wiring pr secrets private code-only spelling toml markdown yaml editorconfig complexity dupes patterns semgrep deviations pins changelog"
 full="$fast selftest features toolchain msrv levels unsafe clippy purity test doc fuzz coverage ratchet machete deny audit vet semver snapshots miri loom lean mutants"
 deep="fuzz mutants kani reproducible hardening scorecard"
+staged() { grep -qE "$1" <<< "$files"; }
+commit_checks() {
+  local files picked="ascii markers comments prose spaces secrets private code-only spelling editorconfig"
+  files=$(git diff --cached --name-only --no-renames --diff-filter=AM)
+  ! staged '(\.sh$|^\.githooks/)' || picked+=" shell modes"
+  ! staged '\.py$' || picked+=" python"
+  ! staged '\.md$' || picked+=" markdown"
+  ! staged '\.rs$' || picked+=" fmt logging sizes skips"
+  ! staged '\.toml$' || picked+=" toml"
+  ! staged '\.ya?ml$' || picked+=" yaml"
+  ! staged '^\.github/workflows/' || picked+=" actions"
+  ! staged '\.(m?js|ts|json|html|css)$' || picked+=" javascript"
+  ! staged '\.rs$' || picked+=" examples"
+  echo "$picked"
+}
 case "$group" in
+  commit) checks=$(commit_checks) ;;
   fast) checks=$fast ;;
   full) checks=$full ;;
   deep) checks=$deep ;;
   all) checks=$(tr ' ' '\n' <<< "$full $deep" | awk '!seen[$0]++' | tr '\n' ' ') ;;
-  *) echo "unknown group $group: use fast, full, deep or all"; exit 2 ;;
+  *) echo "unknown group $group: use commit, fast, full, deep or all"; exit 2 ;;
 esac
 known=no
-if git rev-parse --verify --quiet "$base^{commit}" > /dev/null; then known=yes; checks="commits $checks"; fi
+if [ "$group" != commit ] && git rev-parse --verify --quiet "$base^{commit}" > /dev/null; then known=yes; checks="commits $checks"; fi
 for check in $checks; do
   echo "== $check"
   case $check:$group:$known in
     commits:*) scripts/check/commits.sh "$base" ;;
+    selftest:full:yes) scripts/check/selftest.sh --changed "$base" ;;
     mutants:full:yes) scripts/check/mutants.sh --diff "$base" ;;
     fuzz:full:*) scripts/check/fuzz.sh 10 ;;
     fuzz:*) scripts/check/fuzz.sh 300 ;;

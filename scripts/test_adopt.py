@@ -18,6 +18,7 @@ from adopt import (
     Step,
     beside_problem,
     data_dir,
+    docs_beside,
     filled,
     parse_record,
     plan,
@@ -120,20 +121,35 @@ class Records(unittest.TestCase):
     def test_no_record_is_an_empty_one(self) -> None:
         self.assertEqual(parse_record(""), Record("", "", (), {}))
 
+    def test_docs_kept_beside_the_code_are_recorded(self) -> None:
+        record = Record("c0ffee", "v1.2.0", ("docs",), {}, no_data=True)
+        self.assertIn("data\tnone\n", record_text(record))
+        self.assertEqual(parse_record(record_text(record)), record)
+
+    def test_a_record_with_a_data_repo_says_nothing_of_it(self) -> None:
+        self.assertNotIn("data", record_text(Record("c0ffee", "v1.2.0", ("docs",), {})))
+
     def test_a_line_of_another_kind_is_refused(self) -> None:
-        with self.assertRaisesRegex(ValueError, "line 1: not from, take or file"):
+        with self.assertRaisesRegex(ValueError, "line 1: not from, take, file or data"):
             parse_record("other\tx\n")
 
 
 class Seeds(unittest.TestCase):
     def test_the_whole_kit_starts_a_changelog_and_a_claude_file(self) -> None:
-        self.assertEqual(set(seeds({"AGENTS.md", "scripts/changelog.py", "docs/a.md"})), {"CHANGELOG.md", "CLAUDE.md"})
+        whole = {"AGENTS.md", "scripts/changelog.py", "docs/a.md", ".claude/skills/v/SKILL.md"}
+        self.assertEqual(set(seeds(whole)), {"CHANGELOG.md", "CLAUDE.md"})
 
     def test_a_take_without_their_users_starts_neither(self) -> None:
         self.assertEqual(seeds({"docs/a.md", "scripts/message.sh"}), {})
 
     def test_the_claude_file_loads_the_agents_file(self) -> None:
-        self.assertEqual(seeds({"AGENTS.md"}), {"CLAUDE.md": "@AGENTS.md\n"})
+        self.assertEqual(seeds({"AGENTS.md", ".claude/skills/v/SKILL.md"}), {"CLAUDE.md": "@AGENTS.md\n"})
+
+    def test_rules_taken_without_the_claude_skills_start_no_claude_file(self) -> None:
+        self.assertEqual(seeds({"AGENTS.md"}), {})
+
+    def test_claude_skills_taken_without_the_rules_start_no_claude_file(self) -> None:
+        self.assertEqual(seeds({".claude/skills/v/SKILL.md"}), {})
 
 
 class FilesThatMovedToTheDataRepo(unittest.TestCase):
@@ -179,18 +195,43 @@ class DataDir(unittest.TestCase):
     def test_a_private_repo_keeps_the_kit_in_one_place(self) -> None:
         self.assertIsNone(data_dir(Path("/src/web"), None, " private\n"))
 
+    def test_the_data_repo_that_holds_the_code_is_taken(self) -> None:
+        held = Path("/src/web-data")
+        self.assertEqual(data_dir(Path("/src/web-data/web"), None, "", held), held)
+
     def test_a_data_repo_named_is_taken_even_by_a_private_repo(self) -> None:
         self.assertEqual(data_dir(Path("/src/web"), "/src/notes", "private\n"), Path("/src/notes"))
+
+
+class DocsBeside(unittest.TestCase):
+    def test_asked_for_keeps_them_beside(self) -> None:
+        self.assertTrue(docs_beside(asked=True, data=None, recorded=False))
+
+    def test_recorded_keeps_them_beside(self) -> None:
+        self.assertTrue(docs_beside(asked=False, data=None, recorded=True))
+
+    def test_a_data_repo_named_moves_them_there(self) -> None:
+        self.assertFalse(docs_beside(asked=False, data="../web-data", recorded=True))
+
+    def test_neither_puts_them_in_a_data_repo(self) -> None:
+        self.assertFalse(docs_beside(asked=False, data=None, recorded=False))
+
+    def test_both_asked_for_is_refused(self) -> None:
+        with self.assertRaisesRegex(ValueError, "--data and --no-data: name one"):
+            docs_beside(asked=True, data="../web-data", recorded=False)
 
 
 class Beside(unittest.TestCase):
     def test_a_data_repo_beside_the_code_is_fine(self) -> None:
         self.assertIsNone(beside_problem(Path("/src/web"), Path("/src/web-data")))
 
+    def test_a_data_repo_holding_the_code_is_fine(self) -> None:
+        self.assertIsNone(beside_problem(Path("/src/web-data/web"), Path("/src/web-data")))
+
     def test_a_data_repo_elsewhere_is_refused(self) -> None:
         self.assertEqual(
             beside_problem(Path("/src/web"), Path("/src/other/web-data")),
-            "/src/other/web-data is not beside web: the data repo reaches it as ../web",
+            "/src/other/web-data neither holds web nor sits beside it",
         )
 
     def test_a_name_with_other_characters_is_refused(self) -> None:

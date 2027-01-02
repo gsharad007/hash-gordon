@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+TIMEOUT = 120
+
 ASCII_END = 0x80
 SUFFIXES = (".rs", ".feature", ".toml", ".ron", ".py", ".sh", ".ps1", ".yml", ".yaml", ".json", ".slint", ".md")
 
@@ -58,7 +60,7 @@ def fix_text(text: str) -> str:
 
 
 def git_lines(args: list[str]) -> list[str]:
-    result = subprocess.run(["git", *args], capture_output=True, text=True, check=True)
+    result = subprocess.run(["git", *args], capture_output=True, text=True, check=True, timeout=TIMEOUT)
     return [line for line in result.stdout.splitlines() if line]
 
 
@@ -107,7 +109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     try:
         files = select_files(args)
-    except (OSError, subprocess.CalledProcessError) as error:
+    except (OSError, subprocess.SubprocessError) as error:
         print(f"could not list files: {error}")
         return 2
     wanted = (path for path in files if path.suffix in SUFFIXES and path.is_file())

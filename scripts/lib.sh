@@ -47,7 +47,8 @@ as_owner() {
   ref=$(default_base)
   case $ref in *[!0]*) ;; *) ref=HEAD ;; esac
   owner=$(git log -1 --format='%an%x09%ae' "$ref" 2> /dev/null) || { echo "no commit to take the owner from: make the first commit by hand"; exit 2; }
-  git -c user.name="${owner%%$'\t'*}" -c user.email="${owner#*$'\t'}" "$@"
+  local name=${owner%%$'\t'*} email=${owner#*$'\t'}
+  GIT_AUTHOR_NAME=$name GIT_AUTHOR_EMAIL=$email GIT_COMMITTER_NAME=$name GIT_COMMITTER_EMAIL=$email git "$@"
 }
 retry() {
   local wait
@@ -65,10 +66,11 @@ toolchain() {
     install=()
   fi
   for wait in ${RETRY_WAITS:-10 30}; do
-    rustup toolchain install "${install[@]}" && return 0
+    # WHY: rustup trusts a toolchain already on disk, and one a runner left without cargo installs as done
+    rustup toolchain install "${install[@]}" && rustup run "$name" cargo --version > /dev/null && return 0
     echo "retrying in ${wait}s, after removing what is installed of $name" >&2
     rustup toolchain uninstall "$name" >&2 || echo "nothing of $name to remove" >&2
     sleep "$wait"
   done
-  rustup toolchain install "${install[@]}"
+  rustup toolchain install "${install[@]}" && rustup run "$name" cargo --version > /dev/null
 }
