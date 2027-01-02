@@ -20,6 +20,8 @@ fn resources(res: &[u8]) -> Vec<(usize, usize, Vec<u8>)> {
 }
 
 #[test]
+// WHY: drawing is millions of steps to an interpreter, and holds nothing unsafe
+#[cfg_attr(miri, ignore)]
 fn a_program_carries_the_app_icon_at_every_size() {
     let found = resources(&app_res());
     let kinds: Vec<(usize, usize)> = found.iter().map(|(kind, name, _)| (*kind, *name)).collect();
