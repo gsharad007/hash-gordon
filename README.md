@@ -137,6 +137,23 @@ record of its own.
 The settings page turns records, scanning and notices of passes on or off. All three start on. When
 many downloads pass at once you get one notice with their number.
 
+## Right-click menu
+
+The installers add **Hash Gordon** to the file manager's right-click menu: **Scan** checks a file or
+everything in a folder now and tells you each answer, and **Add folder to watched list** has the app
+check what arrives there from then on. `hash-gordon menu install` and `menu remove` do it by hand.
+
+| File manager | Where it shows |
+| --- | --- |
+| Windows Explorer | A Hash Gordon submenu; on Windows 11 under "Show more options" |
+| Dolphin | A Hash Gordon submenu |
+| Nautilus (GNOME Files) | Scripts, then Hash Gordon |
+| Nemo | Two entries that start with "Hash Gordon:" |
+| COSMIC Files 1.0.10 or later | The same two entries, after a restart of the file manager |
+
+COSMIC Files keeps all custom actions in one file, so where you already have your own they are left
+alone. Thunar and other file managers get no entry.
+
 ## Install
 
 A release has a Windows installer (`...-setup.exe`) and, for Linux, an archive with `install.sh`.

@@ -44,6 +44,11 @@ Section "Hash Gordon" SEC_APP
         MessageBox MB_OK "The browser was not told of the app. Run: hash-gordon browser install" /SD IDOK
         SetErrorLevel 2
     ${EndIf}
+    ExecWait '"$INSTDIR\hash-gordon.exe" menu install' $0
+    ${If} $0 <> 0
+        MessageBox MB_OK "The right-click menu was not added. Run: hash-gordon menu install" /SD IDOK
+        SetErrorLevel 2
+    ${EndIf}
     WriteUninstaller "$INSTDIR\uninstall.exe"
     CreateShortcut "$SMPROGRAMS\Hash Gordon.lnk" "$INSTDIR\hash-gordon-tray.exe" "" "$INSTDIR\hash-gordon.ico"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Hash Gordon"
@@ -105,6 +110,7 @@ Section "Uninstall"
     !insertmacro STOP_RUNNING
     ExecWait '"$INSTDIR\hash-gordon.exe" browser remove'
     ExecWait '"$INSTDIR\hash-gordon.exe" icons remove'
+    ExecWait '"$INSTDIR\hash-gordon.exe" menu remove'
     DeleteRegValue HKCU "${RUN}" "hash-gordon"
     DeleteRegKey HKCU "${UNINSTALL}"
     Delete "$SMPROGRAMS\Hash Gordon.lnk"

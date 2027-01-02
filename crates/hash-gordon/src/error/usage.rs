@@ -3,7 +3,9 @@
 #[non_exhaustive]
 pub enum Usage {
     #[doc = include_str!("../../docs/errors/unknown_command.md")]
-    #[error("expected: verify, watch, autostart, detect, browser or icons (see --help)")]
+    #[error(
+        "expected: verify, watch, autostart, detect, browser, icons, menu, scan or add (see --help)"
+    )]
     UnknownCommand,
     #[doc = include_str!("../../docs/errors/installing.md")]
     #[error("expected: {0} install, or {0} remove")]
@@ -11,6 +13,9 @@ pub enum Usage {
     #[doc = include_str!("../../docs/errors/autostart_usage.md")]
     #[error("expected: autostart on [watch options], or autostart off")]
     AutostartUsage,
+    #[doc = include_str!("../../docs/errors/asked.md")]
+    #[error("expected: scan <file or folder>..., or add <folder>...")]
+    Asked,
     #[doc = include_str!("../../docs/errors/no_file.md")]
     #[error("give one file to verify")]
     NoFile,

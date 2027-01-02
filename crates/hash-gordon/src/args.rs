@@ -12,10 +12,13 @@ use crate::{Error, Usage};
 pub(crate) const USAGE: &str = "\
 usage: hash-gordon verify <file> [options]
         hash-gordon watch [watch options]
+        hash-gordon scan [--history <path>] <file or folder>...
+        hash-gordon add [--history <path>] <folder>...
         hash-gordon autostart on [watch options] | off
         hash-gordon detect
         hash-gordon browser install | remove
         hash-gordon icons install | remove
+        hash-gordon menu install | remove
 watch options: --folder <dir> (repeatable), --detect, --online, --key <pubkey>, --history <path>,
     --interval <seconds>, --settle <seconds>, --depth <levels of subfolders>, --once
 verify options:
@@ -40,6 +43,7 @@ pub(crate) enum Command {
     Help,
     Verify(Box<Request>, Then),
     Watch(Box<Watching>),
+    Asked(Asked),
     Detect,
     Setup(Setup),
 }
@@ -49,6 +53,20 @@ pub(crate) enum Setup {
     Autostart(Autostart),
     Browser(Change),
     Icons(Change),
+    Menu(Change),
+}
+
+#[derive(Debug)]
+pub(crate) struct Asked {
+    pub(crate) what: What,
+    pub(crate) history: Option<PathBuf>,
+    pub(crate) paths: Vec<PathBuf>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum What {
+    Scan,
+    Add,
 }
 
 pub(crate) fn parse(args: &[OsString]) -> Result<Command, Error> {
@@ -76,9 +94,36 @@ const fn set_up(wanted: Setup) -> Command {
 fn extra(first: &str, rest: &[OsString]) -> Option<Result<Command, Error>> {
     match first {
         "detect" if rest.is_empty() => Some(Ok(Command::Detect)),
-        "browser" => Some(installing("browser", rest).map(Setup::Browser).map(set_up)),
-        "icons" => Some(installing("icons", rest).map(Setup::Icons).map(set_up)),
-        _ => None,
+        "scan" => Some(asked(What::Scan, rest)),
+        "add" => Some(asked(What::Add, rest)),
+        _ => switched(first, rest),
+    }
+}
+
+fn switched(first: &str, rest: &[OsString]) -> Option<Result<Command, Error>> {
+    let (what, made): (_, fn(Change) -> Setup) = match first {
+        "browser" => ("browser", Setup::Browser),
+        "icons" => ("icons", Setup::Icons),
+        "menu" => ("menu", Setup::Menu),
+        _ => return None,
+    };
+    Some(installing(what, rest).map(made).map(set_up))
+}
+
+fn asked(what: What, args: &[OsString]) -> Result<Command, Error> {
+    let (history, args) = placed(args);
+    // WHY: after -- a name that starts with a dash is still a name
+    let args = args.strip_prefix(&[OsString::from("--")]).unwrap_or(args);
+    let paths: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
+    let given = !paths.is_empty();
+    let asked = Asked { what, history, paths };
+    given.then_some(Command::Asked(asked)).ok_or_else(|| Usage::Asked.into())
+}
+
+fn placed(args: &[OsString]) -> (Option<PathBuf>, &[OsString]) {
+    match args {
+        [flag, place, rest @ ..] if flag == "--history" => (Some(place.into()), rest),
+        _ => (None, args),
     }
 }
 
