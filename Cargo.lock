@@ -725,6 +725,7 @@ name = "hash-gordon-tray"
 version = "0.1.1"
 dependencies = [
  "hash-gordon",
+ "hash-gordon-core",
  "ksni",
  "tempfile",
  "tokio",

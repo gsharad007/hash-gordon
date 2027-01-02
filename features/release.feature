@@ -141,6 +141,11 @@ Feature: Releasing a version other repos can pin
     When it is installed under a home named cash$
     Then it does not start at login
 
+  Scenario: Installing on a Linux desktop starts it at once
+    Given a package for Linux
+    When it is installed on a desktop under a home named plain
+    Then the tray under plain was started
+
   Scenario: The extension takes the workspace's version, so each release is a new one to sign
     Given a copy of this repo with a built program
     When the copy builds the extension

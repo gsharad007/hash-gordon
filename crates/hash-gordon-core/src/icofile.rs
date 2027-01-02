@@ -36,7 +36,7 @@ fn mask(side: u8) -> usize {
     usize::from(side).div_ceil(32).saturating_mul(4).saturating_mul(usize::from(side))
 }
 
-fn bitmap(side: u8, pixels: &[[u8; 4]]) -> Vec<u8> {
+pub(crate) fn bitmap(side: u8, pixels: &[[u8; 4]]) -> Vec<u8> {
     let rows = pixels.chunks(usize::from(side.max(1))).rev().flatten();
     let bytes = rows.flat_map(|[red, green, blue, alpha]| [*blue, *green, *red, *alpha]);
     let empty = std::iter::repeat_n(0, mask(side));

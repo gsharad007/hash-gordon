@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import unittest
 from dataclasses import dataclass, field
@@ -569,9 +570,16 @@ def a_linux_package(_context: Context) -> None:
         (package / name).write_text('#!/bin/sh\necho "$@" >> "$HOME/asked"\n')
 
 
-def installed(home: str, *args: str) -> None:
+def installed(home: str, *args: str, display: str = "") -> None:
     where = WORLD.beside(home)
-    env = {**ENV, "HOME": str(where), "XDG_CONFIG_HOME": "", "XDG_DATA_HOME": ""}
+    env = {
+        **ENV,
+        "HOME": str(where),
+        "XDG_CONFIG_HOME": "",
+        "XDG_DATA_HOME": "",
+        "DISPLAY": display,
+        "WAYLAND_DISPLAY": "",
+    }
     done = run(WORLD.beside("package"), "bash", "install.sh", *args, env=env)
     CHECK.assertEqual(done.returncode, 0, done.stdout + done.stderr)
     WORLD.left = {"entry": b""}
@@ -589,6 +597,21 @@ def installed_without_start(_context: Context, home: str) -> None:
 @when("it is installed under a home named {home}")
 def installed_under(_context: Context, home: str) -> None:
     installed(home)
+
+
+@when("it is installed on a desktop under a home named {home}")
+def installed_on_a_desktop(_context: Context, home: str) -> None:
+    installed(home, display=":0")
+
+
+@then("the tray under {home} was started")
+def tray_was_started(_context: Context, home: str) -> None:
+    asked = WORLD.beside(home) / "asked"
+    for _ in range(100):
+        if "" in asked.read_text().splitlines():
+            return
+        time.sleep(0.05)
+    CHECK.fail(asked.read_text())
 
 
 @when("it is uninstalled under a home named {home}")

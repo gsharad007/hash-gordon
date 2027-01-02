@@ -5,6 +5,9 @@
     }
   },
   "plugins": {
+    "md024": {
+      "siblings_only": true
+    },
     "md013": {
       "enabled": false
     },

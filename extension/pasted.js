@@ -5,7 +5,8 @@ const SHA256 = /^[0-9a-f]{64}$/;
 function comparedHere(answer, expect) {
     const same = expect === answer.sha256;
     const reason = same ? "it has the SHA-256 you pasted" : "its SHA-256 is not the one you pasted";
-    return { ...answer, word: same ? "MATCHES" : "FAILED", reason, alarm: !same };
+    const agreed = answer.word === "MATCHES" ? "CORROBORATED" : "MATCHES";
+    return { ...answer, word: same ? agreed : "FAILED", reason, alarm: !same };
 }
 
 // WHY: an app from before pasting answers without having looked at what was pasted

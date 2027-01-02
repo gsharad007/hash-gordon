@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- The tray icon's tooltip and menu say why it shows its status and list the newest files checked.
+- The programs carry the app icon on Windows.
+- A notice about an unproven download says where to paste its SHA-256, and opens that place.
+
+### Changed
+
+- The Windows installer starts the app when it is set to start at login, and the Linux script does
+  on a desktop.
+- The extension takes a pasted SHA-256 for a file that only an unsigned source matched, too.
+
+### Fixed
+
+- A second start says that the app is running, and puts up no second icon.
+- The Windows shield no longer shows in place of the app's icon at startup.
+- Older report files left beside a download are removed at startup, keeping the newest.
+
 ## [0.1.1] - 2027-01-01
 
 ### Changed

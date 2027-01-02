@@ -84,13 +84,19 @@ function buttonOf(seen) {
     return { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {}, setIcon };
 }
 
+function noticesOf(seen) {
+    const create = async (note) => seen.notified.push(note);
+    const tabs = { create: async (tab) => seen.opened.push(tab) };
+    return { notifications: { create, onClicked: emitter() }, tabs };
+}
+
 export function browserOf(seen, helper) {
     return {
         storage: { local: local(seen.stored), onChanged: emitter() },
         webRequest: webRequest(seen),
         downloads: downloads(seen),
         runtime: runtime(seen, helper),
-        notifications: { create: async (note) => seen.notified.push(note) },
+        ...noticesOf(seen),
         browserAction: buttonOf(seen),
     };
 }
@@ -129,7 +135,7 @@ class FakeCheck {
             // WHY: the library throws its message itself, not an Error that carries it
             throw "line 1 of the history is damaged";
         }
-        const answer = { file: this.name, word: "UNVERIFIED", reason: "", sha256: "" };
+        const answer = { file: this.name, word: "UNVERIFIED", reason: "", sha256: "a".repeat(64) };
         const known = history.includes(`\t${this.name}\n`);
         const kept = known ? history : `${history}new\t${this.name}\n`;
         return JSON.stringify({ answer: { ...answer, sources: [], alarm: false }, history: kept });

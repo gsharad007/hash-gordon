@@ -5,9 +5,10 @@ use std::time::Duration;
 
 use hash_gordon_core::{Settings, Tracker};
 
-use log::{remembered, trim};
+use log::{paths, remembered, trim};
 
 use crate::Error;
+use crate::after::tidied;
 use crate::places::places;
 use crate::watch_args::Watching;
 use crate::{Change, Outside, Report, clock, files, plan};
@@ -53,18 +54,23 @@ pub(crate) fn watch(wanted: &Watching, outside: &Outside<'_>) -> Result<Report, 
     // WHY: the menu opens the log, which has to be there before anything is in it
     files::opened(&history.with_file_name("watch.tsv"))?;
     let tracker = remembered(&history.with_file_name("watch.tsv"))?;
-    prepared(&settings, outside);
+    prepared(&settings, &history.with_file_name("watch.tsv"), outside);
     Watch::new((wanted, outside), history, (tracker, settings)).rounds()
 }
 
 // WHY: a desktop that will not take the icons still gets the records
-fn prepared(settings: &Settings, outside: &Outside<'_>) {
+fn prepared(settings: &Settings, log: &Path, outside: &Outside<'_>) {
     if settings.then.record.keep {
         drop((outside.icons)(Change::Install));
+        for path in paths(log) {
+            tidied(&names::real(&path));
+        }
     }
 }
 
-struct Alone(File);
+#[doc = include_str!("../docs/api/alone.md")]
+#[derive(Debug)]
+pub struct Alone(File);
 
 impl Drop for Alone {
     fn drop(&mut self) {
@@ -73,13 +79,18 @@ impl Drop for Alone {
     }
 }
 
-fn alone(place: &Path) -> Result<Alone, Error> {
+pub(crate) fn alone(place: &Path) -> Result<Alone, Error> {
     let lock = files::opened(place)?;
     match lock.try_lock() {
         Ok(()) => Ok(Alone(lock)),
         Err(TryLockError::WouldBlock) => Err(Error::AlreadyWatching),
         Err(TryLockError::Error(error)) => Err(Error::at(place)(error)),
     }
+}
+
+#[doc = include_str!("../docs/api/only_tray.md")]
+pub fn only_tray(history: &Path) -> Result<Alone, Error> {
+    alone(&history.with_file_name("tray.lock"))
 }
 
 impl<'a> Watch<'a> {

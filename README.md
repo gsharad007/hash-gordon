@@ -75,7 +75,8 @@ target/release/hash-gordon-tray
 ```
 
 Its menu opens the settings page and the log, scans now, pauses, turns starting at login on or off
-and quits. Its icon shows Verifying while a file is checked, and otherwise the worst answer of the
+and quits. The top of the menu and the tooltip say why the icon shows what it does and list the newest
+files checked. Only one copy runs at a time. Its icon shows Verifying while a file is checked, and otherwise the worst answer of the
 last day: failed, unverified, matched or verified. The browser button does the same. The settings page is served to your own computer only, at an address holding a secret
 that changes each start. It sets the folders, a publisher's key, the times, and:
 
@@ -169,8 +170,8 @@ choose Hash Gordon and set "Run in Private Windows" to Allow. Those downloads ar
 any other, since the file stays on your computer. The extension lists them in its popup until the
 browser closes and does not store them. The app, when installed, records them.
 
-Where nothing vouched for a file, paste the SHA-256 shown on its download page into the popup to
-check the file against it.
+Where nothing independent vouched for a file, paste the SHA-256 shown on its download page into the
+popup, which its notice opens, to check the file against it.
 
 On its own it has no antivirus scan, no record files, no signature checks and no folder watching.
 It asks online unless you turn that off on its setup page. To try it from a clone:

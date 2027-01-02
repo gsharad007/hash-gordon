@@ -1,8 +1,4 @@
-use std::collections::BTreeMap;
-
-use crate::{Mark, Record};
-
-const RECENT_SECONDS: u64 = 86_400;
+use crate::{Mark, Overview};
 
 #[doc = include_str!("../docs/api/status.md")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -39,23 +35,7 @@ impl Status {
     #[doc = include_str!("../docs/api/status_recent.md")]
     #[must_use]
     pub fn recent(log: &str, now: u64) -> Self {
-        let since = now.saturating_sub(RECENT_SECONDS);
-        let records = log.split_inclusive('\n').filter_map(Record::read);
-        let newest: BTreeMap<String, Self> = records
-            .filter(|record| record.at >= since)
-            .map(|record| (record.stamp.path, Self::said(&record.word)))
-            .collect();
-        newest.into_values().max().unwrap_or_default()
-    }
-
-    fn said(word: &str) -> Self {
-        match word {
-            "VERIFIED" => Self::Verified,
-            "MATCHES" | "CORROBORATED" => Self::Matched,
-            "UNVERIFIED" => Self::Unverified,
-            "FAILED" | "MALWARE" | "ERROR" => Self::Failed,
-            _ => Self::Idle,
-        }
+        Overview::of(log, now).status
     }
 }
 

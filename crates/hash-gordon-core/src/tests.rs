@@ -159,7 +159,11 @@ mod marks;
 #[cfg(test)]
 mod online;
 #[cfg(test)]
+mod overview;
+#[cfg(test)]
 mod reach;
+#[cfg(test)]
+mod resource;
 #[cfg(test)]
 mod saying;
 #[cfg(test)]

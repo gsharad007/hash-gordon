@@ -29,6 +29,13 @@ pub(super) fn remembered(log: &Path) -> Result<Tracker, Error> {
     Tracker::read(&kept).map_err(|bad| damaged(bad.0))
 }
 
+// WHY: the log names every file that has a record, in watched folders and outside them
+pub(super) fn paths(log: &Path) -> BTreeSet<String> {
+    let found = files::bytes_or_empty(log).unwrap_or_default();
+    let lines = whole(&found).unwrap_or_default().split_inclusive('\n');
+    lines.filter_map(Record::read).map(|record| record.stamp.path).collect()
+}
+
 // WHY: read and nothing more, for the browser helper may be adding to it this moment
 pub(super) fn logged(log: &Path) -> Tracker {
     let found = files::bytes_or_empty(log).unwrap_or_default();

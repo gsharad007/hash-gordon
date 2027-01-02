@@ -37,9 +37,13 @@ async function raiseBadge() {
     await browser.browserAction.setBadgeText({ text: "!" });
 }
 
-function notice(answer) {
-    const title = `${answer.word}: ${baseName(answer.file)}`;
-    return { title, message: answer.reason };
+const PASTE = "Click to paste the SHA-256 from the download page and check it.";
+
+// WHY: a browser opens its button's popup only on a click of the button, so the notice offers a tab
+function notice({ word, file, reason, sha256 }) {
+    const title = `${word}: ${baseName(file)}`;
+    const unproven = sha256 && ["UNVERIFIED", "MATCHES"].includes(word);
+    return { title, message: unproven ? `${reason}. ${PASTE}` : reason };
 }
 
 async function show(answer, { incognito }) {
@@ -155,6 +159,8 @@ browser.storage.onChanged.addListener((changes) => {
         again.wanted = changes.again.newValue;
     }
 });
+
+browser.notifications.onClicked.addListener(() => browser.tabs.create({ url: "popup.html" }));
 
 async function start() {
     const { again: wanted = true } = await browser.storage.local.get("again");

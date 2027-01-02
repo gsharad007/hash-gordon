@@ -66,6 +66,18 @@ fn the_record_says_what_was_checked_and_is_not_itself_checked() {
 }
 
 #[test]
+fn a_record_left_over_for_a_logged_file_goes_at_the_next_start() {
+    let desk = downloads();
+    watched(&desk, &Scan::Absent);
+    let old = desk.path("in/app.hg-failed");
+    let file = fs::File::create(&old).expect("made");
+    file.set_modified(std::time::UNIX_EPOCH).expect("dated");
+    watched(&desk, &Scan::Absent);
+    assert!(!Path::new(&old).exists(), "older than the one beside it");
+    assert!(Path::new(&desk.path(&report("unverified"))).is_file());
+}
+
+#[test]
 fn a_list_that_arrives_later_has_its_download_checked_again_and_marked() {
     let desk = downloads();
     watched(&desk, &Scan::Absent);

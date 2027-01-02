@@ -1,7 +1,7 @@
 use crate::shape::Layer;
 use crate::{Mark, Status, icofile, look, raster};
 
-const APP_SIDES: [u8; 3] = [16, 32, 48];
+pub(crate) const APP_SIDES: [u8; 3] = [16, 32, 48];
 
 #[doc = include_str!("../docs/api/ico.md")]
 #[must_use]

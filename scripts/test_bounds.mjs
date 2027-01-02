@@ -138,3 +138,17 @@ test("given other bytes remembered under the name, then a failed paste keeps the
     const { browser } = await pasted("b".repeat(64), { stored: { recent: [SEEN], history } });
     assert.equal(browser.stored.history, history);
 });
+
+test("given a file only the download's source matched, then the same SHA-256 corroborates it", async () => {
+    const browser = await world();
+    const said = await browser.run("compareWith")({ ...SEEN, word: "MATCHES" }, SUM);
+    assert.equal(said.split(":")[0], "CORROBORATED");
+});
+
+test("given an unproven download, then its notice says a SHA-256 can be pasted and opens the place", async () => {
+    const browser = await world();
+    browser.complete({ ...ITEM });
+    await settled();
+    browser.run("browser").notifications.onClicked.fire("any");
+    assert.deepEqual(browser.opened, [{ url: "popup.html" }]);
+});
