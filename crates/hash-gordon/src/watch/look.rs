@@ -46,7 +46,7 @@ impl Watch<'_> {
         self.tracker.skip(&empty.collect::<Vec<_>>());
     }
 
-    fn rooted(&self) -> Vec<PathBuf> {
+    pub(super) fn rooted(&self) -> Vec<PathBuf> {
         places(&self.settings, self.outside.env).into_iter().map(|(_, folder)| folder).collect()
     }
 

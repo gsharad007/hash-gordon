@@ -512,9 +512,10 @@ def uninstalled_under(_context: Context, home: str) -> None:
     installed(home, "--uninstall")
 
 
-@then('the programs under {home} were last asked to "{first}" and "{second}"')
-def last_asked(_context: Context, home: str, first: str, second: str) -> None:
-    CHECK.assertEqual((WORLD.beside(home) / "asked").read_text().splitlines()[-2:], [first, second])
+@then('the programs under {home} were last asked to "{first}", "{second}" and "{third}"')
+def last_asked(_context: Context, home: str, first: str, second: str, third: str) -> None:
+    asked = (WORLD.beside(home) / "asked").read_text().splitlines()
+    CHECK.assertEqual(asked[-3:], [first, second, third])
 
 
 @then("it starts at login")

@@ -1,9 +1,15 @@
 #[doc = include_str!("../docs/api/desktop_entry.md")]
 #[must_use]
 pub fn desktop_entry(command: &[String]) -> Option<String> {
-    let exec = quoted(command, &['"', '\\', '$', '`', '%'])?;
+    let exec = exec_value(command)?;
     let lines = ["[Desktop Entry]", "Type=Application", "Name=Hash Gordon", "Icon=hash-gordon"];
     Some(format!("{}\nTerminal=false\nExec={exec}\n", lines.join("\n")))
+}
+
+#[doc = include_str!("../docs/api/exec_value.md")]
+#[must_use]
+pub fn exec_value(command: &[String]) -> Option<String> {
+    quoted(command, &['"', '\\', '$', '`', '%'])
 }
 
 #[doc = include_str!("../docs/api/run_value.md")]

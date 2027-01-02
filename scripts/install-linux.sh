@@ -39,6 +39,7 @@ if [ "$uninstall" = yes ]; then
   if [ -x "$lib/hash-gordon" ]; then
     "$lib/hash-gordon" browser remove
     "$lib/hash-gordon" icons remove
+    "$lib/hash-gordon" menu remove
   fi
   for program in "${programs[@]}"; do rm -f "$links/$program" "$lib/$program"; done
   rm -f "$entry" "$menu" "$lib/hash-gordon.xpi"
@@ -52,6 +53,7 @@ for program in "${programs[@]}"; do
 done
 "$lib/hash-gordon" browser install
 "$lib/hash-gordon" icons install
+"$lib/hash-gordon" menu install
 for sandboxed in "$HOME/snap/firefox" "$HOME/.var/app/org.mozilla.firefox" "$HOME/.var/app/io.gitlab.librewolf-community"; do
   [ ! -d "$sandboxed" ] || echo "note: the browser kept under $sandboxed is a Snap or Flatpak, which cannot start the helper"
 done

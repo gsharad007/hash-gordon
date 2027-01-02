@@ -59,7 +59,7 @@ pub use reach::{Target, public};
 pub use resource::app_res;
 pub use said::{CHANGED_HERE, described, source_line};
 pub use settings::{Records, Settings, Then};
-pub use startup::{desktop_entry, run_value};
+pub use startup::{desktop_entry, exec_value, run_value};
 pub use status::Status;
 pub use verdict::{Fault, Proof, Verdict, Why};
 pub use watch::{Moment, Record, Stamp, Tracker, unfinished};

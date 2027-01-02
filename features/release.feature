@@ -62,7 +62,7 @@ Feature: Releasing a version other repos can pin
     Given a package for Linux
     When it is installed under a home named plain
     And it is uninstalled under a home named plain
-    Then the programs under plain were last asked to "browser remove" and "icons remove"
+    Then the programs under plain were last asked to "browser remove", "icons remove" and "menu remove"
 
   Scenario: Installing on Linux puts it in the applications menu and says how to start it
     Given a package for Linux

@@ -20,6 +20,7 @@ mod gather;
 mod held;
 mod icons;
 mod lanes;
+mod menu;
 mod native;
 mod online;
 mod origin;
@@ -128,6 +129,7 @@ fn dispatch(command: Command, outside: &Outside<'_>) -> Result<Report, Error> {
         Command::Help => Ok(usage()),
         Command::Verify(wanted, then) => verified(&wanted, then, outside),
         Command::Watch(wanted) => watch::watch(&wanted, outside),
+        Command::Asked(wanted) => watch::asked::asked(&wanted, outside),
         Command::Detect => Ok(found(outside)),
         Command::Setup(wanted) => set_up(wanted, outside),
     }
@@ -138,6 +140,7 @@ fn set_up(wanted: Setup, outside: &Outside<'_>) -> Result<Report, Error> {
         Setup::Autostart(wanted) => started(wanted, outside),
         Setup::Browser(change) => browsed(change, outside),
         Setup::Icons(change) => iconed(change, outside),
+        Setup::Menu(change) => menu::changed(change, outside),
     }
 }
 

@@ -9,6 +9,8 @@ use cucumber::{World, given, then, when};
 
 #[path = "steps/history.rs"]
 mod history;
+#[path = "steps/menu.rs"]
+mod menu;
 #[path = "steps/watching.rs"]
 mod watching;
 

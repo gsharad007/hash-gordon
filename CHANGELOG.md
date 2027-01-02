@@ -6,6 +6,8 @@
 
 - The tray icon's tooltip and menu say why it shows its status and list the newest files checked.
 - The programs carry the app icon on Windows.
+- A Hash Gordon right-click menu scans a file or folder, or adds a folder to the watched ones, in
+  Explorer, Dolphin, Nemo, Nautilus and COSMIC Files.
 - A notice about an unproven download says where to paste its SHA-256, and opens that place.
 
 ### Changed

@@ -428,6 +428,24 @@ pub fn hash_gordon_core::Note<'a>::clone(&self) -> Self
 impl<'a> core::fmt::Debug for hash_gordon_core::Note<'a>
 pub fn hash_gordon_core::Note<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for hash_gordon_core::Note<'a>
+pub struct hash_gordon_core::Overview
+pub hash_gordon_core::Overview::recent: alloc::vec::Vec<alloc::string::String>
+pub hash_gordon_core::Overview::status: hash_gordon_core::Status
+pub hash_gordon_core::Overview::why: alloc::string::String
+impl hash_gordon_core::Overview
+pub fn hash_gordon_core::Overview::headline(&self) -> alloc::string::String
+pub fn hash_gordon_core::Overview::instead(self, hash_gordon_core::Status) -> Self
+pub fn hash_gordon_core::Overview::of(&str, u64) -> Self
+pub fn hash_gordon_core::Overview::text(&self) -> alloc::string::String
+pub fn hash_gordon_core::Overview::tooltip(&self) -> alloc::string::String
+impl core::clone::Clone for hash_gordon_core::Overview
+pub fn hash_gordon_core::Overview::clone(&self) -> Self
+impl core::cmp::Eq for hash_gordon_core::Overview
+impl core::cmp::PartialEq for hash_gordon_core::Overview
+pub fn hash_gordon_core::Overview::eq(&self, &Self) -> bool
+impl core::fmt::Debug for hash_gordon_core::Overview
+pub fn hash_gordon_core::Overview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for hash_gordon_core::Overview
 pub struct hash_gordon_core::Page<'a>
 pub hash_gordon_core::Page::autostart: bool
 pub hash_gordon_core::Page::recent: &'a [alloc::string::String]
@@ -593,6 +611,7 @@ pub const hash_gordon_core::NATIVE_NAME: &str
 pub const hash_gordon_core::SIGNATURE_ENDINGS: [&str; 4]
 pub fn hash_gordon_core::app_ico(hash_gordon_core::Status) -> alloc::vec::Vec<u8>
 pub fn hash_gordon_core::app_pixels(u8, hash_gordon_core::Status) -> alloc::vec::Vec<[u8; 4]>
+pub fn hash_gordon_core::app_res() -> alloc::vec::Vec<u8>
 pub fn hash_gordon_core::app_svg(hash_gordon_core::Status) -> alloc::string::String
 pub fn hash_gordon_core::dated(u64) -> alloc::string::String
 pub fn hash_gordon_core::decoded(&str) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>
@@ -600,6 +619,7 @@ pub const fn hash_gordon_core::described(hash_gordon_core::Verdict) -> (&'static
 pub fn hash_gordon_core::describes<'a>(&str, &'a alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> alloc::collections::btree::set::BTreeSet<&'a str>
 pub fn hash_gordon_core::desktop_entry(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::escaped(&str) -> alloc::string::String
+pub fn hash_gordon_core::exec_value(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::flagged(&[hash_gordon_core::Source]) -> bool
 pub fn hash_gordon_core::ico(hash_gordon_core::Mark) -> alloc::vec::Vec<u8>
 pub fn hash_gordon_core::is_record(&str) -> bool

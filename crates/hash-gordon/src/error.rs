@@ -49,6 +49,9 @@ pub enum Error {
     #[doc = include_str!("../docs/errors/no_icon_place.md")]
     #[error("no home folder for the icons")]
     NoIconPlace,
+    #[doc = include_str!("../docs/errors/no_menu_place.md")]
+    #[error("no home folder for the right-click menu")]
+    NoMenuPlace,
     #[doc = include_str!("../docs/errors/damaged_history.md")]
     #[error("{}: line {line} of the history is damaged", path.display())]
     DamagedHistory {
