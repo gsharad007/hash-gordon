@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/check/wiring.sh, with DATA_REPO=<dir> to read the skills and guide there (fails on a check missing from verify.sh, CI, quality/planted.txt or, where there are skills, a skill; a part docs/choosing.md does not name where there is one; or a skill that types inline Python)
+# usage: scripts/check/wiring.sh, with DATA_REPO=<dir> to read the skills and guide there (fails on a check missing from verify.sh, the workflows, quality/planted.txt or, where there are skills, a skill; a part docs/choosing.md does not name where there is one; a check quality/ruleset.json requires that no job reports; or a skill that types inline Python)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib.sh
@@ -19,7 +19,7 @@ fi
 for script in scripts/check/*.sh; do
   name=$(basename "$script" .sh)
   [ "$name" = commits ] || grep -qxF "$name" <<< "$grouped" || { echo "$name: not in a group of scripts/verify.sh"; bad=1; }
-  grep -q "scripts/check/$name.sh" .github/workflows/ci.yml || { echo "$name: not run by .github/workflows/ci.yml"; bad=1; }
+  grep -q "scripts/check/$name.sh" .github/workflows/*.yml || { echo "$name: not run by a workflow in .github/workflows"; bad=1; }
   [ ${#skills[@]} -eq 0 ] || grep -qs "scripts/check/$name.sh" "${skills[@]}" || { echo "$name: no skill in .claude/skills names it"; bad=1; }
   grep -q '^# .*usage: scripts/check/' < <(head -2 "$script") || { echo "$script: second line must say what it fails on and its usage"; bad=1; }
   if grep -qxF "$name" <<< "$planted"; then
@@ -39,6 +39,9 @@ if [ -f "$docs/$guide" ]; then
     tracked 'scripts/*.sh' 'scripts/*.py' '.github/workflows/*.yml' '.githooks/*' ':!scripts/test_*.py'
     cd "$docs" && tracked '.claude/agents/*.md' && tracked '.claude/skills/*/SKILL.md' | sed 's|/SKILL\.md$||'
   } | sort -u)
+fi
+if [ -f quality/ruleset.json ] && [ -f scripts/protect.py ]; then
+  scripts/protect.py --check || bad=1
 fi
 inline='\bpython3? +(-[A-Za-z]+ +)*-c +["\x27]'
 if [ ${#skills[@]} -gt 0 ] && grep -nP "$inline" "${skills[@]}"; then

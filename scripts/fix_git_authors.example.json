@@ -1,0 +1,7 @@
+{
+  "origin": "https://example.com/owner/project.git",
+  "map": {
+    "dev <dev@example.com>": "owner <owner@example.com>"
+  },
+  "keep": ["contributor <contributor@example.com>"]
+}

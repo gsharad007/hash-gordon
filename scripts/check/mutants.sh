@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/check/mutants.sh [--shard k/n | --diff base]
+# usage: scripts/check/mutants.sh [--shard k/n | --diff base | --report [time-limit]] (the default and --diff fail on a missed mutant in what quality/mutants.txt holds, --diff in the changed lines alone; --report lists those missed in the rest and passes)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 [ -f Cargo.toml ] || { echo "skip: no Cargo.toml"; exit 0; }
@@ -7,31 +7,68 @@ cd "$(git rev-parse --show-toplevel)"
 source scripts/lib.sh
 # WHY: cargo mutants exits 3 on a timeout even when other mutants survived, so the list decides
 mutate() {
-  local out=$1 status=0
-  shift
-  cargo mutants --no-shuffle "$@" --output "$out" || status=$?
-  [ "$status" -eq 3 ] || return "$status"
-  [ -f "$out/mutants.out/missed.txt" ] && [ ! -s "$out/mutants.out/missed.txt" ] ||
-    { echo "timeouts and survivors: a mutant no test catches fails the run"; return 2; }
-  echo "timeouts only: a mutant that hangs the tests is caught"
+  local status=0 missed="${*: -1}/mutants.out/missed.txt"
+  cargo mutants --no-shuffle "$@" || status=$?
+  # WHY: one timeout makes the status 3 whatever else was missed, so the list of the missed decides
+  case $status in
+    2 | 3) [ ! -s "$missed" ] || { echo "the tests missed the mutants in $missed: write a test that fails on each"; return 2; } ;;
+  esac
+  [ "$status" -eq 3 ] && [ -f "$missed" ] && { echo "timeouts only: a mutant that hangs the tests is caught"; status=0; }
+  return "$status"
 }
+held=$(grep -v '^#' quality/mutants.txt || [ $? -eq 1 ])
+whole=$(awk 'NF == 1 { print $1 }' <<< "$held")
+files=$(awk 'NF == 2 { print $2 }' <<< "$held")
+crate_dir() { scripts/workspace.py crates | awk -F'\t' -v c="$1" '$1 == c { print $2 }'; }
 if [ "${1:-}" = "--diff" ]; then
   base=${2:-$(default_base)}
   git rev-parse --verify --quiet "$base^{commit}" > /dev/null || { echo "skip: base $base is not a commit (a new branch or a forced push); the deep job mutates every held crate"; exit 0; }
   fork=$(git merge-base "$base" HEAD) || { echo "skip: $base shares no history with HEAD; the deep job mutates every held crate"; exit 0; }
+  specs=()
+  for crate in $whole; do
+    dir=$(crate_dir "$crate")
+    [ -n "$dir" ] || { echo "quality/mutants.txt holds $crate, which is no crate of the workspace"; exit 1; }
+    [ "$dir" != . ] || dir=""
+    specs+=(":(glob)${dir:+$dir/}**/*.rs")
+  done
+  for file in $files; do
+    [[ $file == */* ]] || file="**/$file"
+    specs+=(":(glob)$file")
+  done
+  [ ${#specs[@]} -gt 0 ] || { echo "skip: no crate is held by mutation testing; the nightly --report lists what its tests miss"; exit 0; }
   mkdir -p target
-  git diff "$fork" -- '*.rs' > target/mutants.diff
-  mutate target/mutants --workspace --in-diff target/mutants.diff
+  git diff "$fork" -- "${specs[@]}" > target/mutants.diff
+  [ -s target/mutants.diff ] || { echo "skip: no held code changed since $base"; exit 0; }
+  mutate --workspace --in-diff target/mutants.diff --output target/mutants
   exit
+fi
+if [ "${1:-}" = "--report" ]; then
+  mkdir -p target
+  left=()
+  for crate in $whole; do
+    dir=$(crate_dir "$crate")
+    [ "$dir" != . ] || dir=""
+    left+=(--exclude "${dir:+$dir/}**")
+  done
+  for file in $files; do left+=(--exclude "$file"); done
+  status=0
+  timeout "${2:-0}" cargo mutants --no-shuffle --workspace "${left[@]}" --output target/mutants-report || status=$?
+  case $status in
+    124) echo "stopped at the time limit of $2: the list is partial" ;;
+    0 | 2 | 3) ;;
+    *) exit "$status" ;;
+  esac
+  missed=target/mutants-report/mutants.out/missed.txt
+  [ ! -s "$missed" ] || { echo "survivors, not held, so nothing fails:"; cat "$missed"; }
+  exit 0
 fi
 mkdir -p target
 shard=()
 if [ "${1:-}" = "--shard" ]; then shard=(--shard "$2"); fi
-held=$(grep -v '^#' quality/mutants.txt || [ $? -eq 1 ])
 mapfile -t crates < <(awk '{ print $1 }' <<< "$held" | sort -u)
 for crate in "${crates[@]}"; do
-  files=()
+  only=()
   awk -v c="$crate" '$1 == c && NF == 1 { found = 1 } END { exit !found }' <<< "$held" ||
-    mapfile -t files < <(awk -v c="$crate" '$1 == c && NF == 2 { print "--file"; print $2 }' <<< "$held")
-  mutate "target/mutants-$crate" -p "$crate" "${files[@]}" "${shard[@]}"
+    mapfile -t only < <(awk -v c="$crate" '$1 == c && NF == 2 { print "--file"; print $2 }' <<< "$held")
+  mutate -p "$crate" "${only[@]}" "${shard[@]}" --output "target/mutants-$crate"
 done

@@ -28,10 +28,12 @@ def checked(status: int, survivors: str) -> int:
         cargo = repo / "cargo"
         cargo.write_text(FAKE_CARGO)
         cargo.chmod(0o755)
-        subprocess.run(["git", "init", "-q", made], check=True)
+        subprocess.run(["git", "init", "-q", made], check=True, timeout=60)
         path = os.pathsep.join([made, os.environ["PATH"]])
         env = os.environ | {"PATH": path, "STATUS": str(status), "SURVIVORS": survivors}
-        run = subprocess.run(["bash", "scripts/check/mutants.sh"], cwd=repo, env=env, capture_output=True, check=False)
+        run = subprocess.run(
+            ["bash", "scripts/check/mutants.sh"], cwd=repo, env=env, capture_output=True, check=False, timeout=60
+        )
         return run.returncode
 
 

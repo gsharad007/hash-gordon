@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: PATCH=<base64 gzip patch> scripts/land-updates.sh <base> <tree> "<pr-number...>" (commits take-update.sh's updates as the owner and pushes them)
+# usage: PATCH=<base64 gzip patch> scripts/land-updates.sh <base> <tree> "<pr-number...>" (commits take-update.sh's updates as the owner, pushes them, and closes each pull request and deletes its branch)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 if [ $# -ne 3 ] || [ -z "${PATCH:-}" ]; then
@@ -11,7 +11,7 @@ branch=$(gh api 'repos/{owner}/{repo}' --jq .default_branch)
 name=$(git log -1 --format=%an "$base")
 email=$(git log -1 --format=%ae "$base")
 git checkout -q --detach "$base"
-base64 -d <<< "$PATCH" | gunzip | git -c user.name="$name" -c user.email="$email" am -q --committer-date-is-author-date
+base64 -d <<< "$PATCH" | gunzip | GIT_COMMITTER_NAME=$name GIT_COMMITTER_EMAIL=$email git am -q --committer-date-is-author-date
 [ "$(git rev-parse 'HEAD^{tree}')" = "$tree" ] || { echo "the patch does not give the tree the checks passed"; exit 1; }
 bad=0
 for c in $(git rev-list "$base..HEAD"); do
@@ -29,6 +29,9 @@ for n in "${taken[@]}"; do
   [[ $n =~ ^[0-9]+$ ]] || { echo "$n is not a pull request number"; exit 1; }
   [ "$(gh api "repos/{owner}/{repo}/pulls/$n" --jq '.user.login')" = "dependabot[bot]" ] || { echo "#$n is not by Dependabot: left open"; continue; }
   gh api -X PATCH "repos/{owner}/{repo}/pulls/$n" -f state=closed --silent
+  ref=$(gh api "repos/{owner}/{repo}/pulls/$n" --jq '.head.ref')
+  [[ $ref == dependabot/* ]] || { echo "#$n: its branch $ref is not Dependabot's: left"; continue; }
+  gh api -X DELETE "repos/{owner}/{repo}/git/refs/heads/$ref" --silent || echo "#$n: its branch $ref is left to delete by hand"
 done
 gh api -X POST 'repos/{owner}/{repo}/actions/workflows/ci.yml/dispatches' -f ref="$branch"
 echo "landed $(git rev-list --count "$base..HEAD") update commits on $branch and started CI"
