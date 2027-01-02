@@ -51,3 +51,19 @@ fn removing_deletes_both_keys_of_every_mark() {
     let said = std::fs::read_to_string(folder.path().join("reg.ran")).expect("run");
     assert_eq!(said.lines().filter(|line| line.starts_with("delete HKCU")).count(), 8, "{said}");
 }
+
+#[test]
+fn what_the_taskbar_icon_shows_stays_over_an_install_and_goes_with_a_removal() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let env = home(folder.path());
+    let live =
+        ["live.ico", "live.txt"].map(|name| folder.path().join("hash-gordon/icons").join(name));
+    std::fs::create_dir_all(folder.path().join("hash-gordon/icons")).expect("made");
+    for one in &live {
+        std::fs::write(one, "x").expect("written");
+    }
+    windows_icons(&env, Path::new("/bin/true"), Change::Install).expect("installed");
+    assert!(live.iter().all(|one| one.is_file()));
+    windows_icons(&env, Path::new("/bin/true"), Change::Remove).expect("removed");
+    assert!(!live.iter().any(|one| one.exists()));
+}

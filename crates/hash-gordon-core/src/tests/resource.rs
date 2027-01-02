@@ -28,7 +28,7 @@ fn a_program_carries_the_app_icon_at_every_size() {
     let images: Vec<u8> = found[1..4].iter().flat_map(|(_, _, data)| data.clone()).collect();
     assert_eq!(images, ico[6 + 16 * 3..], "the same bitmaps as the icon file");
     let group = &found[4].2;
-    assert_eq!(group[..6], [0, 0, 1, 0, 3, 0]);
+    assert_eq!((&group[..6], group.len()), (&[0, 0, 1, 0, 3, 0][..], 6 + 14 * 3));
     for (number, entry) in group[6..].chunks(14).enumerate() {
         assert_eq!(entry[..12], ico[6 + 16 * number..][..12], "as the icon file lists it");
         assert_eq!(usize::from(entry[12]), number + 1);

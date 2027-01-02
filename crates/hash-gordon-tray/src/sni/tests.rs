@@ -61,6 +61,7 @@ fn the_tooltip_and_the_top_of_the_menu_say_why() {
     let seen = Overview::of("9\tUNVERIFIED\t-\t1\t2\ta_b\n", 10);
     let icon = Icon { events, paused: false, autostart: false, seen };
     let said = "Unverified: a_b: nothing confirms it";
+    assert_eq!(icon.tool_tip().title, "Hash Gordon");
     assert_eq!(icon.tool_tip().description, [said, "UNVERIFIED  a_b"].join("\n"));
     let top = icon.menu().into_iter().find_map(|entry| match entry {
         MenuItem::Standard(item) => Some((item.label, item.enabled)),
