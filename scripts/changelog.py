@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-# usage: scripts/changelog.py check | draft | release X.Y.Z | notes X.Y.Z (check; list commits; date; print a release)
+# usage: scripts/changelog.py check | draft | newest | release X.Y.Z | notes X.Y.Z (newest prints the latest version)
 import itertools
 import re
 import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+
+TIMEOUT = 120
 
 FILE = Path("CHANGELOG.md")
 KINDS = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
@@ -44,6 +46,11 @@ def problems(text: str, tags: list[str]) -> list[str]:
     return found + [f"tag v{v} has no section in CHANGELOG.md" for v in tagged if v not in listed]
 
 
+def newest(text: str) -> str | None:
+    listed = versions(text.splitlines())
+    return dotted(listed[0]) if listed else None
+
+
 def refusal(text: str, version: str) -> str | None:
     start = text.find(UNRELEASED)
     end = text.find("\n## ", start + len(UNRELEASED))
@@ -76,7 +83,7 @@ def notes(text: str, version: str) -> str:
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], check=False, capture_output=True, text=True).stdout
+    return subprocess.run(["git", *args], check=False, capture_output=True, text=True, timeout=TIMEOUT).stdout
 
 
 def draft() -> str:
@@ -92,6 +99,8 @@ def main(args: list[str]) -> None:
         sys.exit(1 if found else 0)
     elif args == ["draft"]:
         print(draft(), end="")
+    elif args == ["newest"]:
+        print((newest(FILE.read_text()) if FILE.exists() else None) or "")
     elif len(args) == RELEASE_ARGS and args[0] == "notes":
         try:
             print(notes(FILE.read_text(), args[1]), end="")
@@ -103,7 +112,7 @@ def main(args: list[str]) -> None:
             sys.exit(message)
         FILE.write_text(release(FILE.read_text(), args[1], datetime.now(UTC).date().isoformat()))
     else:
-        sys.exit("usage: scripts/changelog.py check | draft | release X.Y.Z | notes X.Y.Z")
+        sys.exit("usage: scripts/changelog.py check | draft | newest | release X.Y.Z | notes X.Y.Z")
 
 
 if __name__ == "__main__":

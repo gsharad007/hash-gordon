@@ -26,7 +26,7 @@ jobs:
       - run: scripts/setup.sh
       - if: hashFiles('Cargo.toml') != ''
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: "cargo-fuzz@0.13.2,cargo-public-api@0.53.0,cargo-deny@0.22.3,cargo-audit@0.23.0,cargo-machete@0.9.1,cargo-mutants@27.1.0,rust-code-analysis-cli@0.0.25,cargo-llvm-cov@0.9.4,cargo-semver-checks@0.52.0,cargo-vet@0.10.3"
       - id: take

@@ -4,8 +4,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
+TIMEOUT = 120
+
 SCRIPT = Path(__file__).resolve().parent / "reword-history.sh"
-IDENTITY = ("-c", "user.name=owner", "-c", "user.email=owner@example.com")
+ROLES = ("GIT_AUTHOR", "GIT_COMMITTER")
+
+
+def as_person(name: str, email: str) -> dict[str, str]:
+    return os.environ | {
+        f"{role}_{part}": value for role in ROLES for part, value in (("NAME", name), ("EMAIL", email))
+    }
+
+
+OWNER = as_person("owner", "owner@example.com")
+SOMEONE_ELSE = as_person("someone else", "someone@example.com")
 OLD = ("Add the parser", "Fix the lexer", "Updating the docs")
 MAP = "Add the parser\tAdding the parser\nFix the lexer\tFixing the lexer\n"
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))}
@@ -13,14 +25,16 @@ ENV = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "
 
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", *IDENTITY, *args], cwd=repo, env=ENV, check=True, capture_output=True, text=True
+        ["git", *args], cwd=repo, check=True, capture_output=True, text=True, env=OWNER, timeout=TIMEOUT
     ).stdout
 
 
 def reword(repo: Path, rows: str) -> subprocess.CompletedProcess[str]:
     (repo.parent / "map.tsv").write_text(rows)
     command = [str(SCRIPT), "main", str(repo.parent / "map.tsv")]
-    return subprocess.run(command, cwd=repo, env=ENV, check=False, capture_output=True, text=True)
+    return subprocess.run(
+        command, cwd=repo, check=False, capture_output=True, text=True, env=SOMEONE_ELSE, timeout=TIMEOUT
+    )
 
 
 class RewordHistory(unittest.TestCase):

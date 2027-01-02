@@ -1,36 +1,40 @@
 name: ci
 on:
   push:
-    branches: ["**"]
+    branches: [main, master]
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
-    - cron: "17 4 * * 1"
+    - cron: "17 4 * * *"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   CARGO_TERM_COLOR: always
   BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'push' && github.ref_name != github.event.repository.default_branch && format('origin/{0}', github.event.repository.default_branch) || github.event.forced && '0000000000000000000000000000000000000000' || github.event.before || 'HEAD' }}
 jobs:
-  pr:
-    if: github.event_name == 'pull_request'
+  due:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0, persist-credentials: false }
-      - run: scripts/check/commits.sh "$BASE"
-      - run: scripts/check/pr.sh
+        with: { persist-credentials: false }
+      - id: due
+        run: scripts/nightly-due.sh
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-  # WHY: a fork's push runs in the fork, and a skipped required check counts as passed here
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
   fast:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.due != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -73,7 +77,8 @@ jobs:
       - run: scripts/check/pins.sh
       - run: scripts/check/changelog.sh
   full:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.due != 'no' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -86,11 +91,14 @@ jobs:
       - run: scripts/sign-extension.sh lint
       - if: hashFiles('Cargo.toml') != ''
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: "cargo-fuzz@0.13.2,cargo-public-api@0.53.0,cargo-deny@0.22.3,cargo-audit@0.23.0,cargo-machete@0.9.1,cargo-mutants@27.1.0,rust-code-analysis-cli@0.0.25,cargo-llvm-cov@0.9.4,cargo-semver-checks@0.52.0,cargo-vet@0.10.3"
       - run: scripts/check/commits.sh "$BASE"
-      - run: scripts/check/selftest.sh
+      - if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: scripts/check/selftest.sh --changed "$BASE"
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: scripts/check/selftest.sh
       - run: scripts/check/features.sh
       - run: scripts/check/toolchain.sh
       - run: scripts/check/msrv.sh
@@ -98,7 +106,12 @@ jobs:
       - run: scripts/check/unsafe.sh
       - run: scripts/check/clippy.sh
       - run: scripts/check/purity.sh
-      - run: scripts/check/test.sh
+      - if: github.event_name == 'push'
+        run: scripts/check/test.sh --debug
+      - if: github.event_name == 'pull_request'
+        run: scripts/check/test.sh --affected "$BASE"
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: scripts/check/test.sh
       - run: scripts/check/doc.sh
       - run: scripts/check/fuzz.sh 10
       - run: scripts/check/coverage.sh
@@ -117,7 +130,8 @@ jobs:
         if: failure() && hashFiles('target/mutants/mutants.out/missed.txt') != ''
         with: { name: mutants-diff, path: target/mutants/mutants.out, retention-days: 7 }
   windows:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.due != 'no' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -130,13 +144,26 @@ jobs:
         run: scripts/setup-rust.sh
       - if: hashFiles('Cargo.toml') != ''
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: scripts/check/test.sh
+      - if: github.event_name == 'push'
+        run: scripts/check/test.sh --debug
+      - if: github.event_name == 'pull_request'
+        run: scripts/check/test.sh --affected "$BASE"
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: scripts/check/test.sh
+      - if: hashFiles('features/steps/*.py') != ''
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - if: hashFiles('features/steps/*.py') != ''
+        run: scripts/setup.sh behave
+      - if: hashFiles('features/steps/*.py') != ''
+        run: scripts/check/features.sh --tags=@windows
       - run: scripts/build-installer.sh check
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with: { tool: "cargo-auditable@0.7.8,cargo-cyclonedx@0.5.10" }
       - run: scripts/build-release.sh ci windows .exe
   browser:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.due != 'no' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -147,7 +174,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: scripts/build-extension.sh check
   deep:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.due != 'no' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -163,7 +191,7 @@ jobs:
       - if: hashFiles('Cargo.toml') != ''
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - if: hashFiles('Cargo.toml') != ''
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with: { tool: "cargo-fuzz@0.13.2,cargo-mutants@27.1.0,kani-verifier@0.68.0" }
       - run: scripts/check/fuzz.sh 300
       - run: scripts/check/mutants.sh
@@ -183,3 +211,36 @@ jobs:
             fuzz/artifacts
             target/mutants-*/mutants.out
             results.json
+  survivors:
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.due != 'no' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: scripts/setup.sh
+      - if: hashFiles('Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: hashFiles('Cargo.toml') != ''
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        with: { tool: "cargo-mutants@27.1.0" }
+      - run: scripts/check/mutants.sh --report 5h
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: hashFiles('target/mutants-report/mutants.out/missed.txt') != ''
+        with: { name: mutants-survivors, path: target/mutants-report/mutants.out, retention-days: 7 }
+  report:
+    if: failure() && github.event_name == 'schedule'
+    needs: [due, fast, full, windows, browser, deep, survivors]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: scripts/nightly-failed.sh
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}

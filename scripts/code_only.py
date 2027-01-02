@@ -7,6 +7,8 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
+TIMEOUT = 120
+
 AGENT_DIRS = frozenset({".claude", ".cursor", ".gemini", ".windsurf"})
 AGENT_FILES = frozenset({".cursorrules", ".windsurfrules"})
 DOC_SUFFIXES = (".md", ".mdx", ".mdc", ".markdown", ".rst", ".adoc")
@@ -45,7 +47,7 @@ def includes(path: str, text: str) -> set[str]:
 
 def listed() -> list[str]:
     command = ["git", "ls-files", "-z", "--deduplicate", "--cached", "--others", "--exclude-standard"]
-    out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(command, check=True, capture_output=True, text=True, timeout=TIMEOUT).stdout
     return [name for name in out.split("\0") if name and Path(name).is_file()]
 
 

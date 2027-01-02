@@ -8,6 +8,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+TIMEOUT = 3600
+
 HOME = "home directory"
 NETWORK = "private network address"
 HOST = "internal host name"
@@ -155,7 +157,9 @@ def commits(text: str) -> list[Commit]:
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True, errors="replace").stdout
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, text=True, errors="replace", timeout=TIMEOUT
+    ).stdout
 
 
 def tree_findings(terms: list[str]) -> list[str]:
@@ -184,7 +188,7 @@ def checked(cached: str, key: str) -> list[str]:
 
 
 def succeeds(*args: str) -> bool:
-    return subprocess.run(["git", *args], check=False, capture_output=True).returncode == 0
+    return subprocess.run(["git", *args], check=False, capture_output=True, timeout=TIMEOUT).returncode == 0
 
 
 def history_findings(terms: list[str], revisions: list[str]) -> list[str]:
