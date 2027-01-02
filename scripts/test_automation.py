@@ -3,21 +3,29 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FROM_A_FORK = (
-    "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository"
+RUNS_ON_EVERY_READY_PULL_REQUEST = (
+    "${{ !cancelled() && needs.due.outputs.due != 'no'",
+    "!github.event.pull_request.draft",
 )
 
 
-def condition(job: str) -> str:
+def job(name: str) -> str:
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-    found = re.search(rf"^  {job}:\n    if: (.*)$", workflow, re.MULTILINE)
+    found = re.search(rf"^  {name}:\n((?:    .*\n)+)", workflow, re.MULTILINE)
     return found.group(1) if found else ""
 
 
 class Automation(unittest.TestCase):
     def test_a_forks_pull_request_runs_the_required_checks(self) -> None:
-        for job in ("fast", "full", "windows", "browser"):
-            self.assertEqual(condition(job), FROM_A_FORK, job)
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("\n  pull_request:\n", workflow)
+        due, draft = RUNS_ON_EVERY_READY_PULL_REQUEST
+        for name in ("fast", "full", "windows", "browser"):
+            condition = next(line for line in job(name).splitlines() if line.startswith("    if: "))
+            self.assertIn(due, condition, name)
+            self.assertNotIn("head.repo", condition, name)
+            if name != "fast":
+                self.assertIn(draft, condition, name)
 
     def test_windows_packages_a_release_before_one_is_tagged(self) -> None:
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()

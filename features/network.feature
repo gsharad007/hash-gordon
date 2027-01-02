@@ -7,6 +7,11 @@ Feature: Riding out a brief network outage
     When scripts/setup-rust.sh runs in the copy
     Then it passes, after removing the half-installed toolchain and installing it again
 
+  Scenario: A toolchain rustup reports installed without cargo is installed again
+    Given a copy of this repo whose rustup first leaves the toolchain without cargo
+    When scripts/setup-rust.sh runs in the copy
+    Then it passes, after finding no cargo, removing the toolchain and installing it again
+
   Scenario: A download that keeps failing still fails
     Given a copy of this repo whose rustup always fails to install
     When scripts/setup-rust.sh runs in the copy

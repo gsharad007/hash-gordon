@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/commit.sh "message" [path...] | --amend (stages the paths, or every change git tracks, refusing a new file nobody added; checks, then commits as the repo owner)
+# usage: scripts/commit.sh "message" [path...] | --amend (stages the paths, or every change git tracks, refusing a new file nobody added; runs the commit checks once, here or in the hook, then commits as the repo owner)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib.sh
@@ -25,8 +25,7 @@ if [ -f Cargo.toml ]; then
   scripts/check/ratchet.sh --lower
 fi
 if [ ${#paths[@]} -gt 0 ]; then git add -A -- "${paths[@]}"; else git add -A; fi
-scripts/verify.sh fast
-scripts/check/clippy.sh
+[ "$(git config --default '' --get core.hooksPath)" = .githooks ] || scripts/verify.sh commit
 if [ "$amend" = yes ]; then git reset -q --soft HEAD~1; fi
 as_owner commit -q -m "$message"
 git log --oneline -1

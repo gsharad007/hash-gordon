@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# usage: scripts/adopt.py [--dry-run] [--data <dir>] <target> [path...] (copies the kit in, never over a change)
+# usage: scripts/adopt.py [--dry-run] [--data <dir> | --no-data] <target> [path...] (copies the kit in, keeps changes)
 import hashlib
 import re
 import subprocess
@@ -7,6 +7,8 @@ import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+
+TIMEOUT = 120
 
 SOURCE = Path(__file__).resolve().parent.parent
 OWN = "quality/own.txt"
@@ -16,9 +18,10 @@ TEMPLATE = "quality/templates/data/"
 DATA_PARTS = ("AGENTS.md", "ASSURANCE.md", "CONTRIBUTING.md", "docs", ".claude")
 NAME, DATA = b"__NAME__", b"__DATA__"
 PLAIN = re.compile(r"[A-Za-z0-9._-]+")
+CLAUDE_FILE, CLAUDE_DIR = "CLAUDE.md", ".claude/"
 SEEDS = {
-    "CHANGELOG.md": ("scripts/changelog.py", "# Changelog\n\n## [Unreleased]\n"),
-    "CLAUDE.md": ("AGENTS.md", "@AGENTS.md\n"),
+    "CHANGELOG.md": (("scripts/changelog.py",), "# Changelog\n\n## [Unreleased]\n"),
+    CLAUDE_FILE: (("AGENTS.md", CLAUDE_DIR), "@AGENTS.md\n"),
 }
 FILE_MODES = {"100644": 0o644, "100755": 0o755}
 COPY, DELETE, LEAVE = "copy", "delete", "leave"
@@ -36,7 +39,7 @@ STARTED_REPO = "started the data repo"
 APPROVERS = "next: list who approves deviations in .github/CODEOWNERS, then keep or drop each the kit brought"
 DEVIATIONS = "quality/deviations.txt"
 CODEOWNERS = ".github/CODEOWNERS"
-USAGE = "usage: scripts/adopt.py [--dry-run] [--data <dir>] <target> [path...]"
+USAGE = "usage: scripts/adopt.py [--dry-run] [--data <dir> | --no-data] <target> [path...]"
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,7 @@ class Record:
     version: str
     takes: tuple[str, ...]
     files: dict[str, str]
+    no_data: bool = False
 
 
 @dataclass(frozen=True)
@@ -135,26 +139,47 @@ def filled(template: Mapping[str, tuple[bytes, int]], name: str, data: str) -> d
     }
 
 
-def data_dir(target: Path, given: str | None, visibility: str) -> Path | None:
+def data_dir(target: Path, given: str | None, visibility: str, held: Path | None = None) -> Path | None:
     if given is not None:
         return Path(given)
     if visibility.strip() == "private":
         return None
-    return target.parent / f"{target.name}-data"
+    return held or target.parent / f"{target.name}-data"
+
+
+def holder(target: Path) -> Path | None:
+    command = ["git", "-C", str(target), "rev-parse", "--show-superproject-working-tree"]
+    found = subprocess.run(command, check=False, capture_output=True, text=True, timeout=TIMEOUT).stdout.strip()
+    return Path(found) if found and (Path(found) / "private-terms.txt").is_file() else None
+
+
+def docs_beside(*, asked: bool, data: str | None, recorded: bool) -> bool:
+    if asked and data is not None:
+        message = "--data and --no-data: name one"
+        raise ValueError(message)
+    return asked or (recorded and data is None)
 
 
 def beside_problem(target: Path, data: Path) -> str | None:
     for name in (target.name, data.name):
         if not PLAIN.fullmatch(name):
             return f"{name} is not a plain repo name"
-    if data.parent != target.parent:
-        return f"{data} is not beside {target.name}: the data repo reaches it as ../{target.name}"
+    if data not in {target.parent, target.parent / data.name}:
+        return f"{data} neither holds {target.name} nor sits beside it"
     return None
+
+
+def uses(present: Iterable[str], need: str) -> bool:
+    return any(path == need or (need.endswith("/") and path.startswith(need)) for path in present)
 
 
 def seeds(wanted: Iterable[str]) -> dict[str, str]:
     present = set(wanted)
-    return {path: text for path, (user, text) in SEEDS.items() if user in present}
+    return {path: text for path, (needs, text) in SEEDS.items() if all(uses(present, need) for need in needs)}
+
+
+def for_claude(path: str) -> bool:
+    return path == CLAUDE_FILE or path.startswith(CLAUDE_DIR)
 
 
 def taken[T](kit: Mapping[str, T], takes: Iterable[str]) -> dict[str, T]:
@@ -169,6 +194,7 @@ def parse_record(text: str) -> Record:
     commit = version = ""
     takes: set[str] = set()
     files: dict[str, str] = {}
+    no_data = False
     for number, line in enumerate(text.splitlines(), 1):
         match line.split("\t"):
             case ["from", source, label]:
@@ -177,21 +203,25 @@ def parse_record(text: str) -> Record:
                 takes.add(prefix)
             case ["file", digest, path]:
                 files[path] = digest
+            case ["data", "none"]:
+                no_data = True
             case _:
-                message = f"{RECORD} line {number}: not from, take or file"
+                message = f"{RECORD} line {number}: not from, take, file or data"
                 raise ValueError(message)
-    return Record(commit, version, tuple(sorted(takes)), files)
+    return Record(commit, version, tuple(sorted(takes)), files, no_data)
 
 
 def record_text(record: Record) -> str:
-    lines = [f"from\t{record.commit}\t{record.version}"]
+    lines = [f"from\t{record.commit}\t{record.version}"] + (["data\tnone"] if record.no_data else [])
     lines += [f"take\t{prefix}" for prefix in sorted(record.takes)]
     lines += [f"file\t{record.files[path]}\t{path}" for path in sorted(record.files)]
     return "\n".join(lines) + "\n"
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", "-C", str(SOURCE), *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", "-C", str(SOURCE), *args], check=True, capture_output=True, text=True, timeout=TIMEOUT
+    ).stdout
 
 
 def tree() -> dict[str, Blob]:
@@ -209,7 +239,7 @@ def contents(oids: list[str]) -> dict[str, bytes]:
     wanted = list(dict.fromkeys(oids))
     batch = "".join(f"{oid}\n" for oid in wanted).encode()
     command = ["git", "-C", str(SOURCE), "cat-file", "--batch"]
-    out = subprocess.run(command, input=batch, check=True, capture_output=True).stdout
+    out = subprocess.run(command, input=batch, check=True, capture_output=True, timeout=TIMEOUT).stdout
     found: dict[str, bytes] = {}
     at = 0
     for oid in wanted:
@@ -254,6 +284,7 @@ class Side:
     seeds: dict[str, str]
     away: frozenset[str] = frozenset()
     extra: tuple[Step, ...] = field(default=())
+    no_data: bool = False
 
 
 def report(step: Step, was: str, now: str) -> str:
@@ -293,7 +324,7 @@ def sync(side: Side, kit: Kit, takes: tuple[str, ...], named: tuple[str, ...], *
         kept = {step.path: step.keep for step in steps if step.keep is not None}
         place = side.root / RECORD
         place.parent.mkdir(parents=True, exist_ok=True)
-        place.write_text(record_text(Record(kit.commit, kit.version, takes, kept)))
+        place.write_text(record_text(Record(kit.commit, kit.version, takes, kept, side.no_data)))
     return lines
 
 
@@ -305,36 +336,41 @@ def start_data_repo(target: Path, data: Path, *, dry_run: bool) -> list[str]:
         return []
     if not dry_run:
         data.mkdir()
-        subprocess.run(["git", "-C", str(data), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(data), "init", "-q"], check=True, timeout=TIMEOUT)
         terms = ["git", "-C", str(target), "config", "private.terms"]
-        unset = subprocess.run(terms, check=False, capture_output=True).returncode != 0
+        unset = subprocess.run(terms, check=False, capture_output=True, timeout=TIMEOUT).returncode != 0
         if (target / ".git").exists() and unset:
-            subprocess.run([*terms, f"../{data.name}/private-terms.txt"], check=True)
+            subprocess.run([*terms, f"../{data.name}/private-terms.txt"], check=True, timeout=TIMEOUT)
     return [f"{data.name}: {STARTED_REPO}"]
 
 
 def seeded_claude(target: Path) -> tuple[Step, ...]:
-    place = target / "CLAUDE.md"
-    seed = SEEDS["CLAUDE.md"][1]
-    return (Step("CLAUDE.md", DELETE, None, MOVED),) if place.is_file() and place.read_text() == seed else ()
+    place = target / CLAUDE_FILE
+    seed = SEEDS[CLAUDE_FILE][1]
+    return (Step(CLAUDE_FILE, DELETE, None, MOVED),) if place.is_file() and place.read_text() == seed else ()
 
 
-def sides(target: Path, data: Path | None, kit: Kit, takes: tuple[str, ...]) -> list[Side]:
+def sides(target: Path, data: Path | None, kit: Kit, takes: tuple[str, ...], *, no_data: bool) -> list[Side]:
     if data is None:
         wanted = chosen(kit.files, takes)
-        return [Side(target, "", wanted, seeds(wanted))]
+        return [Side(target, "", wanted, seeds(wanted), no_data=no_data)]
     code, docs = split(kit.files)
     wanted_code, wanted_docs = chosen(code, takes), chosen(docs, takes)
     if not wanted_docs and not (data / RECORD).exists():
         return [Side(target, "", wanted_code, seeds(wanted_code))]
-    files = {**filled(kit.template, target.name, data.name), **wanted_docs}
+    template = filled(kit.template, target.name, data.name)
+    if not uses(wanted_docs, CLAUDE_DIR):
+        template = {path: file for path, file in template.items() if not for_claude(path)}
+    files = {**wanted_docs, **template}
     return [
         Side(target, "", wanted_code, seeds(wanted_code), frozenset(docs), seeded_claude(target)),
         Side(data, f"{data.name}/", files, {}),
     ]
 
 
-def adopt(target: Path, named: tuple[str, ...], *, data: str | None = None, dry_run: bool) -> list[str]:
+def adopt(
+    target: Path, named: tuple[str, ...], *, data: str | None = None, no_data: bool = False, dry_run: bool
+) -> list[str]:
     target = target.resolve()
     if target == SOURCE:
         message = "the target is the kit itself"
@@ -342,7 +378,8 @@ def adopt(target: Path, named: tuple[str, ...], *, data: str | None = None, dry_
     kit = load_kit()
     taken(kit.files, named)
     visibility = (target / VISIBILITY).read_text() if (target / VISIBILITY).is_file() else ""
-    place = data_dir(target, data, visibility)
+    beside = docs_beside(asked=no_data, data=data, recorded=read_record(target).no_data)
+    place = None if beside else data_dir(target, data, visibility, holder(target))
     place = place if place is None else place.resolve()
     if place is not None and (problem := beside_problem(target, place)):
         raise ValueError(problem)
@@ -350,7 +387,7 @@ def adopt(target: Path, named: tuple[str, ...], *, data: str | None = None, dry_
     takes = tuple(sorted({prefix for record in records for prefix in record.takes} | set(named))) or (".",)
     lines: list[str] = []
     into = f"{target}"
-    for side in sides(target, place, kit, takes):
+    for side in sides(target, place, kit, takes, no_data=beside):
         if side.root != target:
             lines += start_data_repo(target, side.root, dry_run=dry_run)
             into += f", and its docs, rules and skills into {side.root}"
@@ -363,17 +400,19 @@ def adopt(target: Path, named: tuple[str, ...], *, data: str | None = None, dry_
 
 def main(argv: list[str]) -> None:
     args = list(argv)
-    dry_run, data = False, None
-    while args and args[0] in {"--dry-run", "--data"}:
+    dry_run, data, no_data = False, None, False
+    while args and args[0] in {"--dry-run", "--data", "--no-data"}:
         flag = args.pop(0)
         if flag == "--dry-run":
             dry_run = True
+        elif flag == "--no-data":
+            no_data = True
         elif args:
             data = args.pop(0)
     if not args or not Path(args[0]).is_dir():
         sys.exit(USAGE)
     try:
-        lines = adopt(Path(args[0]), tuple(args[1:]), data=data, dry_run=dry_run)
+        lines = adopt(Path(args[0]), tuple(args[1:]), data=data, no_data=no_data, dry_run=dry_run)
     except ValueError as error:
         sys.exit(str(error))
     print("\n".join(lines))

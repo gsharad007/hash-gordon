@@ -7,6 +7,8 @@ import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
+TIMEOUT = 120
+
 SLASH = (".rs", ".slint", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".cs")
 HASH = (".sh", ".py", ".ps1", ".toml", ".yml", ".yaml", ".feature", "Dockerfile")
 DASH = (".lean",)
@@ -277,7 +279,7 @@ def is_checked(name: str) -> bool:
 
 def tracked(paths: list[str]) -> list[pathlib.Path]:
     command = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", *paths]
-    listed = subprocess.run(command, capture_output=True, text=True, check=True).stdout.split("\0")
+    listed = subprocess.run(command, capture_output=True, text=True, check=True, timeout=TIMEOUT).stdout.split("\0")
     return [pathlib.Path(name) for name in dict.fromkeys(listed) if is_checked(name) and pathlib.Path(name).is_file()]
 
 

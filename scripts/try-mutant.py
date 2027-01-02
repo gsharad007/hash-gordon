@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-# usage: scripts/try-mutant.py <file> <old> <new> -- <command>...
+# usage: scripts/try-mutant.py <file> <old> <new> -- <command>... (a command that fails or runs past an hour catches it)
 import subprocess
 import sys
 from pathlib import Path
+
+TIMEOUT = 3600
 
 USAGE = "usage: scripts/try-mutant.py <file> <old> <new> -- <command>..."
 OPERANDS = 3
@@ -18,7 +20,12 @@ def main(args: list[str]) -> int:
         sys.exit(f"{old!r} must occur exactly once in {path}")
     path.write_text(original.replace(old, new))
     try:
-        result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        result = subprocess.run(
+            command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=TIMEOUT
+        )
+    except subprocess.TimeoutExpired:
+        print(f"caught: the command ran past {TIMEOUT}s")
+        return 0
     finally:
         path.write_text(original)
     caught = result.returncode != 0

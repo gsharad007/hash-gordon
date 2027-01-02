@@ -2,7 +2,7 @@
 # usage: scripts/check/prose.sh
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-rulebooks=(':!scripts/check/prose.sh' ':!scripts/check/commits.sh' ':!scripts/clean-history.sh' ':!scripts/wipe-history.sh' ':!docs/coding-standards.md' ':!docs/coding-standards-cpp.md' ':!scripts/message.sh' ':!quality/planted.txt')
+rulebooks=(':!scripts/check/prose.sh' ':!scripts/check/commits.sh' ':!scripts/clean-history.sh' ':!scripts/wipe-history.sh' ':!docs/coding-standards.md' ':!docs/coding-standards-cpp.md' ':!scripts/message.sh' ':!scripts/hooks.sh' ':!quality/planted.txt')
 bad=0
 crlf=$(git ls-files -z --eol | while IFS= read -r -d '' entry; do
   read -r index tree _ <<< "${entry%%$'\t'*}"

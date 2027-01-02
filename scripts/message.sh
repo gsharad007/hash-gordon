@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# usage: scripts/message.sh subject|body < text (subject: one line of at most 72 opening with an -ing word; body: one line of at most 120)
+# usage: scripts/message.sh subject|body < text (subject: one line of at most 72 opening with an -ing word; body: one line of at most 120; merge: one line of at most 120; branch: lowercase words joined by hyphens, the first ending in -ing; none may hold markup, links or tool attribution)
 set -euo pipefail
 kind=${1:-}
 case $kind in
   subject) max=72 ;;
-  body) max=120 ;;
-  *) echo "usage: scripts/message.sh subject|body < text"; exit 2 ;;
+  body | merge) max=120 ;;
+  branch) max=72 ;;
+  *) echo "usage: scripts/message.sh subject|body|merge|branch < text"; exit 2 ;;
 esac
 text=$(cat)
 bad=0
@@ -18,10 +19,18 @@ longest=$(awk '{ if (length > n) n = length } END { print n + 0 }' <<< "$text")
 if [ "$lines" -ne 1 ] || [ "$longest" -gt "$max" ]; then
   echo "$kind must be one line of at most $max characters (has $lines lines, longest $longest)"; bad=1
 fi
+markup='[`*<>{}|\\]|\[|\]|__|~~|^#|https?://|&[a-z]+;'
+if [ "$kind" != branch ] && grep -nE "$markup" <<< "$text"; then echo "markup, markdown or a link above: write plain English"; bad=1; fi
+not_doing='^(bring|thing|string|spring|swing|sting|cling|fling|sling|wring|nothing|something|anything|everything|during|morning|evening|ceiling)$'
+if [ "$kind" = branch ]; then
+  first=${text%%-*}
+  if ! [[ $text =~ ^[a-z]+ing(-[a-z0-9.]+)+$ ]] || [[ $first =~ $not_doing ]]; then
+    echo "branch must say what it adds, in lowercase words joined by hyphens, the first ending in -ing, such as adding-commit-hooks (is: $text)"; bad=1
+  fi
+fi
 if [ "$kind" = subject ]; then
   first=${text%%[[:space:]]*}
-  not_doing='^(Bring|Thing|String|Spring|Swing|Sting|Cling|Fling|Sling|Wring|Nothing|Something|Anything|Everything|During|Morning|Evening|Ceiling)$'
-  if ! [[ $first =~ ^[[:upper:]][[:lower:]-]*[[:lower:]]ing$ ]] || [[ $first =~ $not_doing ]]; then
+  if ! [[ $first =~ ^[[:upper:]][[:lower:]-]*[[:lower:]]ing$ ]] || [[ ${first,,} =~ $not_doing ]]; then
     echo "subject must open with what the change is doing, one capitalised word ending in -ing such as Adding, Fixing or Updating (opens with: $first)"; bad=1
   fi
 fi

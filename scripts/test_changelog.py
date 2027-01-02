@@ -1,6 +1,6 @@
 import unittest
 
-from changelog import notes, problems, release
+from changelog import newest, notes, problems, release
 
 HEAD = "# Changelog\n\nIntro.\n\n"
 GOOD = HEAD + (
@@ -38,6 +38,14 @@ class Problems(unittest.TestCase):
 
     def test_each_release_tag_has_a_section(self) -> None:
         self.assertEqual(problems(GOOD, ["v1.3.0", "not-a-version"]), ["tag v1.3.0 has no section in CHANGELOG.md"])
+
+
+class Newest(unittest.TestCase):
+    def test_the_newest_dated_version_is_the_first_one_listed(self) -> None:
+        self.assertEqual(newest(GOOD), "1.2.0")
+
+    def test_no_dated_version_gives_nothing(self) -> None:
+        self.assertIsNone(newest("# Changelog\n\n## [Unreleased]\n"))
 
 
 class Release(unittest.TestCase):

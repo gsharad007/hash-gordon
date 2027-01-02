@@ -1,0 +1,12 @@
+rules:
+  - id: python-subprocess-without-timeout
+    languages: [python]
+    severity: ERROR
+    message: pass timeout= so a command that hangs on a prompt, a lock or a lost connection fails instead of waiting forever
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.run(...)
+          - pattern: subprocess.call(...)
+          - pattern: subprocess.check_call(...)
+          - pattern: subprocess.check_output(...)
+      - pattern-not: subprocess.$FUNCTION(..., timeout=$LIMIT, ...)
