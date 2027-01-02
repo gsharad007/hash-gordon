@@ -27,11 +27,27 @@ pub fn start(args: &[OsString]) -> Report {
 }
 
 fn run(desk: &Desk, args: &[OsString]) -> Report {
+    // WHY: taken before any icon shows, so that a second start never puts up a second one
+    match hash_gordon::only_tray(&desk.history) {
+        Ok(_alone) => attended(desk, args),
+        Err(why) => second(&why, &hash_gordon::alert),
+    }
+}
+
+fn attended(desk: &Desk, args: &[OsString]) -> Report {
     let (events, heard) = sync_channel(EVENTS);
     let changed = shown(desk, events);
     let outside = Outside::system(&desk.program);
     let hooks = Hooks { open: &hash_gordon::open, changed: &*changed };
     hash_gordon::attend((desk, &heard), args, (&outside, &hooks))
+}
+
+fn second(why: &Error, alert: &dyn Fn(&str)) -> Report {
+    if !matches!(why, Error::AlreadyWatching) {
+        return Report { code: 3, text: format!("ERROR: {why}\n") };
+    }
+    alert("Hash Gordon is already running: look for its icon in the taskbar");
+    Report { code: 0, text: String::new() }
 }
 
 fn shown(desk: &Desk, events: SyncSender<Event>) -> Refresh {
@@ -82,6 +98,16 @@ mod tests {
     use std::cell::RefCell;
 
     use super::paneled;
+
+    #[test]
+    fn a_second_start_is_told_and_is_no_failure() {
+        let said = RefCell::new(Vec::new());
+        let alert = |text: &str| said.borrow_mut().push(text.to_owned());
+        let report = super::second(&hash_gordon::Error::AlreadyWatching, &alert);
+        assert_eq!((report.code, said.borrow().len()), (0, 1));
+        assert_eq!(super::second(&hash_gordon::Error::NoHistoryPlace, &alert).code, 3);
+        assert_eq!(said.borrow().len(), 1, "the caller tells of an error");
+    }
 
     #[test]
     #[cfg(unix)]

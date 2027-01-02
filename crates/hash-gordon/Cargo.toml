@@ -26,3 +26,6 @@ futures = "0.3.34"
 [[test]]
 name = "behaviour"
 harness = false
+
+[build-dependencies]
+hash-gordon-core = { path = "../hash-gordon-core" }

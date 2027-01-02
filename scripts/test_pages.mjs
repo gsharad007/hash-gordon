@@ -140,3 +140,9 @@ test("given a check under way, then it cannot be started again", async () => {
     await clicked;
     assert.equal(button.disabled, false);
 });
+
+test("given a file only the download's source matched, then a SHA-256 can still be pasted", async () => {
+    const seen = { ...CHANGED, word: "MATCHES", changed: false, alarm: false, sha256: "ab" };
+    const popup = await popupOf(seen);
+    assert.ok(listed(popup)[0].children.some((child) => child.tag === "input"));
+});

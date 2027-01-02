@@ -81,10 +81,14 @@ fn marked(reg: &Path, (folder, mark): (&Path, Mark), change: Change) -> Result<(
     associated(reg, (mark, &icon), change)
 }
 
-// WHY: the tray writes the live one itself, so here it is only ever taken away
+// WHY: the tray writes the live ones itself and may already show them, so they only go on removal
 fn app_files(folder: &Path, change: Change) -> Result<(), Error> {
     placed(&folder.join(APP_FILE), &app_ico(Status::Idle), change)?;
-    placed(&folder.join("live.ico"), &[], Change::Remove)
+    if change == Change::Remove {
+        placed(&folder.join("live.ico"), &[], change)?;
+        placed(&folder.join("live.txt"), &[], change)?;
+    }
+    Ok(())
 }
 
 fn placed(place: &Path, content: &[u8], change: Change) -> Result<(), Error> {

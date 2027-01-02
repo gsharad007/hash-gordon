@@ -2,7 +2,7 @@ use std::time::SystemTime;
 
 use hash_gordon_core::Status;
 
-use super::{STALE, checking, follow, fresh, live_icon, status, tail, young};
+use super::{STALE, checking, follow, fresh, live_icon, overview, status, tail, young};
 
 #[test]
 fn the_status_follows_the_log_the_marker_and_the_pause() {
@@ -53,4 +53,18 @@ fn the_live_icon_file_follows_the_status() {
     let idle = std::fs::read(&place).expect("written");
     assert_eq!(live_icon(&history, Status::Failed), place);
     assert_ne!(std::fs::read(&place).expect("rewritten"), idle);
+}
+
+#[test]
+fn the_overview_and_its_file_name_what_is_behind_the_status() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let history = folder.path().join("history.tsv");
+    let now = crate::clock::seconds();
+    let log = format!("{now}\tUNVERIFIED\t-\t1\t2\tsetup.exe\n");
+    std::fs::write(folder.path().join("watch.tsv"), log).expect("written");
+    assert_eq!(overview(&history).headline(), "Unverified: setup.exe: nothing confirms it");
+    let text = live_icon(&history, Status::Unverified).with_extension("txt");
+    assert!(std::fs::read_to_string(&text).expect("written").contains("UNVERIFIED  setup.exe"));
+    let _under_way = checking(&history);
+    assert_eq!(overview(&history).status, Status::Verifying);
 }

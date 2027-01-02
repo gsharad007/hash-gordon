@@ -45,6 +45,8 @@ gone() {
 icon_stays() {
   local found
   mkdir -p "$(cygpath -u "$USERPROFILE")/Downloads"
+  # WHY: setup has just started one, and a second only says that it is running
+  taskkill /f /im hash-gordon-tray.exe > /dev/null || fail "setup did not start it"
   "$installed/hash-gordon-tray.exe" > /dev/null 2>&1 &
   sleep 20
   found=$(powershell -NoProfile -NonInteractive -Command "\$tray = (Get-Process hash-gordon-tray).Id; @(Get-CimInstance Win32_Process | Where-Object { \$_.ParentProcessId -eq \$tray -and \$_.CommandLine -like '*ContextMenuStrip*' }).Count" | tr -d '\r')

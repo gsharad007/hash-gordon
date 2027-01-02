@@ -5,7 +5,8 @@ function Get-AppIcon {
     if ($env:HASH_GORDON_ICON -and (Test-Path -LiteralPath $env:HASH_GORDON_ICON)) {
         return New-Object System.Drawing.Icon($env:HASH_GORDON_ICON)
     }
-    return [System.Drawing.SystemIcons]::Shield
+    # WHY: never the system's own shield, which reads as another program's icon
+    return [System.Drawing.SystemIcons]::Application
 }
 
 function Read-Choices($path) {

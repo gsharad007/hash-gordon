@@ -55,9 +55,9 @@ function checkButton(answer, input) {
     return button;
 }
 
-// WHY: a file that nothing vouched for can still be held to what its download page says
+// WHY: a file that nothing independent vouched for can still be held to what its download page says
 function pasting(answer) {
-    const open = answer.word === "UNVERIFIED" || answer.pasted;
+    const open = ["UNVERIFIED", "MATCHES"].includes(answer.word) || answer.pasted;
     if (!answer.sha256 || !open) {
         return [];
     }

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use hash_gordon_core::{Status, app_ico};
+use hash_gordon_core::{Overview, Status, app_ico};
 
 use crate::{clock, files, plan};
 
@@ -41,8 +41,22 @@ pub fn status(history: &Path) -> Status {
     if busy(history) {
         return Status::Verifying;
     }
+    recent(history).status
+}
+
+fn recent(history: &Path) -> Overview {
     let log = tail(&history.with_file_name("watch.tsv")).unwrap_or_default();
-    Status::recent(&log, clock::seconds())
+    Overview::of(&log, clock::seconds())
+}
+
+#[doc = include_str!("../docs/api/overview.md")]
+#[must_use]
+pub fn overview(history: &Path) -> Overview {
+    let recent = recent(history);
+    match status(history) {
+        now @ (Status::Paused | Status::Verifying) => recent.instead(now),
+        _ => recent,
+    }
 }
 
 fn busy(history: &Path) -> bool {
@@ -83,12 +97,16 @@ pub fn follow(history: &Path, show: &mut dyn FnMut(Status) -> bool) {
 #[must_use]
 pub fn live_icon(history: &Path, status: Status) -> PathBuf {
     let place = history.with_file_name("icons").join("live.ico");
-    let drawn = app_ico(status);
-    // WHY: written only when it changes, which is what tells the tray to read it again
-    if std::fs::read(&place).ok().as_ref() != Some(&drawn) {
-        written(&place, &drawn);
-    }
+    changed(&place, &app_ico(status));
+    changed(&place.with_extension("txt"), overview(history).text().as_bytes());
     place
+}
+
+// WHY: written only when it changes, which is what tells the tray to read it again
+fn changed(place: &Path, drawn: &[u8]) {
+    if std::fs::read(place).ok().as_deref() != Some(drawn) {
+        written(place, drawn);
+    }
 }
 
 // WHY: a window that finds no file keeps the system's own picture

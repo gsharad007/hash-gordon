@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::SyncSender;
 use std::thread;
 
-use hash_gordon::{Desk, Event, Status, app_pixels, follow, status};
+use hash_gordon::{Desk, Event, Overview, Status, app_pixels, follow, overview};
 use ksni::blocking::{Handle, TrayMethods as _};
 use ksni::menu::{CheckmarkItem, StandardItem};
 use ksni::{MenuItem, Tray};
@@ -15,7 +15,7 @@ struct Icon {
     events: SyncSender<Event>,
     paused: bool,
     autostart: bool,
-    status: Status,
+    seen: Overview,
 }
 
 impl Icon {
@@ -46,8 +46,13 @@ impl Tray for Icon {
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let shown = if self.paused { Status::Paused } else { self.status };
-        vec![picture(shown)]
+        vec![picture(self.shown().status)]
+    }
+
+    fn tool_tip(&self) -> ksni::ToolTip {
+        let seen = self.shown();
+        let description = [seen.headline(), seen.recent.join("\n")].join("\n");
+        ksni::ToolTip { title: "Hash Gordon".to_owned(), description, ..ksni::ToolTip::default() }
     }
 
     fn activate(&mut self, _: i32, _: i32, _: Option<String>) {
@@ -55,7 +60,8 @@ impl Tray for Icon {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let mut menu = Self::actions();
+        let mut menu = self.said();
+        menu.extend(Self::actions());
         menu.extend(self.switches());
         menu.extend([MenuItem::Separator, Self::item("Quit", Event::Quit)]);
         menu
@@ -63,6 +69,23 @@ impl Tray for Icon {
 }
 
 impl Icon {
+    // WHY: a pause shows at the click that makes it, ahead of the next look at the files
+    fn shown(&self) -> Overview {
+        let seen = self.seen.clone();
+        if self.paused { seen.instead(Status::Paused) } else { seen }
+    }
+
+    // WHY: '_' in a menu entry underlines the next letter, and a file name may hold one
+    fn said(&self) -> Vec<MenuItem<Self>> {
+        let seen = self.shown();
+        let lines = std::iter::once(seen.headline()).chain(seen.recent);
+        let line = |text: String| {
+            let label = text.replace('_', "__");
+            StandardItem { label, enabled: false, ..StandardItem::default() }.into()
+        };
+        lines.map(line).chain([MenuItem::Separator]).collect()
+    }
+
     fn actions() -> Vec<MenuItem<Self>> {
         let settings = Self::item("Settings...", Event::Settings);
         let log = Self::item("Open log", Event::Log);
@@ -87,8 +110,8 @@ pub(crate) fn show(
     waiting: bool,
 ) -> Result<Refresh, ksni::Error> {
     let autostart = desk.autostarts(&|name| std::env::var_os(name));
-    let status = status(&desk.history);
-    let icon = Icon { events, paused: desk.paused(), autostart, status };
+    let seen = overview(&desk.history);
+    let icon = Icon { events, paused: desk.paused(), autostart, seen };
     let handle = icon.assume_sni_available(waiting).spawn()?;
     watched(handle.clone(), desk.history.clone());
     let desk = desk.clone();
@@ -98,7 +121,10 @@ pub(crate) fn show(
 // WHY: a check changes what the icon shows with no click to say so
 fn watched(handle: Handle<Icon>, history: PathBuf) {
     thread::spawn(move || {
-        follow(&history, &mut |now| handle.update(|icon| icon.status = now).is_some());
+        follow(&history, &mut |_| {
+            let seen = overview(&history);
+            handle.update(|icon| icon.seen = seen).is_some()
+        });
     });
 }
 
@@ -109,72 +135,4 @@ fn refresh(handle: &Handle<Icon>, desk: &Desk) {
 
 #[cfg(test)]
 #[cfg(not(miri))]
-mod tests {
-    use std::sync::mpsc::sync_channel;
-
-    use hash_gordon::{Event, Status};
-    use ksni::{MenuItem, Tray as _};
-
-    use super::{Icon, picture};
-
-    #[test]
-    fn every_menu_entry_sends_its_event() {
-        let (events, heard) = sync_channel(crate::EVENTS);
-        let mut icon = Icon { events, paused: true, autostart: false, status: Status::Idle };
-        for entry in icon.menu() {
-            match entry {
-                MenuItem::Standard(item) => (item.activate)(&mut icon, None),
-                MenuItem::Checkmark(item) => (item.activate)(&mut icon, None),
-                _ => {}
-            }
-        }
-        icon.activate(0, 0, None);
-        let labels: Vec<String> = icon
-            .menu()
-            .into_iter()
-            .filter_map(|entry| match entry {
-                MenuItem::Standard(item) => Some(item.label),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(labels, ["Settings...", "Open log", "Scan all downloads", "Quit"]);
-        let said: Vec<Event> = heard.try_iter().collect();
-        let entries = [Event::Settings, Event::Log, Event::Scan, Event::Pause, Event::Autostart];
-        assert_eq!(said, [&entries[..], &[Event::Quit, Event::Settings]].concat());
-    }
-
-    #[test]
-    fn the_menu_shows_the_state_it_holds() {
-        let (events, _heard) = sync_channel(crate::EVENTS);
-        let icon = Icon { events, paused: true, autostart: false, status: Status::Idle };
-        let checks: Vec<(String, bool)> = icon
-            .menu()
-            .into_iter()
-            .filter_map(|entry| match entry {
-                MenuItem::Checkmark(item) => Some((item.label, item.checked)),
-                _ => None,
-            })
-            .collect();
-        let expected = [("Pause".to_owned(), true), ("Start at login".to_owned(), false)];
-        assert_eq!(checks, expected);
-        assert_eq!(
-            (icon.id().as_str(), icon.title().as_str()),
-            ("hash-gordon", "Hash Gordon (paused)")
-        );
-        assert_eq!(
-            icon.icon_pixmap().first().map(|shown| shown.data.clone()),
-            Some(picture(Status::Paused).data)
-        );
-    }
-
-    #[test]
-    fn the_picture_is_the_app_icon_in_the_order_the_tray_reads() {
-        let drawn = picture(Status::Idle);
-        assert_eq!((drawn.width, drawn.height, drawn.data.len()), (32, 32, 4096));
-        assert_eq!(
-            drawn.data.get((5 * 32 + 16) * 4..(5 * 32 + 17) * 4),
-            Some(&[255, 69, 39, 160][..])
-        );
-        assert_ne!(picture(Status::Failed).data, drawn.data, "red when a check failed");
-    }
-}
+mod tests;

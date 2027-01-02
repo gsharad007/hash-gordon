@@ -94,6 +94,13 @@ Function .onInit
 !endif
 FunctionEnd
 
+; WHY: a run at sign in is the next one, so what was asked to start is started now as well
+Function .onInstSuccess
+    ${If} ${SectionIsSelected} ${SEC_START}
+        Exec '"$INSTDIR\hash-gordon-tray.exe"'
+    ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
     !insertmacro STOP_RUNNING
     ExecWait '"$INSTDIR\hash-gordon.exe" browser remove'

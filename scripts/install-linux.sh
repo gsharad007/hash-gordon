@@ -63,7 +63,13 @@ else
   launcher "$menu"
   if [ "$start" = yes ]; then
     launcher "$entry"
-    echo "it starts in the taskbar at your next login; start it now from your applications menu, or with: $links/hash-gordon-tray"
+    # WHY: with no desktop in reach there is no taskbar to start it in
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      nohup "$lib/hash-gordon-tray" > /dev/null 2>&1 &
+      echo "it is running in the taskbar and starts there at each login, from: $links/hash-gordon-tray"
+    else
+      echo "it starts in the taskbar at your next login; start it now from your applications menu, or with: $links/hash-gordon-tray"
+    fi
   fi
 fi
 if [ "$extension" = yes ] && [ -f "$here/hash-gordon.xpi" ]; then

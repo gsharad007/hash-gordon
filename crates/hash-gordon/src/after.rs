@@ -1,6 +1,7 @@
 use std::fs::{self, File};
 use std::io::{self, Write as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use hash_gordon_core::{Mark, Note, Then, described, shown_address, source_line};
 
@@ -82,10 +83,30 @@ fn named(record: String, hide: bool) -> String {
 
 // WHY: an earlier answer, or the same one under the other kind of name, would contradict this
 fn cleared(file: &Path, name: &str, kept: &Path) -> io::Result<()> {
+    records(file, name).filter(|place| place != kept).try_for_each(|place| gone(&place))
+}
+
+// WHY: an older program left its record under another name, which then contradicts the newer one
+pub(crate) fn tidied(file: &Path) {
+    let Some(name) = file.file_name().and_then(|name| name.to_str()) else { return };
+    let mut found: Vec<_> = records(file, name).filter_map(dated_record).collect();
+    found.sort();
+    found.pop();
+    for (_, place) in found {
+        // WHY: one that cannot be removed is tried again at the next start
+        drop(gone(&place));
+    }
+}
+
+fn dated_record(place: PathBuf) -> Option<(SystemTime, PathBuf)> {
+    let data = fs::symlink_metadata(&place).ok().filter(fs::Metadata::is_file)?;
+    Some((data.modified().ok()?, place))
+}
+
+fn records<'a>(file: &'a Path, name: &'a str) -> impl Iterator<Item = PathBuf> + 'a {
     let records = Mark::ALL.into_iter().map(|mark| mark.record(name));
     let either = records.flat_map(|record| [format!(".{record}"), record]);
-    let others = either.map(|one| file.with_file_name(one)).filter(|place| place != kept);
-    others.into_iter().try_for_each(|place| gone(&place))
+    either.map(|one| file.with_file_name(one))
 }
 
 fn written((file, hide): (&Path, bool), text: &str, mark: Mark) -> io::Result<()> {
