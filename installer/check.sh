@@ -22,6 +22,7 @@ CURRENT='HKCU\Software\Microsoft\Windows\CurrentVersion'
 START="$CURRENT\\Run"
 LISTED="$CURRENT\\Uninstall\\HashGordon"
 HOST='HKCU\Software\Mozilla\NativeMessagingHosts\hash_gordon'
+MENU='HKCU\Software\Classes\Directory\shell\HashGordon\shell\02add\command'
 PROGRAMS=(hash-gordon.exe hash-gordon-host.exe hash-gordon-watch.exe hash-gordon-tray.exe)
 
 fail() {
@@ -59,6 +60,7 @@ for program in "${PROGRAMS[@]}"; do
   [ -f "$installed/$program" ] || fail "$program was not installed"
 done
 registered "$HOST" || fail "the browser was not told of the app"
+registered "$MENU" || fail "the right-click menu was not added"
 [ -f "$shortcut" ] || fail "it is not in the Start menu"
 registered "$LISTED" || fail "it is not listed among the installed programs"
 ! registered "$START" /v hash-gordon || fail "/NOSTART still set it to start"
@@ -73,6 +75,7 @@ registered "$START" /v hash-gordon || fail "it was not set to start"
 "${run[@]}" "$installed/uninstall.exe" /S || fail "uninstall ended with $?"
 gone || fail "the uninstaller left $installed behind"
 ! registered "$HOST" || fail "the browser still knows the app"
+! registered "$MENU" || fail "the right-click menu is still there"
 [ ! -f "$shortcut" ] || fail "it is still in the Start menu"
 ! registered "$START" /v hash-gordon || fail "it is still set to start"
 echo "installer: installs, upgrades and uninstalls cleanly"

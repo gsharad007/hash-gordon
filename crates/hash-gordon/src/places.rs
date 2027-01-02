@@ -23,7 +23,7 @@ fn home_of(env: Env<'_>) -> Option<PathBuf> {
     set(env, "HOME").or_else(|| set(env, "USERPROFILE"))
 }
 
-fn usual(env: Env<'_>) -> Option<PathBuf> {
+pub(crate) fn usual(env: Env<'_>) -> Option<PathBuf> {
     let home = || home_of(env).map(|home| home.join("Downloads"));
     set(env, "XDG_DOWNLOAD_DIR").or_else(|| named_by_desktop(env)).or_else(home)
 }

@@ -22,8 +22,17 @@ pub(crate) const EVENTS: usize = 16;
 #[must_use]
 pub fn start(args: &[OsString]) -> Report {
     let program = std::env::current_exe().map_err(Error::Program);
+    // WHY: the right-click menu starts this program, which alone opens no console on Windows
+    if args.first().is_some_and(|first| first == "scan" || first == "add") {
+        let ran = program.map(|program| hash_gordon::host(args, &program));
+        return ran.unwrap_or_else(|why| failed(&why));
+    }
     let done = program.and_then(|program| Desk::open(args, &program)).map(|desk| run(&desk, args));
-    done.unwrap_or_else(|why| Report { code: 3, text: format!("ERROR: {why}\n") })
+    done.unwrap_or_else(|why| failed(&why))
+}
+
+fn failed(why: &Error) -> Report {
+    Report { code: 3, text: format!("ERROR: {why}\n") }
 }
 
 fn run(desk: &Desk, args: &[OsString]) -> Report {

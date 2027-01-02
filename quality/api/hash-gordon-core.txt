@@ -619,6 +619,7 @@ pub const fn hash_gordon_core::described(hash_gordon_core::Verdict) -> (&'static
 pub fn hash_gordon_core::describes<'a>(&str, &'a alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> alloc::collections::btree::set::BTreeSet<&'a str>
 pub fn hash_gordon_core::desktop_entry(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::escaped(&str) -> alloc::string::String
+pub fn hash_gordon_core::exec_value(&[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn hash_gordon_core::flagged(&[hash_gordon_core::Source]) -> bool
 pub fn hash_gordon_core::ico(hash_gordon_core::Mark) -> alloc::vec::Vec<u8>
 pub fn hash_gordon_core::is_record(&str) -> bool

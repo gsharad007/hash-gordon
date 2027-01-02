@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -41,15 +42,20 @@ fn scanned_early(desk: &mut Desk) -> io::Result<()> {
     Ok(())
 }
 
-fn watched(desk: &mut Desk) -> io::Result<()> {
+// WHY: the notifier a scenario finds first writes down what it is told, and shows nothing
+pub(super) fn stubbed_path() -> io::Result<OsString> {
     let tools = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/desktop"));
     let path = std::env::var_os("PATH").unwrap_or_default();
     let paths = std::iter::once(tools).chain(std::env::split_paths(&path));
+    std::env::join_paths(paths).map_err(io::Error::other)
+}
+
+fn watched(desk: &mut Desk) -> io::Result<()> {
     // WHY: online checking is on unless turned off, and a scenario must not call real servers
     fs::write(desk.folder.path().join("settings.json"), "{\"online\":false}")?;
     let done = Command::new(env!("CARGO_BIN_EXE_hash-gordon-watch"))
         .current_dir(desk.folder.path())
-        .env("PATH", std::env::join_paths(paths).map_err(io::Error::other)?)
+        .env("PATH", stubbed_path()?)
         .args(["--folder", "downloads", "--history", "history.tsv"])
         .args(["--once", "--interval", "0", "--settle", "0"])
         .output()?;

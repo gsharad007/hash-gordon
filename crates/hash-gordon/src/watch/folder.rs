@@ -58,6 +58,11 @@ fn stamp(entry: &DirEntry) -> Option<Stamp> {
     Some(Stamp { path: written(&entry.path()), size, modified })
 }
 
+pub(super) fn single(path: &Path, data: &Metadata) -> Option<Stamp> {
+    let (size, modified) = measured(data)?;
+    Some(Stamp { path: written(path), size, modified })
+}
+
 fn measured(data: &Metadata) -> Option<(u64, u64)> {
     let since = data.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     (data.is_file() && data.len() > 0).then_some((data.len(), since.as_secs()))

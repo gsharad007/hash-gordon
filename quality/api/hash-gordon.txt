@@ -48,6 +48,7 @@ pub hash_gordon::Error::NoGpgv(core::io::error::Error)
 pub hash_gordon::Error::NoHelper(std::path::PathBuf)
 pub hash_gordon::Error::NoHistoryPlace
 pub hash_gordon::Error::NoIconPlace
+pub hash_gordon::Error::NoMenuPlace
 pub hash_gordon::Error::NoName
 pub hash_gordon::Error::NoSignature
 pub hash_gordon::Error::NoStartupPlace
@@ -126,6 +127,7 @@ pub fn hash_gordon::Unreadable::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::Copy for hash_gordon::Unreadable
 impl core::marker::StructuralPartialEq for hash_gordon::Unreadable
 #[non_exhaustive] pub enum hash_gordon::Usage
+pub hash_gordon::Usage::Asked
 pub hash_gordon::Usage::AutostartUsage
 pub hash_gordon::Usage::Expect
 pub hash_gordon::Usage::Installing(&'static str)

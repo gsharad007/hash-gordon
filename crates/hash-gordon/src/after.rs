@@ -117,7 +117,7 @@ fn written((file, hide): (&Path, bool), text: &str, mark: Mark) -> io::Result<()
     replaced((&place, hide), text)
 }
 
-fn gone(place: &Path) -> io::Result<()> {
+pub(crate) fn gone(place: &Path) -> io::Result<()> {
     let absent = |error: &io::Error| error.kind() == io::ErrorKind::NotFound;
     fs::remove_file(place).or_else(|error| absent(&error).then_some(()).ok_or(error))
 }

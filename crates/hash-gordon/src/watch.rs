@@ -13,6 +13,7 @@ use crate::places::places;
 use crate::watch_args::Watching;
 use crate::{Change, Outside, Report, clock, files, plan};
 
+pub(crate) mod asked;
 mod check;
 pub(crate) mod folder;
 pub(crate) mod log;
